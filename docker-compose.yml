@@ -1,23 +1,24 @@
-name: webtrees-dev
+# webtrees dev server for the Familienbuch theme.
+# Data lives in ../research/server/data (the research repo manages GEDCOM and media).
+name: webtrees-theme-m
 
 services:
   webtrees:
-    image: ghcr.io/nathanvaughn/webtrees:2.2.6
+    image: ghcr.io/nathanvaughn/webtrees:${WEBTREES_VERSION:-2.2.6}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8081:80"
+      - "127.0.0.1:${WEBTREES_PORT:-8081}:80"
     environment:
       LANG: de
-      BASE_URL: http://localhost:8081
+      BASE_URL: http://localhost:${WEBTREES_PORT:-8081}
       PRETTY_URLS: "1"
       DB_TYPE: sqlite
       DB_NAME: webtrees
       DB_PREFIX: wt_
-      WT_USER: ${WT_USER:-admin@example.com}
-      WT_NAME: ${WT_NAME:-Admin}
-      WT_PASS: ${WT_PASS:-changeme}
+      WT_USER: ${WT_USER:?set WT_USER in .env}
+      WT_NAME: ${WT_NAME:?set WT_NAME in .env}
+      WT_PASS: ${WT_PASS:?set WT_PASS in .env}
+      WT_EMAIL: ${WT_EMAIL:?set WT_EMAIL in .env}
     volumes:
-      # Share the data directory with the research repo
       - ../research/server/data:/var/www/webtrees/data
-      # Mount the custom theme module
       - ./modules/myTheme:/var/www/webtrees/modules_v4/myTheme
