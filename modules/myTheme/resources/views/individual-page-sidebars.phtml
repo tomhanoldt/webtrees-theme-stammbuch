@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Module\ModuleSidebarInterface;
+use Illuminate\Support\Collection;
+
+/**
+ * Every sidebar open, one card each: no accordion to click through.
+ *
+ * @var Individual                             $record
+ * @var Collection<int,ModuleSidebarInterface> $sidebars
+ */
+
+?>
+
+<div class="wt-sidebar fb-sidebar" id="sidebar">
+    <?php foreach ($sidebars as $sidebar) : ?>
+        <section class="card fb-sidebar-card" id="sidebar-content-<?= e($sidebar->name()) ?>">
+            <h3 class="card-header fb-sidebar-title"><?= $sidebar->sidebarTitle($record) ?></h3>
+            <div class="card-body fb-sidebar-body">
+                <?= $sidebar->getSidebarContent($record) ?>
+            </div>
+        </section>
+    <?php endforeach ?>
+</div>

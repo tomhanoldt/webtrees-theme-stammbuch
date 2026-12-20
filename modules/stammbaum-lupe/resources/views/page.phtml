@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * @var string $title
+ * @var string $json   the tree as JSON, already escaped for a script element
+ * @var object $module
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($module->assetUrl('css/lupe.css')) ?>">
+<?php View::endpush() ?>
+
+<h2 class="visually-hidden"><?= e($title) ?></h2>
+
+<div id="lupe" class="lupe" data-pane="map">
+    <aside class="lupe-person" id="lupe-person" aria-label="Person" aria-live="polite"></aside>
+
+    <div class="lupe-stage" id="lupe-stage">
+        <svg id="lupe-svg" role="img" aria-label="Stammbaum, Personen sind auch in der Liste rechts erreichbar">
+            <g id="lupe-world"></g>
+            <g id="lupe-lens" aria-hidden="true">
+                <circle class="lupe-ring" r="150"></circle>
+                <circle class="lupe-ring" r="74" stroke-dasharray="3 7"></circle>
+                <line class="lupe-cross" x1="-9" y1="0" x2="9" y2="0"></line>
+                <line class="lupe-cross" x1="0" y1="-9" x2="0" y2="9"></line>
+            </g>
+        </svg>
+        <div class="lupe-legend" aria-hidden="true">
+            <span><i class="proven"></i> belegt</span>
+            <span><i class="asserted"></i> behauptet</span>
+            <span><i class="challenged"></i> angefochten</span>
+            <span><i class="disproven"></i> widerlegt</span>
+            <span>Ringstärke = Verlässlichkeit</span>
+        </div>
+        <button type="button" class="lupe-tool lupe-center" id="lupe-center" title="Zurück zum Anker">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg>
+            <span class="visually-hidden">Zurück zum Anker</span>
+        </button>
+        <div class="lupe-hint" aria-hidden="true">ziehen · klicken · Doppelklick = Anker · Pinch = Zoom</div>
+        <div class="lupe-tools" role="toolbar" aria-label="Ansicht">
+            <button type="button" class="lupe-tool" id="lupe-zoom-out" title="Mehr Personen zeigen (verkleinern)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
+                <span class="visually-hidden">Verkleinern</span>
+            </button>
+            <button type="button" class="lupe-tool" id="lupe-zoom-in" title="Näher heran (vergrößern)">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg>
+                <span class="visually-hidden">Vergrößern</span>
+            </button>
+            <span class="lupe-tools-sep" aria-hidden="true"></span>
+            <button type="button" class="lupe-tool" id="lupe-toggle-person" aria-controls="lupe-person" aria-pressed="true" title="Personenspalte ein- oder ausblenden">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></svg>
+                <span class="visually-hidden">Personenspalte</span>
+            </button>
+            <button type="button" class="lupe-tool" id="lupe-toggle-side" aria-controls="lupe-side" aria-pressed="true" title="Liste und Filter ein- oder ausblenden">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg>
+                <span class="visually-hidden">Liste und Filter</span>
+            </button>
+            <button type="button" class="lupe-tool" id="lupe-fullscreen" aria-pressed="false" title="Vollbild">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+                <span class="visually-hidden">Vollbild</span>
+            </button>
+        </div>
+        <div class="lupe-pop" id="lupe-pop" role="tooltip" hidden></div>
+    </div>
+
+    <aside class="lupe-side" id="lupe-side" aria-label="Personen und Filter">
+        <div class="lupe-anchor" id="lupe-anchor"></div>
+
+        <div class="lupe-find">
+            <input type="search" id="f-text" placeholder="Name, Ort oder Beruf suchen …" autocomplete="off" aria-label="Personen suchen">
+            <details class="lupe-filters" id="lupe-filters" open>
+                <summary>Filter <span class="lupe-badge" id="f-active" hidden></span></summary>
+
+                <fieldset>
+                    <legend>Linie zum Anker</legend>
+                    <div class="lupe-toggles" id="f-lineage">
+                        <label><input type="checkbox" value="ancestor"> Vorfahren</label>
+                        <label><input type="checkbox" value="descendant"> Nachkommen</label>
+                        <label><input type="checkbox" value="other"> Übrige</label>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Quellenlage</legend>
+                    <div class="lupe-toggles" id="f-sources">
+                        <label><input type="checkbox" value="primary"> Primärquelle</label>
+                        <label><input type="checkbox" value="secondary"> Sekundär</label>
+                        <label><input type="checkbox" value="questionable"> Fraglich</label>
+                        <label><input type="checkbox" value="none"> Ohne Quelle</label>
+                    </div>
+                </fieldset>
+
+                <div class="lupe-row">
+                    <label for="f-conf">Verlässlichkeit ab <output id="f-conf-out">0 %</output></label>
+                    <input type="range" id="f-conf" min="0" max="100" step="5" value="0">
+                </div>
+
+                <div class="lupe-row lupe-years">
+                    <label for="f-from">Geboren</label>
+                    <input type="number" id="f-from" inputmode="numeric" placeholder="von" aria-label="Geburtsjahr von">
+                    <span aria-hidden="true">–</span>
+                    <input type="number" id="f-to" inputmode="numeric" placeholder="bis" aria-label="Geburtsjahr bis">
+                    <select id="f-living" aria-label="Lebensstatus">
+                        <option value="">alle</option>
+                        <option value="dead">verstorben</option>
+                        <option value="alive">lebend</option>
+                    </select>
+                </div>
+
+                <fieldset>
+                    <legend>Nachname</legend>
+                    <div class="lupe-chips" id="f-surnames"></div>
+                </fieldset>
+
+                <button type="button" class="lupe-link" id="f-reset">Filter zurücksetzen</button>
+            </details>
+        </div>
+
+        <div class="lupe-count" id="lupe-count" aria-live="polite"></div>
+        <ul class="lupe-list" id="lupe-list"></ul>
+    </aside>
+
+    <nav class="lupe-tabs" aria-label="Bereich">
+        <button type="button" data-pane="person" aria-selected="false">Person</button>
+        <button type="button" data-pane="map" aria-selected="true">Karte</button>
+        <button type="button" data-pane="list" aria-selected="false">Liste &amp; Filter</button>
+    </nav>
+
+    <div class="lupe-lightbox" id="lupe-lightbox" role="dialog" aria-label="Bild" hidden></div>
+</div>
+
+<script id="lupe-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<script src="<?= e($module->assetUrl('js/graph.js')) ?>"></script>
+<script src="<?= e($module->assetUrl('js/lupe.js')) ?>"></script>
+<?php View::endpush() ?>

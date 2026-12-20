@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Module\ModuleTabInterface;
+use Illuminate\Support\Collection;
+
+/**
+ * Replaces webtrees' tabbed view: every tab becomes a section, all open.
+ *
+ * @var Individual                         $record
+ * @var Collection<int,ModuleTabInterface> $tabs
+ */
+?>
+
+<div class="wt-stack" id="individual-tabs">
+    <nav class="wt-stack-nav" aria-label="Abschnitte">
+        <?php foreach ($tabs as $tab) : ?>
+            <a class="wt-stack-link<?= $tab->isGrayedOut($record) ? ' text-muted' : '' ?>" href="#section-<?= e($tab->name()) ?>"><?= $tab->tabTitle() ?></a>
+        <?php endforeach ?>
+    </nav>
+
+    <?php foreach ($tabs as $tab) : ?>
+        <section id="section-<?= e($tab->name()) ?>" class="wt-stack-section card mb-4">
+            <h3 class="wt-stack-title card-header"><?= $tab->tabTitle() ?></h3>
+            <div class="wt-stack-body card-body">
+                <?= $tab->getTabContent($record) ?>
+            </div>
+        </section>
+    <?php endforeach ?>
+</div>

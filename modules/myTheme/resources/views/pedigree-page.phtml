@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Module\ModuleThemeInterface;
+use Fisharebest\Webtrees\Module\PedigreeChartModule;
+use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Tree;
+use Fisharebest\Webtrees\View;
+
+/**
+ * Interactive pedigree. Instead of a form that reloads the page, the controls
+ * change the tree in place: js/pedigree-explorer.js fetches the chart fragment
+ * (views/pedigree-chart.phtml) from webtrees' own pedigree route and keeps the
+ * address bar in step, so links and the back button still work.
+ *
+ * @var int        $generations
+ * @var Individual $individual
+ * @var int        $max_generations
+ * @var int        $min_generations
+ * @var string     $style
+ * @var string     $title
+ * @var Tree       $tree
+ */
+
+$theme = Registry::container()->get(ModuleThemeInterface::class);
+
+// URL with placeholders; the script fills in person, direction and depth.
+$url = route(PedigreeChartModule::class, [
+    'tree'        => $tree->name(),
+    'xref'        => '__XREF__',
+    'style'       => '__STYLE__',
+    'generations' => '__GENERATIONS__',
+]);
+
+$directions = [
+    'right' => ['Nach rechts', 'M3 10h14M12 5l5 5-5 5'],
+    'left'  => ['Nach links', 'M17 10H3M8 5l-5 5 5 5'],
+    'down'  => ['Nach unten', 'M10 3v14M5 12l5 5 5-5'],
+    'up'    => ['Nach oben', 'M10 17V3M5 8l5-5 5 5'],
+];
+
+?>
+
+<div class="fb-tree" id="fb-tree"
+    data-url="<?= e($url) ?>"
+    data-xref="<?= e($individual->xref()) ?>"
+    data-style="<?= e($style) ?>"
+    data-generations="<?= e((string) $generations) ?>"
+    data-title="<?= e(strip_tags(I18N::translate('Pedigree tree of %s', '__NAME__'))) ?>">
+
+    <h2 class="wt-page-title fb-tree-title" id="fb-tree-title"><?= $title ?></h2>
+
+    <div class="fb-tree-bar d-print-none">
+        <div class="fb-tree-field fb-tree-person">
+            <label class="fb-tree-label" for="fb-tree-xref">Person</label>
+            <?= view('components/select-individual', ['name' => 'xref', 'id' => 'fb-tree-xref', 'individual' => $individual, 'tree' => $tree]) ?>
+        </div>
+
+        <div class="fb-tree-field fb-tree-depth">
+            <label class="fb-tree-label" for="fb-tree-generations">
+                Generationen <output id="fb-tree-generations-out" for="fb-tree-generations"><?= e((string) $generations) ?></output>
+            </label>
+            <input type="range" class="form-range" id="fb-tree-generations"
+                min="<?= e((string) $min_generations) ?>" max="<?= e((string) $max_generations) ?>" step="1"
+                value="<?= e((string) $generations) ?>">
+        </div>
+
+        <div class="fb-tree-field fb-tree-switch">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="fb-tree-siblings">
+                <label class="form-check-label" for="fb-tree-siblings">Geschwister<span class="fb-tree-wide"> zeigen</span></label>
+            </div>
+        </div>
+
+        <fieldset class="fb-tree-field fb-tree-directions">
+            <legend class="fb-tree-label">Richtung</legend>
+            <div class="fb-segmented">
+                <?php foreach ($directions as $value => [$label, $path]) : ?>
+                    <input type="radio" class="btn-check" name="fb-tree-style" id="fb-tree-style-<?= e($value) ?>" value="<?= e($value) ?>" <?= $value === $style ? 'checked' : '' ?>>
+                    <label class="fb-segment" for="fb-tree-style-<?= e($value) ?>" title="<?= e($label) ?>">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="<?= e($path) ?>"/></svg>
+                        <span class="visually-hidden"><?= e($label) ?></span>
+                    </label>
+                <?php endforeach ?>
+            </div>
+        </fieldset>
+    </div>
+
+    <p class="fb-tree-status" id="fb-tree-status" role="status"></p>
+
+    <div class="fb-tree-canvas">
+        <div class="fb-tree-stage" id="fb-tree-stage" aria-busy="true">
+            <div class="fb-tree-world" id="fb-tree-world">
+                <div class="fb-tree-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+            </div>
+        </div>
+
+        <div class="fb-tree-zoom d-print-none" role="group" aria-label="Zoom">
+            <button type="button" data-zoom="-1" aria-label="Verkleinern">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
+            </button>
+            <output id="fb-tree-scale" aria-live="polite">100 %</output>
+            <button type="button" data-zoom="1" aria-label="Vergrößern">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg>
+            </button>
+            <button type="button" data-zoom="fit" aria-label="Ganzen Baum einpassen" title="Ganzen Baum einpassen">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M8 10h4M10 8v4"/></svg>
+            </button>
+            <button type="button" id="fb-tree-full" aria-pressed="false" aria-label="Vollbild" title="Vollbild">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="fb-pop" id="fb-pop" popover="manual" role="dialog" aria-label="Kurzinfo"></div>
+</div>
+
+<?php View::push('javascript') ?>
+<script src="<?= e($theme->assetUrl('js/pedigree-layout.js')) ?>"></script>
+<script src="<?= e($theme->assetUrl('js/pedigree-explorer.js')) ?>"></script>
+<?php View::endpush() ?>

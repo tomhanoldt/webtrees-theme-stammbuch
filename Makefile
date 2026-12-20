@@ -4,6 +4,9 @@ SHELL := /bin/bash
 RESEARCH := ../research/server
 DC := docker compose
 
+# Runtime for the JS tests only; nothing from it ends up in the repo or the image.
+NODE_IMAGE ?= node:22-alpine
+
 YELLOW := $(shell tput -Txterm setaf 3)
 GREEN  := $(shell tput -Txterm setaf 2)
 RESET  := $(shell tput -Txterm sgr0)
@@ -46,6 +49,12 @@ import: ## Re-import GEDCOM and media (runs in research server)
 .PHONY: media
 media: ## Sync media files (runs in research server)
 	$(MAKE) -C $(RESEARCH) media
+
+##@ Development
+
+.PHONY: test
+test: ## Run the JS unit tests of all modules (node:test in a throwaway container, no host node needed)
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum-lupe/tests/*.test.js myTheme/tests/*.test.js
 
 ##@ Inspect
 

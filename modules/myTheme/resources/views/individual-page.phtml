@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Fact;
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Media;
+use Fisharebest\Webtrees\Module\ModuleSidebarInterface;
+use Fisharebest\Webtrees\Module\ModuleTabInterface;
+use Fisharebest\Webtrees\Tree;
+use Fisharebest\Webtrees\User;
+use Illuminate\Support\Collection;
+
+/**
+ * Familienbuch individual page: a person header (portrait, name, dates, names)
+ * followed by every tab stacked in the main column and every sidebar open
+ * beside it. Same data as the stock page, nothing hidden behind tabs.
+ *
+ * @var string                                 $age
+ * @var bool                                   $can_upload_media
+ * @var Collection<int,Fact>                   $clipboard_facts
+ * @var Collection<int,Media>                  $individual_media
+ * @var Individual                             $record
+ * @var Collection<int,string>                 $shares
+ * @var Collection<int,ModuleSidebarInterface> $sidebars
+ * @var Collection<int,ModuleTabInterface>     $tabs
+ * @var Tree                                   $tree
+ * @var Collection<int,User>                   $users
+ */
+
+?>
+
+<?= view('individual-page-pending', ['record' => $record]) ?>
+
+<header class="fb-person fb-person-<?= strtolower($record->sex()) ?>">
+    <div class="fb-person-portrait">
+        <?= view('individual-page-images', ['can_upload_media' => $can_upload_media, 'individual_media' => $individual_media, 'record' => $record, 'tree' => $tree]) ?>
+    </div>
+
+    <div class="fb-person-main">
+        <div class="fb-person-titlebar">
+            <h2 class="wt-page-title fb-person-name">
+                <?= $record->fullName() ?>
+            </h2>
+            <?php if ($record->canEdit()) : ?>
+                <?= view('individual-page-menu', ['can_upload_media' => $can_upload_media, 'clipboard_facts' => $clipboard_facts, 'record' => $record, 'shares' => $shares]) ?>
+            <?php endif ?>
+        </div>
+
+        <p class="fb-person-dates">
+            <?php if ($record->getBirthDate()->isOK() || $record->getDeathDate()->isOK()) : ?>
+                <span class="fb-person-lifespan"><?= $record->lifespan() ?></span>
+            <?php endif ?>
+            <?php if (strip_tags($age) !== '') : ?>
+                <span class="fb-person-age"><?= $age ?></span>
+            <?php endif ?>
+        </p>
+
+        <?= view('individual-page-names', ['record' => $record]) ?>
+    </div>
+</header>
+
+<div class="fb-person-layout<?= $sidebars->isEmpty() ? ' fb-person-layout-single' : '' ?>">
+    <div class="fb-person-content">
+        <?= view('individual-page-tabs', ['record' => $record, 'tabs' => $tabs]) ?>
+    </div>
+
+    <?php if ($sidebars->isNotEmpty()) : ?>
+        <aside class="fb-person-aside">
+            <?= view('individual-page-sidebars', ['record' => $record, 'sidebars' => $sidebars]) ?>
+        </aside>
+    <?php endif ?>
+</div>
+
+<?= view('modals/ajax') ?>
+<?= view('modals/shares', ['shares' => $shares, 'title' => I18N::translate('Share') . ' — ' . $record->fullName()]) ?>
