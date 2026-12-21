@@ -6,6 +6,14 @@ while you type or click, and a family tree you can zoom like a map.
 
 *Stammbuch* is the old German word for a family book.
 
+![The family tree: lens and tree view, selecting someone, hiding the side branches](docs/screenshots/stammbaum.gif)
+
+| Tree | Lens |
+|---|---|
+| ![Tree view](docs/screenshots/tree.jpg) | ![Lens view](docs/screenshots/lens.jpg) |
+
+*The screenshots show a made-up family (`docs/screenshots/demo-family.js`).*
+
 ## What you get
 
 | Module | Menu | What it does |
