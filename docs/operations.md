@@ -15,8 +15,10 @@ about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/archit
   the database, not in the GEDCOM). See "Suggestions" for how the family's edits get in.
   webtrees' CLI runs without a user and cannot see a tree that requires login, so `tree-import`
   runs webtrees' own import as an administrator (`tools/tree-import.php`); the tree stays private.
-  Place data: `make orte-import GEOJSON=<abs file>` puts it into `data/places/`, then Verwaltung →
-  Ortsdaten → Importieren → "Eine Datei auf dem Server".
+  Place data (coordinates for the maps): `make orte-import GEOJSON=<abs file>` copies it to
+  `data/places/` and runs webtrees' own place import (the one behind Verwaltung → Ortsdaten →
+  Importieren, "add and update") as an administrator (`tools/orte-import.php`); it prints
+  "locations updated: n, locations added: m" and can be repeated.
 - Settings live in `data/webtrees.sqlite`, not in git. Prefer webtrees' CLI:
   `docker compose exec -T -u www-data webtrees php index.php <command>` (`site-setting`,
   `tree-setting`, `user`, `user-setting`, `user-tree-setting`, `list` for all). Module on/off has no
@@ -149,4 +151,3 @@ not touch it.
 - Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
   deployed to, after SMTP is set.
 - Familienbücher: sharing a book with other members (not built), PDF download (later).
-- Places have no coordinates yet (the research repo works on it), so the Vorfahrenkarte is empty.

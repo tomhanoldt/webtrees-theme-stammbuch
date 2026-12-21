@@ -47,13 +47,14 @@ DB ?= data/webtrees.sqlite
 PENDING_SQL := select c.change_id, c.change_time, c.xref, u.user_name, u.real_name, c.old_gedcom, c.new_gedcom \
 	from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id
 
-# Place data for webtrees' place hierarchy: lands in data/places/, where Verwaltung →
-# Ortsdaten → Importieren ("Eine Datei auf dem Server") picks it up.
+# Place data for webtrees' place hierarchy (coordinates for the maps): copied to data/places/ and
+# loaded with webtrees' own import, adding new places and updating known ones (tools/orte-import.php).
 .PHONY: orte-import
-orte-import: ## Hand over place data: make orte-import GEOJSON=/abs/familie-orte.geojson
+orte-import: ## Load place data: make orte-import GEOJSON=/abs/familie-orte.geojson
 	@case "$(GEOJSON)" in *.geojson) ;; *) echo "ERROR: GEOJSON=<file>.geojson needed" >&2; exit 1;; esac
 	@[ -f "$(GEOJSON)" ] || { echo "ERROR: $(GEOJSON) not found" >&2; exit 1; }
-	@mkdir -p data/places && cp "$(GEOJSON)" data/places/ && echo "$$(basename "$(GEOJSON)") in data/places/; import it in Verwaltung → Ortsdaten → Importieren."
+	@mkdir -p data/places && cp "$(GEOJSON)" data/places/
+	@$(DC) exec -T -u www-data webtrees php /opt/familienbuch/orte-import.php "$$(basename "$(GEOJSON)")"
 
 .PHONY: pending
 pending: ## Print the family's pending changes as JSON (for the research repo)
