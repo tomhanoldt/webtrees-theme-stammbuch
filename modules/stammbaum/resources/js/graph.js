@@ -299,15 +299,101 @@
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
   // The tree view: world to screen without distortion, sizes scale with zoom.
-  function flatView(p, cam, zoom, w, h) {
-    return { x: w / 2 + (p.x - cam.x) * zoom, y: h / 2 + (p.y - cam.y) * zoom, k: zoom };
+  // `stretch` widens the world horizontally only (room for the lines between
+  // the columns) without making the cards wider.
+  const plainX = { x: v => v, inv: v => v };
+  function flatView(p, cam, zoom, w, h, xs = plainX) {
+    return { x: w / 2 + (xs.x(p.x) - xs.x(cam.x)) * zoom, y: h / 2 + (p.y - cam.y) * zoom, k: zoom };
   }
 
   // Camera after zooming from `from` to `to` so the point under `pointer`
   // (screen coordinates) stays where it is.
-  function zoomAt(cam, from, to, pointer, w, h) {
+  function zoomAt(cam, from, to, pointer, w, h, xs = plainX) {
     const dx = pointer.x - w / 2, dy = pointer.y - h / 2;
-    return { x: cam.x + dx / from - dx / to, y: cam.y + dy / from - dy / to };
+    return { x: xs.inv(xs.x(cam.x) + dx / from - dx / to), y: cam.y + dy / from - dy / to };
+  }
+
+  /*
+   * Horizontal room for the tree view: columns sit colX apart in the world,
+   * on screen each gap gets what its lanes need (laneW per lane plus a margin
+   * on either side, at least minGap) next to the cards (cardW). `lanes` maps
+   * a gap (the column left of it) to its number of lanes. x() maps world x
+   * to the spread-out x, inv() back; both piecewise linear between the
+   * column centres, so the order and the camera stay continuous.
+   */
+  function columnScale(lanes, { colX, cardW, laneW, minGap }) {
+    const gap = c => Math.max(minGap, laneW * ((lanes.get(c) || 0) + 1));
+    const cols = [...lanes.keys()];
+    const lo = Math.min(0, ...cols), hi = Math.max(0, ...cols) + 1;
+    const at = new Map([[0, 0]]);
+    for (let c = 0; c < hi; c++) at.set(c + 1, at.get(c) + cardW + gap(c));
+    for (let c = 0; c > lo; c--) at.set(c - 1, at.get(c) - cardW - gap(c - 1));
+    const step = cardW + minGap;
+    const x = v => {
+      const c = Math.floor(v / colX), t = v / colX - c;
+      if (c < lo) return at.get(lo) + (v / colX - lo) * step;
+      if (c >= hi) return at.get(hi) + (v / colX - hi) * step;
+      return at.get(c) + t * (at.get(c + 1) - at.get(c));
+    };
+    const inv = f => {
+      if (f <= at.get(lo)) return (lo + (f - at.get(lo)) / step) * colX;
+      if (f >= at.get(hi)) return (hi + (f - at.get(hi)) / step) * colX;
+      let c = lo;
+      while (at.get(c + 1) < f) c++;
+      return (c + (f - at.get(c)) / (at.get(c + 1) - at.get(c))) * colX;
+    };
+    return { x, inv, gap };
+  }
+
+  /*
+   * Lanes for the tree view's lines. In the gap right of a column every family
+   * runs one vertical line: its parents' lines come in from the left at their
+   * heights (`parents`, y) and its children's lines leave to the right
+   * (`kids`, y). Of two families whose lines share heights, the one on the
+   * left lane crosses the other's vertical with each child line that lies
+   * within it, the one on the right with each parent line. laneTracks orders
+   * the families to keep those crossings few (top-down to start, then
+   * swapping neighbours while it helps), and families whose lines never share
+   * heights share a lane. Returns id => {lane, lanes}.
+   */
+  const spanOf = f => { const ys = [...f.parents, ...f.kids]; return [Math.min(...ys), Math.max(...ys)]; };
+  const inside = (y, [a, b]) => y > a && y < b;
+  // crossings when a has the lane left of b
+  const pairCrossings = (a, b, sa = spanOf(a), sb = spanOf(b)) =>
+    a.kids.filter(y => inside(y, sb)).length + b.parents.filter(y => inside(y, sa)).length;
+
+  function laneTracks(families, margin = 0) {
+    const order = [...families].sort((a, b) => Math.min(...a.parents) - Math.min(...b.parents) || (a.id < b.id ? -1 : 1));
+    const spans = new Map(order.map(f => [f.id, spanOf(f)]));
+    const cost = (a, b) => pairCrossings(a, b, spans.get(a.id), spans.get(b.id));
+    for (let changed = true, rounds = 0; changed && rounds < order.length * order.length; rounds++) {
+      changed = false;
+      for (let i = 0; i + 1 < order.length; i++) {
+        const a = order[i], b = order[i + 1];
+        if (cost(b, a) < cost(a, b)) { order[i] = b; order[i + 1] = a; changed = true; }
+      }
+    }
+    // in that order, each family one lane right of the last one its lines overlap
+    const overlap = (x, y) => x[0] < y[1] + margin && y[0] < x[1] + margin;
+    const out = new Map();
+    let lanes = 0;
+    order.forEach((f, i) => {
+      let lane = 0;
+      for (let j = 0; j < i; j++) if (overlap(spans.get(f.id), spans.get(order[j].id))) lane = Math.max(lane, out.get(order[j].id).lane + 1);
+      out.set(f.id, { lane });
+      lanes = Math.max(lanes, lane + 1);
+    });
+    for (const v of out.values()) v.lanes = lanes;
+    return out;
+  }
+
+  // How many line crossings the lanes give (for tests and comparisons).
+  function laneCrossings(families, lanes) {
+    let n = 0;
+    for (const a of families) {
+      for (const b of families) if (lanes.get(a.id).lane < lanes.get(b.id).lane) n += pairCrossings(a, b);
+    }
+    return n;
   }
 
   // Steps from rootId to everyone within `max` links (parent, child, partner).
@@ -749,6 +835,16 @@
       nbs.get(l.a).push(l.b); nbs.get(l.b).push(l.a);
       if (l.kind === 'spouse') { partners.get(l.a).push(l.b); partners.get(l.b).push(l.a); }
     }
+    // brothers and sisters pull each other a little, so a family's children
+    // stay together and their parents' line does not run over the whole column
+    const siblingPull = opts.siblingPull ?? 0.25;
+    const sibs = new Map();
+    if (siblingPull) {
+      for (const f of model.families.values()) {
+        const ks = f.children.filter(has);
+        for (const k of ks) sibs.set(k, ks.filter(o => o !== k));
+      }
+    }
     const fixed = new Set(strict);
     const byCol = new Map();
     for (const id of ids) {
@@ -768,7 +864,9 @@
         const list = nbs.get(id);
         if (!list.length) return [id, y.get(id)];
         // weighted median: one far-off relative cannot drag a person away
-        const pts = list.map(o => [y.get(o), pull(o)]).sort((p, q) => p[0] - q[0]);
+        const pts = list.map(o => [y.get(o), pull(o)])
+          .concat((sibs.get(id) || []).map(o => [y.get(o), pull(o) * siblingPull]))
+          .sort((p, q) => p[0] - q[0]);
         const half = pts.reduce((t, p) => t + p[1], 0) / 2;
         let acc = 0;
         for (const [v, k] of pts) { acc += k; if (acc >= half - 1e-9) return [id, v]; }
@@ -938,7 +1036,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });
