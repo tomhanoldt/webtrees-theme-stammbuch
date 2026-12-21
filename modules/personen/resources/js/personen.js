@@ -136,12 +136,27 @@
       h('b', {}, f.type || t('Document')), h('span', {}, f.title))))
     : [h('p', { class: 'pz-empty' }, t('No pictures yet.'))]));
 
+  /* ---------- what is new: the imports' notes, the member's own tree first ---------- */
+
+  const own = window.TreeUpdates.kin(model, RAW.myself);
+  const news = { mine: own.size > 0 };
+  function drawNews() {
+    const all = RAW.updates || [];
+    const shown = news.mine ? window.TreeUpdates.mine(all, own) : all;
+    const chip = (label, on) => h('button', { type: 'button', class: 'pz-chip', 'aria-pressed': String(news.mine === on), onclick: () => { news.mine = on; drawNews(); } }, label);
+    $('pz-news-whose').hidden = !own.size;
+    $('pz-news-whose').replaceChildren(chip(t('My family tree'), true), chip(t('The whole family'), false));
+    window.TreeNews.draw($('pz-news-list'), shown.slice(0, 100), { names: id => model.people.get(id)?.label || '', personUrl, t, lang: RAW.lang });
+    if (!shown.length) $('pz-news-list').replaceChildren(h('li', { class: 'pz-empty' }, t('Nothing new here yet. What the research adds shows up after its next import.')));
+  }
+  drawNews();
+
   /* ---------- tabs (WAI-ARIA: arrow keys move between them) ---------- */
 
   // People, Pictures and (with their modules) Anniversaries and Statistics; the address
-  // keeps the tab (#bilder, #gedenktage, #statistik), so links and reloads land there
-  const tabs = [$('pz-tab-people'), $('pz-tab-media'), $('pz-tab-days'), $('pz-tab-stats')].filter(Boolean);
-  const HASH = { 'pz-tab-people': '', 'pz-tab-media': '#bilder', 'pz-tab-days': '#gedenktage', 'pz-tab-stats': '#statistik' };
+  // keeps the tab (#bilder, #neu, #gedenktage, #statistik), so links and reloads land there
+  const tabs = [$('pz-tab-people'), $('pz-tab-media'), $('pz-tab-news'), $('pz-tab-days'), $('pz-tab-stats')].filter(Boolean);
+  const HASH = { 'pz-tab-people': '', 'pz-tab-media': '#bilder', 'pz-tab-news': '#neu', 'pz-tab-days': '#gedenktage', 'pz-tab-stats': '#statistik' };
   function select(tab, remember = true) {
     for (const t of tabs) {
       const on = t === tab;

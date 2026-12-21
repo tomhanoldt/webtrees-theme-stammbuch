@@ -62,9 +62,11 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   someone on the wrong side of others glides past at most half a row per step, and the velocity is
   what actually moved, so the map settles. Panning only changes who pulls, so nothing jumps. The anchor (lineage, confidence, rest layout) changes on double
   click; the centre button returns to it.
-- The siblings switch (remembered in localStorage) shows only the direct line: `directLine()` keeps
-  the anchor, ancestors, descendants and the partners of anchor and descendants (no siblings, in-laws
-  or step-parents); `restrict()` cuts the model down to them, which then goes through the same
+- Who is on the map is `scope()` in graph.js (tested), from two switches that do not depend on
+  each other. Both off: the direct line alone (`directLine()`: the anchor, ancestors, descendants
+  and the partners of anchor and descendants; no siblings, in-laws or step-parents). "Geschwister"
+  adds the brothers and sisters, half ones too, of the anchor and of each ancestor, without their
+  own families. `restrict()` cuts the model down to them, which then goes through the same
   analysis, layout and physics. Picking someone hidden (list, person column, the anchor search above
   the list) makes them the anchor.
 - `resources/js/lupe.js` is the UI; everything from person data goes through `h()` (text only).
@@ -73,9 +75,9 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   of the world fits under it. Person column and list can be hidden (remembered in localStorage),
   and the whole chart can go full screen.
 
-With the siblings off, the "Umfeld" switch keeps the rest of the family on the map, faint (people
-and their lines), around the strong direct line: one sees how the family goes on around the
-anchor, also in later generations. Both switches are remembered per browser.
+The "Umfeld" switch keeps everyone else on the map, faint (people and their lines), around the
+strong direct line: one sees how the family goes on around the anchor, also in later generations.
+Both switches are remembered per browser; a first visit starts with both off.
 
 A time ruler above the map, in the gap under the page's menu (`#lupe-ruler`, inside the map
 under the toolbar in full screen), moves with both views: a tick every ten years, the fifties
@@ -99,12 +101,12 @@ blue/magenta pair checked for colour-vision deficiencies. Lists sit under `.fz` 
 
 One slim menu, every page answers while you type or click (no form to send):
 Start (the theme's menu entry; the home page shows the Aufgaben block "Was du für die Familie tun
-kannst" and the Statistik block "Familie auf einen Blick") · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
+kannst" and the Statistik block, which greets the member ("Hallo <first name>, wen suchst du?" over the person search) and shows the tiles People, Time span, Places and Proofs (every source named at an event)) · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
 pictures; the header search lands here too, as module middleware on webtrees' SearchQuickAction,
 an XREF still opens its record, and suggests people while typing: `header-search.js`, added to
 every page through `ModuleGlobalInterface::bodyContent()`, loads the names once from
 `getNamesAction()` (through GraphExtractor) and ranks them with `suggest.js`, which forgives
-umlauts written out, unfinished words and small typos; its tabs People, Pictures, Anniversaries and Statistics: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`, the Zahlen module its statistics as the fourth tab the same way; their old addresses lead there (`#gedenktage`, `#statistik`), they have no menu entries of their own) · Aufgaben (`modules/aufgaben/`, below) · Familienbücher. The header's right side is one Account menu (theme, `userMenu()`): tasks, person, account, "Sprache: …" (leads to the account page, where the language is chosen), control panel, sign out; signed out, webtrees' language menu and "Anmelden". The person panel of the Stammbaum names how someone is
+umlauts written out, unfinished words and small typos; its tabs People, Pictures, Anniversaries and Statistics: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`, the Zahlen module its statistics as the fourth tab the same way; their old addresses lead there (`#gedenktage`, `#statistik`), they have no menu entries of their own) · Aufgaben (`modules/aufgaben/`, below) · Familienbücher. The header is the same bar on every page: the window's full width (the page below keeps its own column; the Stammbaum fills the window) and, on wide screens where it is one row, fixed at the top; `--fb-header-h` tells sticky parts of a page where to start. The home page is the Statistik block alone; with the Aufgaben module it shows two tasks the member could take on among its sections (`AufgabenModule::homePanel()`). The People page also has the tab "Neu": what the imports changed (`tools/updates.js` writes `data/updates.json` in `make tree-import`; `resources/js/updates.js`, tested, narrows it to the member's own tree and names the changes; `news.js` draws the rows, also for the box "Neu in deinem Stammbaum" that the Statistik block shows on the home page through `PersonenModule::homePanel()`). The header's right side is one Account menu (theme, `userMenu()`): tasks, person, account, "Sprache: …" (leads to the account page, where the language is chosen), control panel, sign out; signed out, webtrees' language menu and "Anmelden". The person panel of the Stammbaum names how someone is
 related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
 the map, in place of webtrees' relationships chart.
 

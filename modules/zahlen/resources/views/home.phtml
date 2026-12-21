@@ -6,55 +6,68 @@ use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
- * The family at a glance: the home page block. The same script as the full
+ * The home page block: a greeting that asks who the member is looking for, then the family at a glance. The same script as the full
  * page (resources/js/zahlen.js) fills whatever of its parts it finds here.
  *
  * @var string       $json      the tree as JSON, already escaped for a script element
- * @var string       $css
+ * @var list<string> $css
+ * @var string       $news      the latest news from the member's own tree (Personen module), '' without it
+ * @var string       $tasks     two tasks to take on (Aufgaben module), '' without it or for visitors
  * @var list<string> $js
  * @var string       $zahlenUrl the full statistics page
  * @var string       $treeUrl   the Stammbaum from the tree's starting person
+ * @var string       $firstName the member's first name, '' for a visitor
  */
 
 ?>
 
 <?php View::push('styles') ?>
-<link rel="stylesheet" href="<?= e($css) ?>">
+<?php foreach ($css as $href) : ?>
+<link rel="stylesheet" href="<?= e($href) ?>">
+<?php endforeach ?>
 <?php View::endpush() ?>
 
 <article class="fz fz-home" id="fz">
-    <header class="fz-hero">
-        <h2 class="fz-title"><?= e(I18N::translate('The family at a glance')) ?></h2>
-        <p class="fz-lead" id="fz-lead"></p>
-        <p class="fz-promise"><?= e(I18N::translate('Every detail shown here is sourced at least once; nothing is made up. Changes are suggestions: an administrator checks them regularly before they appear.')) ?></p>
-    </header>
-
-    <aside class="fz-mine" id="fz-mine" role="status" hidden></aside>
-
-    <div class="fz-find">
-        <label class="fz-find-label" for="fz-find"><?= e(I18N::translate('Who are you looking for?')) ?></label>
+    <?php /* the page opens with a question to the member: the search is what one does here */ ?>
+    <header class="fz-hero fz-find">
+        <h2 class="fz-title"><label for="fz-find"><?= e($firstName !== '' ? I18N::translate('Hello %s, who are you looking for?', $firstName) : I18N::translate('Who are you looking for?')) ?></label></h2>
         <div class="fz-find-row">
             <input type="search" id="fz-find" list="fz-names" autocomplete="off" placeholder="<?= e(I18N::translate('Type a name …')) ?>">
             <datalist id="fz-names"></datalist>
             <a class="fz-btn" href="<?= e($treeUrl) ?>"><?= e(I18N::translate('Open the family tree')) ?></a>
         </div>
-    </div>
+        <p class="fz-promise"><?= e(I18N::translate('Every detail shown here is sourced at least once; nothing is made up. Changes are suggestions: an administrator checks them regularly before they appear.')) ?></p>
+    </header>
 
-    <dl class="fz-tiles" id="fz-tiles" data-keys="people,span,places,age"></dl>
+    <aside class="fz-mine" id="fz-mine" role="status" hidden></aside>
+
+    <dl class="fz-tiles" id="fz-tiles" data-keys="people,span,places,proofs"></dl>
 
     <div class="fz-home-grid">
-        <section class="fz-section" aria-labelledby="fz-days-h">
-            <h3 class="fz-h" id="fz-days-h"><?= e(I18N::translate('Anniversaries')) ?></h3>
-            <p class="fz-sub"><?= e(I18N::translate('Today and in the next 30 days')) ?></p>
-            <ol class="fz-days" id="fz-days" data-days="30" data-limit="6"></ol>
-        </section>
+        <div class="fz-home-col">
+            <?php /* the latest from the member's own tree, different for everyone */ ?>
+            <?php if ($news !== '') : ?>
+                <div class="fz-section"><?= $news ?></div>
+            <?php endif ?>
+            <section class="fz-section" aria-labelledby="fz-days-h">
+                <h3 class="fz-h" id="fz-days-h"><?= e(I18N::translate('Anniversaries')) ?></h3>
+                <p class="fz-sub"><?= e(I18N::translate('Today and in the next 30 days')) ?></p>
+                <ol class="fz-days" id="fz-days" data-days="30" data-limit="6"></ol>
+            </section>
+        </div>
 
-        <section class="fz-section" aria-labelledby="fz-when">
-            <h3 class="fz-h" id="fz-when"><?= e(I18N::translate('When they were born')) ?></h3>
-            <p class="fz-sub"><?= e(I18N::translate('Births per decade')) ?></p>
-            <div class="fz-chart" id="fz-births" data-table="no"></div>
-            <a class="fz-more" href="<?= e($zahlenUrl) ?>"><?= e(I18N::translate('See all the numbers')) ?></a>
-        </section>
+        <div class="fz-home-col">
+            <section class="fz-section" aria-labelledby="fz-when">
+                <h3 class="fz-h" id="fz-when"><?= e(I18N::translate('When they were born')) ?></h3>
+                <p class="fz-sub"><?= e(I18N::translate('Births per decade')) ?></p>
+                <div class="fz-chart" id="fz-births" data-table="no"></div>
+                <a class="fz-more" href="<?= e($zahlenUrl) ?>"><?= e(I18N::translate('See all the numbers')) ?></a>
+            </section>
+            <?php /* two tasks the member could take on: a quiet part of the page, under the chart */ ?>
+            <?php if ($tasks !== '') : ?>
+                <div class="fz-section"><?= $tasks ?></div>
+            <?php endif ?>
+        </div>
     </div>
 
     <div class="fz-tip" id="fz-tip" role="tooltip" hidden></div>

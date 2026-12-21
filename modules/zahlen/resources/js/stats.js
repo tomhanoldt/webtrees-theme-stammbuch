@@ -83,6 +83,12 @@
     }
     for (const f of families) if (f.marriage?.place) places.add(f.marriage.place);
 
+    // what the tree rests on: each source named at an event is one proof (the same source may
+    // prove many things), and each picture or document counts once, wherever it is shown
+    const events = [...visible.flatMap(p => p.events || []), ...families.flatMap(f => f.events || [])];
+    const cited = events.flatMap(e => (e.sources || []).map(c => c.source));
+    const media = new Set([...visible.flatMap(p => p.media || []), ...events.flatMap(e => e.media || [])]);
+
     const withChildren = families.filter(f => f.children.length);
     const largest = withChildren.reduce((best, f) => (!best || f.children.length > best.children.length ? f : best), null);
 
@@ -94,6 +100,8 @@
       sex,
       span,
       places: places.size,
+      proofs: { citations: cited.length, sources: new Set(cited).size },
+      media: media.size,
       birthsByDecade,
       ages,
       surnames: rank(tally(visible.map(p => (p.surname || '').trim()).filter(known)), top),

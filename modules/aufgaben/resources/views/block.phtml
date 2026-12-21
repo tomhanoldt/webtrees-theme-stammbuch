@@ -2,15 +2,13 @@
 
 declare(strict_types=1);
 
-use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
- * Home page: what the user can do for the family (own tasks, a few free ones).
+ * The Aufgaben block of the home page, for a site without the "family at a
+ * glance" block (which shows the same inside): home.phtml in the blocks' column.
  *
- * @var string       $title
- * @var string       $all  the tasks page
- * @var string       $json already escaped for a script element
+ * @var string       $panel home.phtml, rendered
  * @var string       $css
  * @var list<string> $js
  */
@@ -21,18 +19,7 @@ use Fisharebest\Webtrees\View;
 <link rel="stylesheet" href="<?= e($css) ?>">
 <?php View::endpush() ?>
 
-<div class="au au-block-wrap">
-    <section class="au-embed au-block" data-kind="block" aria-labelledby="au-block-h">
-        <div class="au-block-head">
-            <h2 class="au-block-title" id="au-block-h"><?= e($title) ?></h2>
-            <p class="au-block-lead"><?= e(I18N::translate('The research needs hands and eyes on site: letters to archives, photos, questions to relatives. Everything is written out for you.')) ?></p>
-        </div>
-        <div class="au-embed-list"></div>
-        <p class="visually-hidden au-live" role="status" aria-live="polite"></p>
-        <a class="au-more" href="<?= e($all) ?>"><?= e(I18N::translate('All tasks')) ?></a>
-    </section>
-    <script class="au-embed-data" type="application/json"><?= $json ?></script>
-</div>
+<div class="au-block-wrap"><?= $panel ?></div>
 
 <?php View::push('javascript') ?>
 <?php foreach ($js as $src) : ?>

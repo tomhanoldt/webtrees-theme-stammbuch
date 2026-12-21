@@ -6,6 +6,7 @@ namespace Personen;
 
 use Aura\Router\Route;
 use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\Contracts\UserInterface;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
@@ -24,6 +25,7 @@ use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
+use Fisharebest\Webtrees\Webtrees;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -35,13 +37,19 @@ use Stammbaum\StammbaumModule;
 use Zahlen\ZahlenModule;
 
 use function array_filter;
+use function array_slice;
 use function array_unique;
 use function array_values;
+use function count;
 use function e;
+use function file_get_contents;
+use function is_array;
+use function json_decode;
 use function json_encode;
 use function redirect;
 use function response;
 use function route;
+use function view;
 
 /**
  * Personen: everyone in the tree on one page, found while typing, filtered
@@ -190,6 +198,70 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         };
     }
 
+    /**
+     * What the imports changed (data/updates.json, written by tools/updates.js
+     * on every `make tree-import`), newest first, for the people this user may
+     * see: [{at, kind, tags, people}].
+     *
+     * @param list<array<string,mixed>> $people as GraphExtractor gives them
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function updates(array $people): array
+    {
+        $notes = json_decode((string) @file_get_contents(Webtrees::DATA_DIR . 'updates.json'), true);
+        $shown = [];
+        foreach ($people as $person) {
+            if (!$person['private'] && $person['label'] !== '') {
+                $shown[$person['id']] = true;
+            }
+        }
+        $out = [];
+        foreach (is_array($notes) ? $notes : [] as $note) {
+            $who = array_values(array_filter((array) ($note['people'] ?? []), static fn ($id): bool => isset($shown[$id])));
+            if ($who !== [] && count($out) < 300) {
+                $out[] = ['at' => (string) ($note['at'] ?? ''), 'kind' => (string) ($note['kind'] ?? ''), 'tags' => array_values((array) ($note['tags'] ?? [])), 'people' => $who];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The latest news from the member's own tree, as a part of the home page
+     * (the Statistik block shows it). The host page already has the tree as
+     * JSON in the element `$treeData` (people and families); the box reads
+     * the names from there instead of sending them twice.
+     *
+     * @param array<string,mixed> $extract what GraphExtractor read
+     *
+     * @return array{html: string, css: string, js: list<string>}
+     */
+    public function homePanel(Tree $tree, array $extract, string $treeData): array
+    {
+        $news = $this->updates($extract['people']);
+        if ($news === [] || !Auth::check()) {
+            return ['html' => '', 'css' => '', 'js' => []];
+        }
+        $data = [
+            'updates' => array_slice($news, 0, 150),
+            'myself'  => $tree->getUserPreference(Auth::user(), UserInterface::PREF_TREE_ACCOUNT_XREF),
+            'urls'    => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
+            'i18n'    => $this->scriptTranslations(),
+            'lang'    => I18N::languageTag(),
+        ];
+
+        return [
+            'html' => view($this->name() . '::home', [
+                'all'      => route(static::class, ['tree' => $tree->name()]) . '#neu',
+                'treeData' => $treeData,
+                'json'     => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ]),
+            'css'  => $this->assetUrl('css/personen.css'),
+            'js'   => [$this->assetUrl('js/updates.js'), $this->assetUrl('js/news.js')],
+        ];
+    }
+
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $tree = Validator::attributes($request)->tree();
@@ -207,6 +279,8 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'people'   => $extract['people'],
             'families' => $extract['families'],
             'media'    => $extract['media'],
+            'updates'  => $this->updates($extract['people']),
+            'myself'   => Auth::check() ? $tree->getUserPreference(Auth::user(), UserInterface::PREF_TREE_ACCOUNT_XREF) : '',
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
             'i18n'     => $this->scriptTranslations(),
             'lang'     => I18N::languageTag(),
@@ -226,7 +300,7 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'json'  => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'css'   => array_values(array_filter([$this->assetUrl('css/personen.css'), $days['css'], $stats['css']])),
             // each script once: the tabs share graph.js and stats.js
-            'js'    => array_values(array_unique([$stammbaum->assetUrl('js/graph.js'), ...$days['js'], ...$stats['js'], $this->assetUrl('js/personen.js')])),
+            'js'    => array_values(array_unique([$stammbaum->assetUrl('js/graph.js'), ...$days['js'], ...$stats['js'], $this->assetUrl('js/updates.js'), $this->assetUrl('js/news.js'), $this->assetUrl('js/personen.js')])),
             'days'  => $days['html'],
             'stats' => $stats['html'],
         ]);

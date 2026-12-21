@@ -133,3 +133,21 @@
   position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%;
   font-size: 1.5rem; line-height: 1; color: #fff; background: rgba(0, 0, 0, .5); cursor: pointer;
 }
+
+/* ---------- what is new: the tab, and the box on the home page ---------- */
+
+.pz .pz-news { margin: 0; padding: 0; list-style: none; }
+#pz-news .pz-news { margin-top: 16px; padding: 4px 16px; background: var(--pz-surface); border: 1px solid var(--pz-line); border-radius: var(--pz-radius); }
+.pz-news li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--pz-line); }
+.pz-news li:last-child { border-bottom: 0; }
+.pz-news li.pz-empty { display: block; margin: 0; }
+.pz-news-day { font-size: .85rem; font-weight: 600; color: var(--pz-muted); font-variant-numeric: tabular-nums; }
+.pz-news-who { display: block; font-weight: 600; }
+.pz-news-who a { color: var(--pz-text); text-decoration: none; }
+.pz-news-who a:hover { text-decoration: underline; }
+.pz-news-who a:focus-visible, .pz-more:focus-visible { outline: 2px solid var(--pz-accent); outline-offset: 2px; border-radius: 2px; }
+.pz-news-words { display: block; font-size: .85rem; color: var(--pz-muted); }
+.pz.pz-home { max-width: none; margin: 0; padding: 0; }
+.pz-home[hidden] { display: none; }
+.pz .pz-home-h { margin: 0 0 4px; font-family: inherit; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; color: var(--pz-text); }
+.pz-more { display: inline-block; margin-top: 12px; font-weight: 600; color: var(--pz-accent); }
