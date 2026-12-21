@@ -3,11 +3,11 @@
 How the modules in `modules/` work. Rules for working in the repo are in `CLAUDE.md`, running the
 server in `docs/operations.md`.
 
-## myTheme (`modules/myTheme/`)
+## Stammbuch, the theme (`modules/stammbuch/`)
 
-The Familienbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on `:root`, dark
+The Stammbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on `:root`, dark
 mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`); view
-overrides only register while myTheme is the active theme (webtrees boots only the active theme).
+overrides only register while Stammbuch is the active theme (webtrees boots only the active theme).
 It also gives the menu its first entry, "Start".
 
 ## Stammbaum (`modules/stammbaum/`)
@@ -66,7 +66,7 @@ blue/magenta pair checked for colour-vision deficiencies. Lists sit under `.fz` 
 ## Menu and pages
 
 One slim menu, every page answers while you type or click (no form to send):
-Start (myTheme's menu entry; the home page shows only the Familie-in-Zahlen block "Familie auf
+Start (the theme's menu entry; the home page shows only the Familie-in-Zahlen block "Familie auf
 einen Blick") · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
 pictures; the header search lands here too, as module middleware on webtrees' SearchQuickAction,
 an XREF still opens its record) · Gedenktage (`modules/gedenktage/`: anniversaries a year ahead, from `stats.js`

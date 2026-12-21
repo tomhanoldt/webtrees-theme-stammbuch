@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace MyTheme;
+namespace Stammbuch;
 
 use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
 use Fisharebest\Webtrees\Menu;
@@ -24,7 +24,7 @@ use function route;
  * menu entry, "Start" (the tree's home page); the other entries come from the
  * Stammbaum, Personen, Gedenktage and Familie in Zahlen modules.
  */
-class MyTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface
+class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface
 {
     use ModuleCustomTrait;
     use ModuleThemeTrait;
@@ -54,12 +54,12 @@ class MyTheme extends AbstractModule implements ModuleCustomInterface, ModuleThe
 
     public function title(): string
     {
-        return 'Familienbuch';
+        return 'Stammbuch';
     }
 
     public function description(): string
     {
-        return 'Modernes, responsives Theme für ein Familienbuch';
+        return 'Stammbuch: modernes, responsives webtrees-Theme für ein Familienbuch';
     }
 
     public function customModuleAuthorName(): string
@@ -100,4 +100,4 @@ class MyTheme extends AbstractModule implements ModuleCustomInterface, ModuleThe
     }
 }
 
-return new MyTheme();
+return new StammbuchTheme();

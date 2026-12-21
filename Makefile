@@ -72,7 +72,7 @@ vorschlaege-melden: ## Mail the administrators about new suggestions (run by cro
 	all=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending'"); \
 	{ echo "Im Familienbuch warten $$all Vorschläge, davon $$new neu:"; echo; \
 	  sqlite3 -separator ' · ' $(DB) "select c.change_time, u.real_name, c.xref from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id"; \
-	  echo; echo "Zum Einarbeiten den research-Agenten starten (make -C ../webtrees-theme-m pending)."; } \
+	  echo; echo "Zum Einarbeiten den research-Agenten starten (make -C ../webtrees-theme-stammbuch pending)."; } \
 	| $(DC) exec -T -u www-data webtrees php /opt/familienbuch/vorschlaege-mail.php "Familienbuch: $$new neue Vorschläge" \
 	&& sqlite3 $(DB) "select max(change_id) from wt_change where status = 'pending'" > $(NOTIFIED) \
 	&& echo "$$new neue Vorschläge gemeldet."

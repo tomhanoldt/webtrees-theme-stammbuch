@@ -1,6 +1,6 @@
-# webtrees-theme-m
+# webtrees-theme-stammbuch
 
-The family's webtrees 2.2.x server (dev and production) with the Familienbuch theme and its own
+The family's webtrees 2.2.x server (dev and production) with the Stammbuch theme and its own
 pages. Details live in `docs/`:
 
 - `docs/architecture.md`: how the modules work (theme, Stammbaum, Familie in Zahlen, Personen,
@@ -9,13 +9,13 @@ pages. Details live in `docs/`:
   database, accounts, open points.
 
 ```
-webtrees-theme-m/              ← this repo
+webtrees-theme-stammbuch/              ← this repo
   docker-compose.yml            ← webtrees on 127.0.0.1:8082 (WEBTREES_PORT in .env)
   Makefile                      ← up/down/tree-import/backup/test
   data/                         ← git-ignored: SQLite DB, media, config.ini.php
   docs/                         ← architecture and operations
   modules/
-    myTheme/                    ← the theme, menu entry "Start"
+    stammbuch/                  ← the theme "Stammbuch", menu entry "Start"
     stammbaum/                  ← Stammbaum (Baum | Lupe), GraphExtractor, graph.js
     zahlen/                     ← Familie in Zahlen, home page block, stats.js
     personen/                   ← Personen (search, filters, pictures)
@@ -38,7 +38,7 @@ webtrees-theme-m/              ← this repo
 - Test-driven: logic lives in DOM-free files (`graph.js`, `stats.js`) with `node:test` tests;
   `make test` runs them in a throwaway container (no host node).
 - PHP 8.1+, webtrees 2.2 module API, no new PHP dependencies. After PHP edits
-  `docker exec webtrees-theme-m-webtrees-1 apache2ctl graceful` (opcache).
+  `docker exec webtrees-theme-stammbuch-webtrees-1 apache2ctl graceful` (opcache).
 - Pages answer while you type or click: no form-and-submit. New pages get their own module with a
   top-level menu entry.
 - Everything built from person data goes through text-only DOM helpers (`h()`), never innerHTML.

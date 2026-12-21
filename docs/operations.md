@@ -3,14 +3,14 @@
 This instance is the family's real server. Written for agents without session memory: everything
 about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/architecture.md`.
 
-- Start/stop: `make up` / `make down` (container `webtrees-theme-m-webtrees-1`, 127.0.0.1:8082).
+- Start/stop: `make up` / `make down` (container `webtrees-theme-stammbuch-webtrees-1`, 127.0.0.1:8082).
   Never start a second webtrees container on `./data` (the image rewrites `base_url` in
-  `config.ini.php` on every start). After PHP edits `docker exec webtrees-theme-m-webtrees-1
+  `config.ini.php` on every start). After PHP edits `docker exec webtrees-theme-stammbuch-webtrees-1
   apache2ctl graceful` (opcache).
 - **Back up before every change to the data**: `make backup` copies `./data` to
   `backups/data-<timestamp>` (git-ignored). Restore = stop, copy the folder back, start.
 - Data: the research repo (`../research`) owns the GEDCOM. It builds GEDCOM and media and runs
-  `make -C ../webtrees-theme-m tree-import GED=<file> MEDIA=<dir>`. A re-import replaces the tree's
+  `make -C ../webtrees-theme-stammbuch tree-import GED=<file> MEDIA=<dir>`. A re-import replaces the tree's
   records and deletes webtrees' pending changes; settings, accounts and modules stay (they live in
   the database, not in the GEDCOM). See "Suggestions" for how the family's edits get in.
   webtrees' CLI runs without a user and cannot see a tree that requires login, so `tree-import`
@@ -31,9 +31,9 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Login required | `wt_gedcom.private` (tree 1) | 1 |
 | Nothing hidden from members | tree setting `HIDE_LIVE_PEOPLE`; `wt_default_resn` | 0; no rows for tree 1 (`RESN privacy` in records shows to members anyway, only `confidential` would hide) |
 | No self-registration | site setting `USE_REGISTRATION_MODULE` | 0 |
-| Default theme | site setting `THEME_DIR` | `_myTheme_` |
+| Default theme | site setting `THEME_DIR` | `_stammbuch_` |
 | Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests) |
-| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_myTheme_ _stammbaum_ _zahlen_ _personen_ _gedenktage_` |
+| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_` |
 | Home page | `wt_block` (gedcom_id 1) | only `_zahlen_`, main column |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
@@ -75,7 +75,7 @@ pending change (`wt_change`, status `pending`) and is a suggestion:
    passes `pending` (`xrefs` with a suggestion, `mine` for the signed-in user): the Stammbaum person
    panel says "Deine Änderung wird geprüft" / "Eine Änderung wird geprüft", the home page lists the
    member's own waiting edits.
-2. The research repo collects them with `make -C ../webtrees-theme-m pending` (JSON: id, time, xref,
+2. The research repo collects them with `make -C ../webtrees-theme-stammbuch pending` (JSON: id, time, xref,
    user, old and new GEDCOM of the record), checks each against sources, and builds the result into
    its GEDCOM; the member's statement itself becomes a source ("Mündliche Auskunft <Name>, <Datum>")
    with a fitting QUAY. Contradictions go into a NOTE, not silently into the data.
@@ -102,9 +102,9 @@ BUCH-PROMPT.md, "AUSGABE") and loads it here; webtrees only stores and shows it.
 Interface (run from the research repo):
 
 ```sh
-make -C ../webtrees-theme-m buch-import PERSON=I26 DIR=/abs/book-folder   # adds a new version
-make -C ../webtrees-theme-m buch-liste                                     # JSON: person, versions (newest first), titel, erzeugt_am, stand
-make -C ../webtrees-theme-m buch-entfernen PERSON=I26 FASSUNG=20261221-180000
+make -C ../webtrees-theme-stammbuch buch-import PERSON=I26 DIR=/abs/book-folder   # adds a new version
+make -C ../webtrees-theme-stammbuch buch-liste                                     # JSON: person, versions (newest first), titel, erzeugt_am, stand
+make -C ../webtrees-theme-stammbuch buch-entfernen PERSON=I26 FASSUNG=20261221-180000
 ```
 
 `DIR` holds exactly:
