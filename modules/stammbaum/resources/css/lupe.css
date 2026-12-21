@@ -63,6 +63,9 @@
 .lupe .node { cursor: pointer; }
 .lupe .node-ring { fill: var(--lupe-surface); }
 .lupe .n-name { font-family: var(--lupe-font); font-weight: 600; fill: var(--lupe-text); pointer-events: none; }
+/* lens labels sit beside their dot, where the lines arrive: a halo in the background colour
+   lets the lines pass behind the text instead of striking it through (as on maps) */
+.lupe .n-halo { paint-order: stroke fill; stroke: var(--lupe-bg); stroke-width: 4px; stroke-linejoin: round; }
 .lupe .n-sub { font-family: var(--lupe-font); fill: var(--lupe-muted); pointer-events: none; }
 .lupe .n-conf { font-family: var(--lupe-mono); pointer-events: none; }
 
