@@ -100,3 +100,6 @@
   .bk-body { display: block; }
   .bk-chapter { border: 0; padding: 0; break-before: page; }
 }
+
+/* the research repo's commit: a reference for whoever needs it, not a highlight */
+.bk-stand { font-family: var(--fb-font-mono, ui-monospace, monospace); font-size: .85em; color: var(--bk-muted, var(--fb-muted, #5c6675)); }

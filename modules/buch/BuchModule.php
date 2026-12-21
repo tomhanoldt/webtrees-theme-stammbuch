@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Buch;
 
 use Aura\Router\Route;
+use DateTimeImmutable;
+use DateTimeZone;
+use Exception;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\CommonMark\XrefExtension;
 use Fisharebest\Webtrees\Contracts\UserInterface;
@@ -28,6 +31,7 @@ use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
 use Fisharebest\Webtrees\Webtrees;
+use IntlDateFormatter;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\Footnote\FootnoteExtension;
@@ -227,9 +231,26 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
         return view($this->name() . '::tab', [
             'url'   => route(static::class . self::ROUTE_BOOK, ['tree' => $individual->tree()->name(), 'person' => $individual->xref()]),
             'titel' => (string) ($meta['titel'] ?? I18N::translate('Family book')),
-            'datum' => (string) ($meta['erzeugt_am'] ?? ''),
+            'datum' => self::madeOn((string) ($meta['erzeugt_am'] ?? '')),
             'count' => count($versions),
         ]);
+    }
+
+    /**
+     * When a book was made, for people: "21. Dezember 2026, 16:47" in the
+     * user's language and time zone (meta.json has an ISO time in UTC).
+     */
+    public static function madeOn(string $iso): string
+    {
+        try {
+            $zone = new DateTimeZone(Auth::user()->getPreference(UserInterface::PREF_TIME_ZONE, 'UTC') ?: 'UTC');
+            $time = (new DateTimeImmutable($iso))->setTimezone($zone);
+        } catch (Exception) {
+            return $iso;
+        }
+        $format = new IntlDateFormatter(I18N::locale()->code(), IntlDateFormatter::LONG, IntlDateFormatter::SHORT, $zone);
+
+        return (string) $format->format($time);
     }
 
     /* ---------- pages ---------- */
@@ -380,7 +401,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
                 'xref'    => $xref,
                 'count'   => count($versions),
                 'latest'  => $versions[0],
-                'datum'   => (string) ($meta['erzeugt_am'] ?? ''),
+                'datum'   => self::madeOn((string) ($meta['erzeugt_am'] ?? '')),
                 'stand'   => (string) ($meta['stand'] ?? ''),
                 'url'     => route(static::class . self::ROUTE_BOOK, ['tree' => $tree->name(), 'person' => $xref]),
             ];
