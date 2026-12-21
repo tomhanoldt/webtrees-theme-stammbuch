@@ -6,6 +6,7 @@ namespace Buch;
 
 use Aura\Router\Route;
 use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\CommonMark\XrefExtension;
 use Fisharebest\Webtrees\Contracts\UserInterface;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Http\Exceptions\HttpAccessDeniedException;
@@ -27,6 +28,12 @@ use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
 use Fisharebest\Webtrees\Webtrees;
+use League\CommonMark\Environment\Environment;
+use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\Footnote\FootnoteExtension;
+use League\CommonMark\Extension\Table\TableExtension;
+use League\CommonMark\MarkdownConverter;
+use League\CommonMark\Util\HtmlFilter;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -269,7 +276,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
             foreach (scandir($dir) ?: [] as $file) {
                 // 00-personenkreis.md is the research repo's working list, not part of the book
                 if (preg_match(self::CHAPTER, $file) === 1 && !str_starts_with($file, '00')) {
-                    $chapters[] = $this->chapter($tree, $xref, $version, (string) file_get_contents($dir . $file));
+                    $chapters[] = $this->chapter($tree, $xref, $version, (string) file_get_contents($dir . $file), count($chapters) + 1);
                 }
             }
         }
@@ -300,11 +307,15 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * One chapter as HTML, with webtrees' markdown renderer: it links @I..@
-     * and @S..@ to their records and escapes raw HTML. Pictures in bilder/
-     * are served by this module.
+     * One chapter as HTML. CommonMark as webtrees ships it, configured for
+     * prose: line breaks inside a paragraph are spaces (the chapters are
+     * hard-wrapped; webtrees' own renderer would turn them into <br>),
+     * footnotes ([^g4]) become numbered notes at the end of the chapter, with
+     * ids per chapter so they do not collide on the page; @I..@ and @S..@ link
+     * to their records (webtrees' XrefExtension); raw HTML is escaped.
+     * Pictures in bilder/ are served by this module.
      */
-    private function chapter(Tree $tree, string $xref, string $version, string $markdown): string
+    private function chapter(Tree $tree, string $xref, string $version, string $markdown, int $number): string
     {
         $markdown = preg_replace_callback(
             '/\]\(\s*<?(bilder\/[^)\s>]+)>?/',
@@ -312,7 +323,22 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
             $markdown
         ) ?? $markdown;
 
-        return Registry::markdownFactory()->markdown($markdown, $tree);
+        $environment = new Environment([
+            'html_input'         => HtmlFilter::ESCAPE,
+            'allow_unsafe_links' => false,
+            'footnote'           => [
+                'ref_id_prefix'      => 'k' . $number . '-fnref-',
+                'footnote_id_prefix' => 'k' . $number . '-fn-',
+                'container_add_hr'   => false,
+            ],
+            'table'              => ['wrap' => ['enabled' => true, 'tag' => 'div', 'attributes' => ['class' => 'table-responsive']]],
+        ]);
+        $environment->addExtension(new CommonMarkCoreExtension());
+        $environment->addExtension(new TableExtension());
+        $environment->addExtension(new FootnoteExtension());
+        $environment->addExtension(new XrefExtension($tree));
+
+        return (new MarkdownConverter($environment))->convert($markdown)->getContent();
     }
 
     /** @return array<string,string> REFN of a shared note (K23, METHODIK) => its URL */

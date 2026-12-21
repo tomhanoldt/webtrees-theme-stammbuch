@@ -50,8 +50,12 @@
 .bk-body { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 32px; align-items: start; }
 @media (max-width: 900px) { .bk-body { grid-template-columns: minmax(0, 1fr); } }
 
-.bk-toc { position: sticky; top: 16px; font-size: .9rem; }
-@media (max-width: 900px) { .bk-toc { position: static; } }
+.bk-toc {
+  position: sticky; top: 16px; font-size: .9rem;
+  /* a long book has a long contents: it scrolls on its own, inside the window */
+  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px;
+}
+@media (max-width: 900px) { .bk-toc { position: static; max-height: none; overflow: visible; } }
 .bk-toc h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
 .bk .bk-toc ol { margin: 0; padding: 0; list-style: none; }
 .bk .bk-toc ol ol { padding-left: 12px; margin: 2px 0 6px; }
@@ -71,6 +75,18 @@
 .bk-chapter table { width: 100%; font-size: .95rem; border-collapse: collapse; }
 .bk-chapter th, .bk-chapter td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--bk-line); }
 .bk-chapter blockquote { margin: 16px 0; padding: 4px 16px; color: var(--bk-muted); border-left: 3px solid var(--bk-line); }
+/* footnotes ([^g4]): small numbers in the text, small notes at the end of the chapter */
+.bk-chapter sup { line-height: 0; }
+.bk-chapter .footnote-ref { font-size: .72em; font-weight: 600; color: var(--bk-accent); text-decoration: none; padding: 0 1px; }
+.bk-chapter .footnotes {
+  margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--bk-line);
+  font-size: .82rem; line-height: 1.5; color: var(--bk-muted);
+}
+.bk .bk-chapter .footnotes ol { margin: 0; padding-left: 1.6em; }
+.bk-chapter .footnotes li { margin: 0 0 6px; }
+.bk-chapter .footnotes p { margin: 0; }
+.bk-chapter .footnote-backref { margin-left: 4px; color: var(--bk-muted); text-decoration: none; }
+.bk-chapter :target { scroll-margin-top: 16px; background: color-mix(in srgb, var(--bk-accent) 12%, transparent); border-radius: 4px; }
 .bk-ref { font-weight: 600; color: var(--bk-accent); text-decoration: none; border-bottom: 1px dotted currentColor; }
 .bk-map { height: 420px; border-radius: 8px; }
 
