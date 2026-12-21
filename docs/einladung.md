@@ -48,7 +48,7 @@ Dann:
   Oben kannst du zwischen „Baum“ und „Lupe“ wechseln.
 - **Personen:** alle auf einer Seite, einfach losschreiben, die Liste sucht mit. Dazu die Bilder.
 - **Gedenktage:** Geburtstage, Hochzeitstage und Todestage der nächsten Monate.
-- **Familie in Zahlen:** wann wir geboren wurden, wie alt wir wurden, Namen, Berufe, Orte.
+- **Statistik:** wann wir geboren wurden, wie alt wir wurden, Namen, Berufe, Orte.
 
 **Du weißt etwas, das fehlt oder nicht stimmt?**
 

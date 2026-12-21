@@ -134,7 +134,12 @@ a:focus-visible,
     box-shadow: none;
 }
 
-/* ------------------------------------------------------------------ header */
+/* ------------------------------------------------------------------ header
+ * One row on wide screens (title, menu, search, account), the menu in a
+ * second row below that, scrolling sideways on phones. The search is just
+ * the magnifier and slides out over the menu (header-search.js of the
+ * Personen module); without that script it is a plain field in a row of its
+ * own. webtrees' markup, arranged with `order`. */
 
 [dir] .wt-header-wrapper {
     background: var(--fb-surface);
@@ -148,14 +153,28 @@ a:focus-visible,
 .wt-header-content {
     align-items: center;
     row-gap: 0;
+    column-gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0.4rem 0 0;
+}
+
+/* Bootstrap gives every child of .row `width: 100%`; here `flex` decides */
+.wt-header-content > .col {
+    width: auto;
+    padding: 0;
+}
+
+.wt-site-logo {
+    display: none;
 }
 
 .wt-site-title {
     order: 1;
-    flex: 1 1 100%;
+    flex: 1 1 0;
+    min-width: 0;
     margin: 0;
-    padding-top: 0.75rem;
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     font-weight: 700;
     line-height: 1.3;
     color: var(--fb-text);
@@ -164,39 +183,16 @@ a:focus-visible,
     text-overflow: ellipsis;
 }
 
-.wt-header-search {
-    order: 3;
-    flex: 1 1 100%;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-}
-
 .wt-secondary-navigation {
     order: 2;
-    flex: 1 1 100%;
+    flex: 0 0 auto;
     width: auto;
 }
 
-.wt-user-menu {
-    flex-wrap: wrap;
-    gap: 0 0.25rem;
-}
-
-[dir] .wt-user-menu .nav-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 0 0.6rem;
-    border-radius: 999px;
-    font-size: 0.875rem;
-    color: var(--fb-muted);
-}
-
-.wt-user-menu .nav-link:hover,
-.wt-user-menu .nav-link:focus {
-    color: var(--fb-text);
-    background: var(--fb-surface-2);
-    text-decoration: none;
+.wt-header-search {
+    order: 3;
+    flex: 1 1 100%;
+    padding: 0.4rem 0;
 }
 
 .wt-primary-navigation {
@@ -210,10 +206,40 @@ a:focus-visible,
     padding: 0;
 }
 
-.wt-genealogy-menu {
-    flex-wrap: wrap;
-    justify-content: flex-start;
+.wt-user-menu {
+    flex-wrap: nowrap;
     gap: 0 0.25rem;
+}
+
+[dir] .wt-user-menu .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--fb-tap);
+    padding: 0 0.6rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    color: var(--fb-muted);
+    white-space: nowrap;
+}
+
+.wt-user-menu .nav-link:hover,
+.wt-user-menu .nav-link:focus {
+    color: var(--fb-text);
+    background: var(--fb-surface-2);
+    text-decoration: none;
+}
+
+/* the menu scrolls sideways on narrow screens instead of wrapping */
+.wt-genealogy-menu {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0 0.25rem;
+}
+
+.wt-genealogy-menu::-webkit-scrollbar {
+    display: none;
 }
 
 .wt-genealogy-menu .nav-link:focus-visible {
@@ -254,10 +280,11 @@ a:focus-visible,
     opacity: 0.7;
 }
 
-/* Search: a quiet pill with the button inside. */
+/* Search: a quiet pill with the button inside, suggestions below it
+ * (modules/personen/resources/js/header-search.js). Nothing moves or grows. */
 .wt-header-search .input-group {
     position: relative;
-    max-width: 28rem;
+    flex-wrap: nowrap;
 }
 
 .wt-header-search .wt-header-search-field {
@@ -267,6 +294,7 @@ a:focus-visible,
     border-radius: 999px !important;
     background: var(--fb-surface-2);
     font-size: 0.95rem;
+    transition: none;
 }
 
 .wt-header-search .wt-header-search-field:focus {
@@ -283,6 +311,7 @@ a:focus-visible,
     width: 36px;
     height: 36px;
     padding: 0;
+    border: 0;
     border-radius: 999px !important;
     display: inline-flex;
     align-items: center;
@@ -290,35 +319,216 @@ a:focus-visible,
     background: transparent;
     color: var(--fb-muted);
     box-shadow: none;
+    transition: none;
 }
 
-.wt-header-search .wt-header-search-button:hover {
+.wt-header-search .wt-header-search-button:hover,
+.wt-header-search .wt-header-search-button:focus-visible {
     background: var(--fb-primary-soft);
     color: var(--fb-primary);
 }
 
-@media (min-width: 768px) {
-    .wt-site-title {
-        flex: 1 1 0;
-        padding-top: 0;
-    }
+.wt-header-search .wt-header-search-button:active {
+    transform: none;
+}
 
-    .wt-header-search {
-        order: 2;
-        flex: 0 1 20rem;
-    }
+[dir] .wt-search-suggest {
+    padding: 0.35rem;
+}
 
-    .wt-secondary-navigation {
-        order: 3;
-        flex: 0 0 auto;
-    }
+.wt-search-suggest {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 1050;
+    min-width: 18rem;
+    max-height: min(24rem, 70vh);
+    overflow-y: auto;
+    margin: 0;
+    padding: 0.35rem;
+    list-style: none;
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-radius: var(--fb-radius);
+    box-shadow: var(--fb-shadow-2);
+}
 
+.wt-search-suggest [role=option] {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    min-height: var(--fb-tap);
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--fb-radius-sm);
+    cursor: pointer;
+}
+
+.wt-search-suggest [role=option]:hover,
+.wt-search-suggest [aria-selected=true] {
+    background: var(--fb-primary-soft);
+}
+
+.wt-search-suggest-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fb-text);
+}
+
+.wt-search-suggest-life {
+    flex: none;
+    color: var(--fb-muted);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.wt-search-suggest .wt-search-suggest-all {
+    color: var(--fb-primary);
+    font-weight: 600;
+    border-top: 1px solid var(--fb-outline);
+    border-radius: 0 0 var(--fb-radius-sm) var(--fb-radius-sm);
+}
+
+/* The magnifier: the field lies folded behind it and slides out to the
+ * left over its whole row (header-search.js measures it into
+ * --search-open-width), while what it covers fades out. */
+.wt-header-search.wt-header-search--compact {
+    order: 2;
+    flex: 0 0 auto;
+    padding: 0;
+}
+
+.wt-header-search--compact .input-group {
+    width: var(--fb-tap);
+    height: var(--fb-tap);
+}
+
+.wt-header-search--compact .wt-header-search-field {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 20;
+    width: 40px;
+    padding-right: 2.75rem;
+    opacity: 0;
+    visibility: hidden;
+    transition: width 0.22s cubic-bezier(0.4, 0, 1, 1), opacity 0.12s ease 0.1s, visibility 0s linear 0.22s;
+}
+
+.wt-header-search--compact.is-open .wt-header-search-field {
+    width: var(--search-open-width, min(28rem, calc(100vw - 2rem)));
+    opacity: 1;
+    visibility: visible;
+    background: var(--fb-surface);
+    transition: width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.12s ease, visibility 0s;
+}
+
+/* what the open field covers (the menu, or the title on narrow screens)
+ * fades out, and back in when it closes */
+.wt-header-content .wt-primary-navigation,
+.wt-header-content .wt-site-title {
+    transition: opacity 0.2s ease 0.1s;
+}
+
+.wt-header-content .wt-search-covered {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.wt-header-search--compact .wt-header-search-button {
+    top: 4px;
+    right: 4px;
+    z-index: 21;
+}
+
+/* open: the × closes it, left of the magnifier; the browser's own clear
+ * button would be a second × */
+.wt-header-search--compact.is-open .wt-header-search-field {
+    padding-right: 5.25rem;
+}
+
+.wt-header-search--compact .wt-header-search-field::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.wt-header-search .wt-header-search-close {
+    position: absolute;
+    top: 4px;
+    right: 42px;
+    z-index: 21;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--fb-muted);
+}
+
+.wt-header-search--compact.is-open .wt-header-search-close {
+    display: inline-flex;
+}
+
+.wt-header-search .wt-header-search-close:hover,
+.wt-header-search .wt-header-search-close:focus-visible {
+    background: var(--fb-surface-2);
+    color: var(--fb-text);
+}
+
+.wt-header-search--compact .wt-search-suggest {
+    left: auto;
+    right: var(--search-list-right, 0);
+    width: var(--search-list-width, 28rem);
+    min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wt-header-search--compact .wt-header-search-field,
+    .wt-header-search--compact.is-open .wt-header-search-field,
+    .wt-header-content .wt-primary-navigation,
+    .wt-header-content .wt-site-title,
+    .wt-header-content .wt-search-covered {
+        transition: none;
+    }
+}
+
+/* wide screens: title, menu, magnifier and account in one row */
+@media (min-width: 992px) {
     .wt-header-content {
-        padding-top: 0.6rem;
+        flex-wrap: nowrap;
+        padding: 0;
+    }
+
+    .wt-site-title {
+        order: 1;
+        flex: 0 1 auto;
     }
 
     .wt-primary-navigation {
-        margin-top: 0.25rem;
+        order: 2;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .wt-header-search.wt-header-search--compact {
+        order: 3;
+    }
+
+    .wt-secondary-navigation {
+        order: 4;
+    }
+
+    /* without the script: a plain field in the row */
+    .wt-header-search {
+        order: 3;
+        flex: 0 1 15rem;
     }
 }
 
@@ -835,6 +1045,12 @@ table.dataTable > tfoot > tr > * {
 /* ---------------------------------------- individual page: stacked sections
  * (see views/individual-page-tabs.phtml) */
 
+@media (prefers-reduced-motion: no-preference) {
+    html:has(.wt-stack) {
+        scroll-behavior: smooth;
+    }
+}
+
 .wt-stack-nav {
     position: sticky;
     top: 0;
@@ -876,6 +1092,26 @@ table.dataTable > tfoot > tr > * {
 
 .wt-stack-section {
     scroll-margin-top: 72px;
+}
+
+/* no data yet: greyed out, but still a link and a section to add it in */
+.wt-stack-link--empty {
+    border-style: dashed;
+    background: transparent;
+    color: var(--fb-muted);
+    font-weight: 500;
+}
+
+.wt-stack-section--empty {
+    background: transparent;
+    box-shadow: none;
+    border-style: dashed;
+}
+
+.wt-stack-section--empty .wt-stack-title {
+    background: transparent;
+    color: var(--fb-muted);
+    font-weight: 500;
 }
 
 .wt-stack-title {

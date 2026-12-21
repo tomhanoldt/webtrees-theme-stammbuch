@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Stammbuch;
 
+use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Menu;
@@ -17,6 +18,8 @@ use Fisharebest\Webtrees\Module\ModuleThemeTrait;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\View;
 
+use function array_filter;
+use function array_values;
 use function asset;
 use function file_get_contents;
 use function is_array;
@@ -45,6 +48,26 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
     public function getMenu(Tree $tree): Menu|null
     {
         return new Menu(I18N::translate('Start'), route(TreePage::class, ['tree' => $tree->name()]), 'menu-tree');
+    }
+
+    /**
+     * The header's right side: pending changes (for moderators), the
+     * languages and one "Account" menu with the user's pages and signing out
+     * (webtrees: "My pages" and "Sign out" side by side, and a theme switcher,
+     * which this site does not offer). Signed out: languages and signing in.
+     *
+     * @return array<Menu>
+     */
+    public function userMenu(Tree|null $tree): array
+    {
+        if (!Auth::check()) {
+            return array_values(array_filter([$this->menuLanguages(), $this->menuLogin()]));
+        }
+
+        $pages   = $tree instanceof Tree ? $this->menuMyPages($tree)?->getSubmenus() ?? [] : [$this->menuMyAccount($tree)];
+        $account = new Menu(I18N::translate('Your account'), '#', 'menu-mymenu', [], array_values(array_filter([...$pages, $this->menuLogout()])));
+
+        return array_values(array_filter([$this->menuPendingChanges($tree), $this->menuLanguages(), $account]));
     }
 
     /**

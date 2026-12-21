@@ -17,3 +17,21 @@ for (const file of ['stammbaum/resources/css/lupe.css', 'zahlen/resources/css/za
     assert.deepEqual([...used].filter(t => !defined.has(t)).sort(), []);
   });
 }
+
+// The person page's section links: they scroll smoothly (not with reduced
+// motion), and a section without data is greyed out, link and section, but
+// stays a link and a section, so someone can add the missing data there.
+test('person page: smooth section links, empty sections greyed out but usable', () => {
+  const view = read('stammbuch/resources/views/individual-page-tabs.phtml');
+  const css = read('stammbuch/resources/css/theme.css');
+  assert.match(view, /wt-stack-link--empty/);
+  assert.match(view, /wt-stack-section--empty/);
+  assert.doesNotMatch(view, /text-muted/, 'one way to grey out, from the theme');
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)\s*{\s*html:has\(\.wt-stack\)\s*{\s*scroll-behavior: smooth;/);
+  const rule = sel => (css.match(new RegExp(sel.replace(/[.\-]/g, m => '\\' + m) + '\\s*{([^}]*)}')) || [])[1] || '';
+  assert.match(rule('.wt-stack-link--empty'), /color: var\(--fb-muted\)/);
+  assert.match(rule('.wt-stack-section--empty .wt-stack-title'), /color: var\(--fb-muted\)/);
+  for (const sel of ['.wt-stack-link--empty', '.wt-stack-section--empty']) {
+    assert.doesNotMatch(rule(sel), /pointer-events:\s*none/, `${sel} stays clickable`);
+  }
+});
