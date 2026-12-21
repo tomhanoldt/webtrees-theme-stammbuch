@@ -42,10 +42,11 @@
     await zoom(45, 700); await wait(400);            // further out
     await pan(-420, -120, 2400); await wait(500);
     click(node('Fritz Becker')); await wait(1800);
-    document.getElementById('lupe-siblings').click(); await wait(2200);  // only the direct line
-    document.getElementById('lupe-around').click(); await wait(2400);    // the rest of the family, faint
-    document.getElementById('lupe-around').click(); await wait(1200);
-    document.getElementById('lupe-siblings').click(); await wait(2200);  // and back
+    // the page starts with the direct line alone
+    document.getElementById('lupe-siblings').click(); await wait(2400);  // its brothers and sisters join
+    document.getElementById('lupe-around').click(); await wait(2600);    // and the rest of the family, faint
+    document.getElementById('lupe-around').click(); await wait(1400);
+    document.getElementById('lupe-siblings').click(); await wait(2000);  // back to the line alone
   }
   window.demo = demo;
   addEventListener('keydown', e => { if (e.key === 'd' && !e.target.closest('input')) demo(); });
