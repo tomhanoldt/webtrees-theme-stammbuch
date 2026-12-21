@@ -28,10 +28,13 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Gedenktage\GedenktageModule;
 use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
+use function array_filter;
+use function array_values;
 use function e;
 use function json_encode;
 use function redirect;
@@ -207,12 +210,17 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'lang'     => I18N::languageTag(),
         ];
 
+        // the anniversaries as the third tab, when the Gedenktage module is there
+        $gedenktage = Registry::container()->get(ModuleService::class)->findByName('_gedenktage_');
+        $days       = $gedenktage instanceof GedenktageModule ? $gedenktage->panel($tree, $data['people'], $data['families']) : ['html' => '', 'css' => '', 'js' => []];
+
         return $this->viewResponse($this->name() . '::page', [
             'title' => $this->title(),
             'tree'  => $tree,
             'json'  => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            'css'   => $this->assetUrl('css/personen.css'),
-            'js'    => [$stammbaum->assetUrl('js/graph.js'), $this->assetUrl('js/personen.js')],
+            'css'   => array_values(array_filter([$this->assetUrl('css/personen.css'), $days['css']])),
+            'js'    => [$stammbaum->assetUrl('js/graph.js'), ...$days['js'], $this->assetUrl('js/personen.js')],
+            'days'  => $days['html'],
         ]);
     }
 }

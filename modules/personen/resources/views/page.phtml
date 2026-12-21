@@ -11,14 +11,17 @@ use Fisharebest\Webtrees\View;
  *
  * @var string       $title
  * @var string       $json the people and media as JSON, already escaped for a script element
- * @var string       $css
+ * @var list<string> $css
  * @var list<string> $js
+ * @var string       $days  the anniversaries (Gedenktage module), '' without it
  */
 
 ?>
 
 <?php View::push('styles') ?>
-<link rel="stylesheet" href="<?= e($css) ?>">
+<?php foreach ($css as $href) : ?>
+<link rel="stylesheet" href="<?= e($href) ?>">
+<?php endforeach ?>
 <?php View::endpush() ?>
 
 <article class="pz" id="pz">
@@ -27,6 +30,9 @@ use Fisharebest\Webtrees\View;
         <div class="pz-tabs" role="tablist" aria-label="<?= e(I18N::translate('View')) ?>">
             <button type="button" role="tab" id="pz-tab-people" aria-controls="pz-people" aria-selected="true"><?= e(I18N::translate('People')) ?></button>
             <button type="button" role="tab" id="pz-tab-media" aria-controls="pz-media" aria-selected="false" tabindex="-1"><?= e(I18N::translate('Pictures')) ?></button>
+            <?php if ($days !== '') : ?>
+                <button type="button" role="tab" id="pz-tab-days" aria-controls="pz-days" aria-selected="false" tabindex="-1"><?= e(I18N::translate('Anniversaries')) ?></button>
+            <?php endif ?>
         </div>
     </header>
 
@@ -43,6 +49,12 @@ use Fisharebest\Webtrees\View;
     <section id="pz-media" role="tabpanel" aria-labelledby="pz-tab-media" hidden>
         <div class="pz-gallery" id="pz-gallery"></div>
     </section>
+
+    <?php if ($days !== '') : ?>
+        <section id="pz-days" role="tabpanel" aria-labelledby="pz-tab-days" hidden>
+            <?= $days ?>
+        </section>
+    <?php endif ?>
 
     <dialog class="pz-lightbox" id="pz-lightbox" aria-label="<?= e(I18N::translate('Picture')) ?>"></dialog>
 </article>
