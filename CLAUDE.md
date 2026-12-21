@@ -39,7 +39,13 @@ Modern Material-inspired: rounded cards with subtle shadows, clean typography,
 generous whitespace. NOT Material Design Components — just the visual language.
 Colors as CSS custom properties on `:root`, dark mode overrides.
 
-Font stack: system fonts (Inter if available), monospace for data/code.
+Font stack: system fonts (Inter if available), monospace for data/code. One sans for everything,
+headings included (no serif). Page titles share `--fb-title-size` (weight 700, letter-spacing
+-0.02em); the module pages use it too, section headings are 1.125rem/600.
+
+myTheme is the only theme: the other theme modules are disabled and the site setting `THEME_DIR`
+is `_myTheme_`, so there is no theme switcher (on the real server: Verwaltung → Module → Themen,
+and Website-Einstellungen → Standard-Thema).
 
 ## Stammbaum (`modules/stammbaum/`)
 
@@ -93,8 +99,22 @@ them as plain SVG and HTML. Chart colours: one series in the theme's primary; me
 blue/magenta pair checked for colour-vision deficiencies. Lists sit under `.fz` so webtrees'
 `[dir] ol` padding does not win.
 
-## Charts
+## Menu and pages
 
-Enabled locally: Stammbaum, Familie in Zahlen, Beziehungen, Vorfahrenkarte (needs place
-coordinates). All other stock charts are disabled; on the real server the same is done in
-Verwaltung → Module → Diagramme.
+One slim menu, every page answers while you type or click (no form to send):
+Start (myTheme's menu entry; the home page shows only the Familie-in-Zahlen block "Familie auf
+einen Blick") · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
+pictures; the header search lands here too, as module middleware on webtrees' SearchQuickAction,
+an XREF still opens its record) · Gedenktage (`modules/gedenktage/`: anniversaries a year ahead, from `stats.js`
+`anniversaries()`) · Familie in Zahlen. The person panel of the Stammbaum names how someone is
+related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
+the map, in place of webtrees' relationships chart.
+
+Disabled locally: the stock menus (trees, charts, lists, calendar, reports, search), all stock
+charts except the Vorfahrenkarte (needs place coordinates), statistics and relationships. On the
+real server: the same in Verwaltung → Module, and the home page blocks under "Startseite anpassen"
+(only "Familie in Zahlen" in the main column).
+
+All pages read `Stammbaum\GraphExtractor`, so the Stammbaum module must be enabled; Gedenktage
+also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to the day a
+`day` ("MM-DD") for anniversaries.

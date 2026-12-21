@@ -13,7 +13,10 @@ use Fisharebest\Webtrees\Module\ModuleChartInterface;
 use Fisharebest\Webtrees\Module\ModuleChartTrait;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
 use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleMenuInterface;
+use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
 use Psr\Http\Message\ResponseInterface;
@@ -30,10 +33,11 @@ use function route;
  * 'Baum' shows cards on a plane you zoom and pan freely, 'Lupe' a fisheye lens
  * that follows the person you look at.
  */
-class StammbaumModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, RequestHandlerInterface
+class StammbaumModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, ModuleMenuInterface, RequestHandlerInterface
 {
     use ModuleCustomTrait;
     use ModuleChartTrait;
+    use ModuleMenuTrait;
 
     protected const string ROUTE_URL = '/tree/{tree}/stammbaum/{xref}';
 
@@ -72,6 +76,17 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
     public function resourcesFolder(): string
     {
         return __DIR__ . '/resources/';
+    }
+
+    public function defaultMenuOrder(): int
+    {
+        return 2;
+    }
+
+    // a menu entry of its own, from the tree's starting person (or the user's own)
+    public function getMenu(Tree $tree): Menu|null
+    {
+        return new Menu($this->title(), $this->chartUrl($tree->significantIndividual(Auth::user())), 'menu-chart');
     }
 
     public function chartMenuClass(): string

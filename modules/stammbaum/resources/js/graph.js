@@ -197,6 +197,113 @@
     return { people, families, links, sources: model.sources };
   }
 
+  /* ---------- relationship: how B is related to A, in German ---------- */
+
+  // Shortest path from a to b, as ids, along the given kinds of steps.
+  function shortestPath(model, a, b, kinds) {
+    const prev = new Map([[a, null]]);
+    const queue = [a];
+    for (let i = 0; i < queue.length && !prev.has(b); i++) {
+      for (const n of neighbours(model, queue[i])) {
+        if (!kinds.has(n.kind) || prev.has(n.to) || !model.people.has(n.to)) continue;
+        prev.set(n.to, queue[i]);
+        queue.push(n.to);
+      }
+    }
+    if (!prev.has(b)) return null;
+    const path = [];
+    for (let id = b; id !== null; id = prev.get(id)) path.unshift(id);
+    return path;
+  }
+
+  const word = (sex, m, f, u) => (sex === 'M' ? m : sex === 'F' ? f : u);
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  // n generations further: Ur..., from three on "3-fach Ur..."
+  const ur = (n, w) => (n <= 0 ? cap(w) : n <= 2 ? 'Ur'.repeat(n) + w : `${n}-fach Ur${w}`);
+  const parentsOf = (model, id) => {
+    const f = model.families.get(model.people.get(id)?.famc);
+    return f ? [f.husband, f.wife].filter(Boolean) : [];
+  };
+
+  // u steps up from A to the common ancestor, d down from there to B
+  function bloodName(model, a, b, u, d) {
+    const sex = model.people.get(b)?.sex;
+    if (u === 0 && d === 0) return 'selbst';
+    if (u === 0) return ur(d - 2, d === 1 ? word(sex, 'sohn', 'tochter', 'kind') : word(sex, 'enkel', 'enkelin', 'enkelkind'));
+    if (d === 0) return ur(u - 2, u === 1 ? word(sex, 'vater', 'mutter', 'elternteil') : word(sex, 'großvater', 'großmutter', 'großelternteil'));
+    if (u === 1 && d === 1) {
+      const pa = parentsOf(model, a), pb = parentsOf(model, b);
+      const half = pa.length === 2 && pb.length === 2 && pa.filter(p => pb.includes(p)).length === 1;
+      return (half ? 'Halb' : '') + (half ? word(sex, 'bruder', 'schwester', 'geschwister') : word(sex, 'Bruder', 'Schwester', 'Geschwister'));
+    }
+    if (d === 1) return ur(u - 3, u === 2 ? word(sex, 'onkel', 'tante', 'onkel oder tante') : word(sex, 'großonkel', 'großtante', 'großonkel oder großtante'));
+    if (u === 1) return ur(d - 3, d === 2 ? word(sex, 'neffe', 'nichte', 'neffe oder nichte') : word(sex, 'großneffe', 'großnichte', 'großneffe oder großnichte'));
+    const degree = Math.min(u, d) - 1, diff = u - d;
+    let name = word(sex, 'Cousin', 'Cousine', 'Cousin oder Cousine') + (degree > 1 ? ` ${degree}. Grades` : '');
+    if (diff) name += `, ${Math.abs(diff) === 1 ? 'eine' : Math.abs(diff)} Generation${Math.abs(diff) > 1 ? 'en' : ''} ${diff > 0 ? 'älter' : 'jünger'}`;
+    return name;
+  }
+
+  // the kind of each step along a path: 'up', 'down' or 'spouse'
+  function stepsOf(model, path) {
+    return path.slice(1).map((id, i) => neighbours(model, path[i]).find(n => n.to === id).kind)
+      .map(k => (k === 'parent' ? 'up' : k === 'child' ? 'down' : 'spouse'));
+  }
+
+  // {u, d} for steps that go up u times and then down d times, else null
+  function updown(steps) {
+    const u = steps.findIndex(s => s !== 'up');
+    const ups = u < 0 ? steps.length : u;
+    return steps.slice(ups).every(s => s === 'down') ? { u: ups, d: steps.length - ups } : null;
+  }
+
+  /**
+   * How B is related to A: the path between them (ids, A first) and a German
+   * name for B as seen from A ("Großtante", "Schwager", "Cousin, eine
+   * Generation jünger"). Blood relations come first; only without one does
+   * the path run through marriages. null when they are not connected.
+   */
+  function relationship(model, a, b) {
+    if (!model.people.has(a) || !model.people.has(b)) return null;
+    // a blood line counts only through a common ancestor; down and up again
+    // through a shared child is a couple, which the path with marriages finds
+    const bloodPath = shortestPath(model, a, b, new Set(['parent', 'child']));
+    const path = bloodPath && updown(stepsOf(model, bloodPath)) ? bloodPath
+      : shortestPath(model, a, b, new Set(['parent', 'child', 'spouse']));
+    if (!path) return null;
+    const steps = stepsOf(model, path);
+    const sex = model.people.get(b).sex;
+    const label = id => model.people.get(id).label;
+    const married = (x, y) => [...model.families.values()].some(f =>
+      ((f.husband === x && f.wife === y) || (f.husband === y && f.wife === x)) && f.marriage);
+    const partner = (x, y) => (married(x, y) ? word(model.people.get(y).sex, 'Ehemann', 'Ehefrau', 'Ehepartner')
+      : word(model.people.get(y).sex, 'Partner', 'Partnerin', 'Partner'));
+
+    let name = null;
+    const blood = updown(steps);
+    if (blood) name = bloodName(model, a, b, blood.u, blood.d);
+    else if (steps[0] === 'spouse' && updown(steps.slice(1))) {
+      // the partner's family
+      const { u, d } = updown(steps.slice(1));
+      if (u === 0 && d === 0) name = partner(a, b);
+      else if (u === 1 && d === 0) name = word(sex, 'Schwiegervater', 'Schwiegermutter', 'Schwiegerelternteil');
+      else if (u === 1 && d === 1) name = word(sex, 'Schwager', 'Schwägerin', 'Schwager oder Schwägerin');
+      else name = `${bloodName(model, path[1], b, u, d)} von ${partner(a, path[1])} ${label(path[1])}`;
+    } else if (steps[steps.length - 1] === 'spouse' && updown(steps.slice(0, -1))) {
+      // the partner of a blood relative
+      const { u, d } = updown(steps.slice(0, -1));
+      const via = path[path.length - 2];
+      if (u === 1 && d === 0) name = word(sex, 'Stiefvater', 'Stiefmutter', 'Stiefelternteil');
+      else if (u === 0 && d === 1) name = word(sex, 'Schwiegersohn', 'Schwiegertochter', 'Schwiegerkind');
+      else if (u === 1 && d === 1) name = word(sex, 'Schwager', 'Schwägerin', 'Schwager oder Schwägerin');
+      else if (d === 1 || (u === 1 && d === 2)) {
+        // uncles and aunts, nephews and nieces by marriage: the same word for B's sex
+        name = `${bloodName(model, a, b, u, d)} (angeheiratet)`;
+      } else name = `${partner(via, b)} von ${bloodName(model, a, via, u, d)} ${label(via)}`;
+    }
+    return { path, steps, name: name || 'angeheiratet verwandt' };
+  }
+
   // The page's address for an anchor and a view ('tree' or 'lens'), from the
   // route with __XREF__; works for webtrees' pretty URLs and for ?route=.
   function chartUrl(template, xref, view, base) {
@@ -242,11 +349,10 @@
    * Every person is a damped particle: a spring pulls them to their rest
    * position from the layout, links pull relatives together, and the person
    * under the lens pulls their family in, by `pull` (stronger the nearer the
-   * relation). Then nobody may overlap in a column: pairs too close are
-   * pushed apart, the person under the lens (`fixed`) holds still; two
-   * people swapping places (by their rest order) pass each other over a few
-   * steps. Speed is
-   * capped so the map glides and never jumps. Returns the motion left, so
+   * relation). Then nobody may overlap in a column, in the rest order; the
+   * person under the lens (`fixed`) holds still and people on the wrong side
+   * of each other glide past over a few steps. Speed is capped so the map
+   * glides and never jumps. Returns the motion left, so
    * the caller can stop when everything is at rest.
    *
    * sim: { ids, col, y, v, target, links: [{a, b}], pull: Map, focusY, fixed }
@@ -267,51 +373,46 @@
       if (force.has(id)) force.set(id, force.get(id) + focus * k * (sim.focusY - sim.y.get(id)));
     }
 
-    let energy = 0;
+    const before = new Map(sim.ids.map(id => [id, sim.y.get(id)]));
     for (const id of sim.ids) {
-      if (id === sim.fixed) { sim.v.set(id, 0); continue; }
+      if (id === sim.fixed) continue;
       const v = clamp((sim.v.get(id) + force.get(id)) * damping, -maxStep, maxStep);
-      const moved = Math.abs(v) < 1e-4 ? 0 : v;
-      sim.v.set(id, moved);
-      sim.y.set(id, sim.y.get(id) + moved);
-      energy += Math.abs(moved);
+      sim.y.set(id, sim.y.get(id) + (Math.abs(v) < 1e-4 ? 0 : v));
     }
 
-    // no overlaps within a column
+    // No overlaps within a column, in the rest order: the people of a column
+    // are placed as close to where they are as the rest order allows (each
+    // clear of the next), the person under the lens holding still. Whoever
+    // is still on the wrong side of someone (after a new anchor or the
+    // siblings switch) glides there at most half a row per step; everybody
+    // else moves straight to their place, so nobody overlaps at rest.
     const columns = new Map();
     for (const id of sim.ids) {
       const c = sim.col.get(id);
       if (!columns.has(c)) columns.set(c, []);
       columns.get(c).push(id);
     }
+    const byTarget = (p, q) => sim.target.get(p) - sim.target.get(q) || (p < q ? -1 : 1);
     for (const list of columns.values()) {
       if (list.length < 2) continue;
-      list.sort((p, q) => sim.y.get(p) - sim.y.get(q) || (p < q ? -1 : 1));
-      for (let pass = 0; pass < 4 * list.length; pass++) {
-        let clear = true;
-        for (let i = 1; i < list.length; i++) {
-          const a = list[i - 1], b = list[i];
-          const overlap = rowY - (sim.y.get(b) - sim.y.get(a));
-          if (overlap <= 1e-9) continue;
-          // Two whose rest order is the other way round swap places: they may
-          // pass each other, but the swap is pushed through a little every
-          // step, so whatever holds them cannot leave them on top of each other.
-          if (sim.target.get(a) > sim.target.get(b)) {
-            if (pass > 0) continue;
-            const d = Math.min((sim.y.get(b) + rowY - sim.y.get(a)) / 2, maxStep / 2);
-            if (a !== sim.fixed) sim.y.set(a, sim.y.get(a) + (b === sim.fixed ? 2 * d : d));
-            if (b !== sim.fixed) sim.y.set(b, sim.y.get(b) - (a === sim.fixed ? 2 * d : d));
-            energy += d;
-            continue;
-          }
-          clear = false;
-          if (a === sim.fixed) sim.y.set(b, sim.y.get(b) + overlap);
-          else if (b === sim.fixed) sim.y.set(a, sim.y.get(a) - overlap);
-          else { sim.y.set(a, sim.y.get(a) - overlap / 2); sim.y.set(b, sim.y.get(b) + overlap / 2); }
-          energy += overlap;
-        }
-        if (clear) break;
-      }
+      list.sort(byTarget);
+      const now = [...list].sort((p, q) => sim.y.get(p) - sim.y.get(q) || byTarget(p, q));
+      const placed = place(list.map(id => sim.y.get(id)), list.map(() => rowY), list.map(id => (id === sim.fixed ? 1e9 : 1)));
+      list.forEach((id, i) => {
+        if (id === sim.fixed) return;
+        let d = placed[i] - sim.y.get(id);
+        if (now[i] !== id) d = clamp(d, -maxStep, maxStep);
+        if (Math.abs(d) > 1e-9) sim.y.set(id, sim.y.get(id) + d);
+      });
+    }
+
+    // The velocity is what actually happened, so pressing against a
+    // neighbour does not build up speed; the motion left is the same.
+    let energy = 0;
+    for (const id of sim.ids) {
+      const moved = sim.y.get(id) - before.get(id);
+      sim.v.set(id, Math.abs(moved) < 1e-4 ? 0 : moved);
+      energy += Math.abs(moved);
     }
     return energy;
   }
@@ -816,17 +917,31 @@
     return [...model.people.values()].sort(byName);
   }
 
-  // Everyone for the anchor search, by name: "Name (life dates)", and a
+  // Everyone for the person search, by name: "Name (life dates)", and a
   // namesake gets their id added so every entry points to one person.
+  // Private people have no name to search for and stay out.
   function anchorChoices(model) {
     const seen = new Set();
-    return nameIndex(model).map(p => {
+    return nameIndex(model).filter(p => !p.private).map(p => {
       const life = lifespan(p);
       let text = life ? `${p.label} (${life})` : p.label;
       if (seen.has(text)) text += ` · ${p.id}`;
       seen.add(text);
       return { id: p.id, text };
     });
+  }
+
+  // Centuries with births, for the century filter: {from, to, label, count}.
+  // Private people have no dates to show and are not counted.
+  function centuriesOf(model) {
+    const counts = new Map();
+    for (const p of model.people.values()) {
+      if (p.private || p.birth?.year == null) continue;
+      const c = Math.floor(p.birth.year / 100) * 100;
+      counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    return [...counts].sort((a, b) => a[0] - b[0])
+      .map(([from, count]) => ({ from, to: from + 99, label: `${from / 100 + 1}. Jh.`, count }));
   }
 
   function lifespan(p) {
@@ -839,7 +954,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, directLine, restrict, chartUrl, distances, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
-    makeFilter, normalize, nameIndex, anchorChoices, lifespan,
+    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });

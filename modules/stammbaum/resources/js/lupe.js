@@ -223,6 +223,13 @@
       return placed.length ? centroid(placed) : { x: from.x + dx, y: from.y };
     };
 
+    // consecutive people on the way from the anchor to the selected person
+    const pairs = new Set();
+    const way = focus !== anchor ? relationTo(focus)?.path || [] : [];
+    way.slice(1).forEach((id, i) => { pairs.add(way[i] + '|' + id); pairs.add(id + '|' + way[i]); });
+    const onPath = (x, y) => pairs.has(x + '|' + y);
+    const PATH = { color: 'var(--lupe-accent)', dash: '' };
+
     for (const f of FAMS) {
       const vp = f.parents.filter(visible), vk = f.kids.filter(visible);
       if (!vp.length && !vk.length) continue;
@@ -230,7 +237,8 @@
       const anyKidActive = f.kids.some(active);
 
       if (!f.kids.length) {
-        if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8);
+        if (vp.length === 2 && onPath(vp[0], vp[1])) link(outP(vp[0]), outP(vp[1]), PATH, true, 1.4);
+        else if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8);
         else if (vp.length === 1 && hp.length) stub(outP(vp[0]), towards(hp, outP(vp[0]), 0.1), P.get(vp[0]).k);
         continue;
       }
@@ -246,15 +254,18 @@
         : { x: Math.max(...vp.map(i => P.get(i).x)) + HUB_DX * k, y: mean(vp.map(i => P.get(i).y)), k };
       const parentActive = vp.some(active);
 
-      // The anchor's direct line stays highlighted all the way up and down.
+      // The anchor's direct line stays highlighted all the way up and down;
+      // the way from the anchor to the selected person is drawn in the accent.
       const line = (pid, cid) => G.onLine(A.lineage, pid, cid);
       for (const pid of vp) {
-        link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8);
+        if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4);
+        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8);
       }
       for (const cid of vk) {
         const child = people.get(cid);
         const st = statusOf(child.famc === f.id ? child.status : '');
-        link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1);
+        if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4);
+        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1);
       }
       if (hk.length) stub(hub, towards(hk, hub, 80), k);
       if (hp.length) stub(hub, towards(hp, hub, -80), k);
@@ -303,12 +314,16 @@
 
   let popFor = null;
 
+  // How someone is related to the anchor (G.relationship), on the map's people.
+  const relCache = new Map();
+  function relationTo(id) {
+    if (!relCache.has(id)) relCache.set(id, G.relationship(net, anchor, id));
+    return relCache.get(id);
+  }
   function lineageText(id) {
-    const kind = A.lineage.get(id), g = A.gen.get(id);
-    if (kind === 'self') return 'Anker';
-    if (kind === 'ancestor') return `Vorfahr · ${-g}. Generation zurück`;
-    if (kind === 'descendant') return `Nachkomme · ${g}. Generation`;
-    return g === undefined ? 'nicht mit dem Anker verbunden' : `Seitenlinie oder angeheiratet · Generation ${g > 0 ? '+' : ''}${g}`;
+    if (id === anchor) return 'Anker';
+    const rel = relationTo(id);
+    return rel ? `${rel.name} von ${people.get(anchor).label}` : 'nicht mit dem Anker verwandt';
   }
 
   const shortPlace = s => (s || '').split(',').slice(0, 2).map(x => x.trim()).join(', ');
@@ -344,7 +359,7 @@
       add('gestorben', eventText(p.death, true));
       add('Beruf', p.occupation);
     }
-    add('Linie', lineageText(id));
+    add('Verwandt', lineageText(id));
     add('Eltern', names(rel.parents).join(' & '));
     add('Partner', names(rel.partners).join(', '));
     if (rel.kids.length) {
@@ -493,11 +508,12 @@
     else running = false;
   }
 
-  // Centre the lens on someone and select them. Someone the siblings switch
-  // keeps off the map (picked in the list or the person column) becomes the
-  // anchor instead, so they come with their own direct line.
+  // Centre the lens on someone and select them. Someone not on the map (kept
+  // off by the siblings switch, or not connected in the tree view) becomes the
+  // anchor instead, so they come with their own family.
   function focusOn(id) {
-    if (!cur.has(id)) { setAnchor(id); return; }
+    // the tree view leaves out people not connected to the anchor
+    if (!cur.has(id) || (mode === 'tree' && !A.gen.has(id))) { setAnchor(id); return; }
     focus = id;
     renderPerson();
     markCurrentRow(true);
@@ -518,6 +534,7 @@
   // Everything measured from the anchor, after it or the siblings switch changed.
   function rebuild() {
     net = netFor(anchor);
+    relCache.clear();
     A = G.analyse(net, anchor);
     FAMS = famsOf(net);
     popFor = null;
@@ -655,6 +672,17 @@
     return body.length ? h('section', { class: 'pd-sec' }, h('h3', {}, title), ...body) : null;
   }
 
+  // "Großtante von Tom" and the people in between: replaces webtrees'
+  // relationships chart; the way is also drawn on the map.
+  function relationEl(id) {
+    if (id === anchor) return h('p', { class: 'pd-rel' }, h('strong', {}, 'Anker'), ' – Verwandtschaft wird von hier aus benannt');
+    const rel = relationTo(id);
+    if (!rel) return h('p', { class: 'pd-rel' }, 'Nicht mit dem Anker verwandt');
+    return h('p', { class: 'pd-rel' },
+      h('strong', {}, lineageText(id)),
+      rel.path.length > 2 ? h('span', { class: 'pd-way' }, 'über ' + rel.path.slice(1, -1).map(x => people.get(x).label).join(', ')) : null);
+  }
+
   function renderPerson() {
     const p = people.get(focus), c = conf(focus), isAnchor = focus === anchor, rel = relatives(focus);
     const nothing = { color: 'var(--lupe-edge)', label: '' };
@@ -679,7 +707,8 @@
       h('header', { class: 'pd-head' },
         h('h2', {}, p.label),
         p.aka && p.aka.length ? h('p', { class: 'aka' }, 'auch: ' + p.aka.join(' · ')) : null,
-        h('p', { class: 'sub' }, [G.lifespan(p), p.occupation, lineageText(focus)].filter(Boolean).join(' · ')),
+        h('p', { class: 'sub' }, [G.lifespan(p), p.occupation].filter(Boolean).join(' · ')),
+        relationEl(focus),
         ...meter(c),
         h('div', { class: 'lupe-actions' },
           h('button', { type: 'button', class: 'btn primary', disabled: isAnchor, onclick: () => setAnchor(focus) }, isAnchor ? 'Ist der Anker' : 'Von hier aus erkunden'),

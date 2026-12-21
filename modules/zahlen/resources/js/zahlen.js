@@ -1,7 +1,9 @@
 /*
- * Familie in Zahlen: fills the page outline (views/page.phtml) with the
- * figures from stats.js. Charts are plain SVG and HTML; everything built from
- * person data goes through h()/sv(), which only ever set text, never HTML.
+ * Familie in Zahlen: fills the page outline (views/page.phtml) or the home
+ * page block (views/home.phtml) with the figures from stats.js; each part is
+ * drawn only when its element is there. Charts are plain SVG and HTML;
+ * everything built from person data goes through h()/sv(), which only ever
+ * set text, never HTML.
  */
 (() => {
   'use strict';
@@ -31,6 +33,7 @@
   const sv = (tag, attrs, ...kids) => make(SVGNS, tag, attrs, kids);
 
   const personUrl = id => RAW.urls.person.replace('__XREF__', encodeURIComponent(id));
+  const labelOf = id => RAW.people.find(p => p.id === id)?.label || id;
   const years = v => `${v} ${v === 1 ? 'Jahr' : 'Jahre'}`;
 
   /* ---------- tooltip ---------- */
@@ -55,17 +58,53 @@
     $('fz-lead').textContent = parts.join(', ') + '.';
   }
 
-  function tiles() {
-    const items = [
-      ['Personen', n(S.people)],
-      ['Familien', n(S.families)],
-      S.span ? ['Zeitraum', `${S.span.from}–${S.span.to}`] : null,
-      ['Orte', n(S.places)],
-      S.ages.average != null ? ['Durchschnittsalter', years(S.ages.average)] : null,
-      S.children.average != null ? ['Kinder je Familie', String(S.children.average).replace('.', ',')] : null,
-    ].filter(Boolean);
-    $('fz-tiles').replaceChildren(...items.map(([label, value]) =>
+  // data-keys on the element picks the tiles and their order; without it, all
+  function tiles(el) {
+    const all = {
+      people: ['Personen', n(S.people)],
+      families: ['Familien', n(S.families)],
+      span: S.span ? ['Zeitraum', `${S.span.from}–${S.span.to}`] : null,
+      places: ['Orte', n(S.places)],
+      age: S.ages.average != null ? ['Durchschnittsalter', years(S.ages.average)] : null,
+      children: S.children.average != null ? ['Kinder je Familie', String(S.children.average).replace('.', ',')] : null,
+    };
+    const keys = el.dataset.keys ? el.dataset.keys.split(',') : Object.keys(all);
+    el.replaceChildren(...keys.map(k => all[k]).filter(Boolean).map(([label, value]) =>
       h('div', { class: 'fz-tile' }, h('dt', {}, label), h('dd', {}, value))));
+  }
+
+  /* ---------- anniversaries ---------- */
+
+  const WHAT = { birth: 'geboren', marriage: 'geheiratet', death: 'gestorben' };
+  const monthDay = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+  function days(el) {
+    const now = new Date();
+    const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+    const list = window.FamilyStats.anniversaries(RAW, today, Number(el.dataset.days || 30))
+      .slice(0, Number(el.dataset.limit || 100));
+    if (!list.length) {
+      el.replaceChildren(h('li', { class: 'fz-empty' }, 'In dieser Zeit liegen keine Gedenktage.'));
+      return;
+    }
+    const when = a => a.inDays === 0 ? 'Heute' : a.inDays === 1 ? 'Morgen'
+      : monthDay.format(Date.UTC(2000, Number(a.day.slice(0, 2)) - 1, Number(a.day.slice(3))));
+    el.replaceChildren(...list.map(a => h('li', { class: a.inDays === 0 ? 'fz-today' : null },
+      h('span', { class: 'fz-day' }, when(a)),
+      h('span', { class: 'fz-day-who' },
+        ...a.ids.flatMap((id, i) => [i ? ' und ' : null, h('a', { href: personUrl(id) }, labelOf(id))]),
+        h('span', { class: 'fz-day-what' }, `${WHAT[a.kind]} ${a.year}, vor ${a.years === 1 ? 'einem Jahr' : `${n(a.years)} Jahren`}`)))));
+  }
+
+  /* ---------- person search: picks someone, opens the Stammbaum ---------- */
+
+  function find(input) {
+    const choices = window.LupeGraph.anchorChoices(window.LupeGraph.buildModel({ people: RAW.people, families: RAW.families }));
+    const ids = new Map(choices.map(c => [c.text, c.id]));
+    $('fz-names').append(...choices.map(c => h('option', { value: c.text })));
+    const go = () => { const id = ids.get(input.value.trim()); if (id) location.href = personUrl(id); };
+    input.addEventListener('input', go);
+    input.addEventListener('change', go);
   }
 
   /* ---------- column chart: one series, values over ordered bands ---------- */
@@ -81,11 +120,12 @@
   }
 
   function columns(el, data, { label, unit, every = 1 }) {
-    const table = h('details', { class: 'fz-table' }, h('summary', {}, 'Als Tabelle'),
+    // the full page offers the values as a table too; the home page links there
+    const table = el.dataset.table === 'no' ? null : h('details', { class: 'fz-table' }, h('summary', {}, 'Als Tabelle'),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, label), h('th', { scope: 'col' }, unit))),
         h('tbody', {}, ...data.map(d => h('tr', {}, h('th', { scope: 'row' }, d.label), h('td', {}, n(d.value)))))));
     const box = h('div', { class: 'fz-plot' });
-    el.replaceChildren(box, table);
+    el.replaceChildren(...[box, table].filter(Boolean));
     if (!data.length) { box.append(h('p', { class: 'fz-empty' }, 'Keine Angaben.')); return; }
 
     const draw = () => {
@@ -178,19 +218,23 @@
     $('fz-foot').textContent = notes.join(' ');
   }
 
-  lead();
-  tiles();
+  // each part only where the page has a place for it
+  const part = (id, draw) => { const el = $(id); if (el) draw(el); };
   const decades = S.birthsByDecade;
-  columns($('fz-births'), decades.map(d => ({ label: String(d.decade), value: d.count })),
-    { label: 'Jahrzehnt', unit: 'Geburten', every: Math.max(1, Math.ceil(decades.length / 8)) });
-  oldest();
-  columns($('fz-ages'), S.ages.bands.map(b => ({ label: `${b.from}–${b.to}`, value: b.count })),
-    { label: 'Alter', unit: 'Menschen', every: Math.max(1, Math.ceil(S.ages.bands.length / 6)) });
-  sexes();
-  ranked($('fz-surnames'), S.surnames, 'Personen');
-  ranked($('fz-given-m'), S.givenNames.M, 'Männer');
-  ranked($('fz-given-f'), S.givenNames.F, 'Frauen');
-  ranked($('fz-jobs'), S.occupations, 'Personen');
-  ranked($('fz-places'), S.birthPlaces, 'Geburten');
-  foot();
+  part('fz-lead', lead);
+  part('fz-tiles', tiles);
+  part('fz-find', find);
+  part('fz-days', days);
+  part('fz-births', el => columns(el, decades.map(d => ({ label: String(d.decade), value: d.count })),
+    { label: 'Jahrzehnt', unit: 'Geburten', every: Math.max(1, Math.ceil(decades.length / 8)) }));
+  part('fz-oldest', oldest);
+  part('fz-ages', el => columns(el, S.ages.bands.map(b => ({ label: `${b.from}–${b.to}`, value: b.count })),
+    { label: 'Alter', unit: 'Menschen', every: Math.max(1, Math.ceil(S.ages.bands.length / 6)) }));
+  part('fz-sexes', sexes);
+  part('fz-surnames', el => ranked(el, S.surnames, 'Personen'));
+  part('fz-given-m', el => ranked(el, S.givenNames.M, 'Männer'));
+  part('fz-given-f', el => ranked(el, S.givenNames.F, 'Frauen'));
+  part('fz-jobs', el => ranked(el, S.occupations, 'Personen'));
+  part('fz-places', el => ranked(el, S.birthPlaces, 'Geburten'));
+  part('fz-foot', foot);
 })();

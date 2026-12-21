@@ -19,7 +19,6 @@
   --fz-u: #a3a9b3;
   --fz-radius: var(--fb-radius, 12px);
   --fz-font: var(--fb-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-  --fz-serif: var(--fb-font-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif);
 
   position: relative;
   max-width: 72rem;
@@ -49,15 +48,13 @@
 
 /* ---------- headline: the one loud thing ---------- */
 
-.fz-hero { padding: 40px 0 28px; }
-.fz-title {
-  margin: 0 0 8px; font-size: .95rem; font-weight: 600; color: var(--fz-muted);
+/* Page title as on every Familienbuch page, the figures in one quiet sentence below. */
+.fz-hero { padding: 24px 0 24px; }
+.fz .fz-title {
+  margin: 0; font-family: var(--fz-font); font-size: var(--fb-title-size, 2rem);
+  font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--fz-text);
 }
-.fz-lead {
-  margin: 0; max-width: 22ch;
-  font-family: var(--fz-serif); font-size: clamp(2rem, 4.6vw, 3.4rem); line-height: 1.12;
-  font-weight: 500; letter-spacing: -.01em; text-wrap: balance;
-}
+.fz-lead { margin: 6px 0 0; max-width: 60ch; font-size: 1.125rem; color: var(--fz-muted); }
 
 /* ---------- tiles ---------- */
 /* (lists and dl reset under .fz: webtrees styles [dir] ol/ul more specifically than one class) */
@@ -77,7 +74,7 @@
   margin: 0 0 20px; padding: 24px 24px 20px;
   background: var(--fz-surface); border: 1px solid var(--fz-line); border-radius: var(--fz-radius);
 }
-.fz-h { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.fz .fz-h { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; }
 .fz-sub { margin: 4px 0 16px; font-size: .875rem; color: var(--fz-muted); }
 .fz-h4 { margin: 0 0 10px; font-size: .9rem; font-weight: 600; }
 .fz-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: 32px; align-items: start; }
@@ -149,6 +146,43 @@
 .fz-avg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
 .fz-avg dt { font-size: .8rem; color: var(--fz-muted); font-weight: 500; }
 .fz-avg dd { margin: 2px 0 0; font-size: 1.2rem; font-weight: 600; }
+
+/* ---------- home page block: Familie auf einen Blick ---------- */
+
+.fz-home { padding-bottom: 8px; }
+.fz-home .fz-hero { padding: 24px 0 20px; }
+
+.fz-find { margin: 0 0 24px; }
+.fz-find-label { display: block; margin: 0 0 6px; font-size: .9rem; font-weight: 600; }
+.fz-find-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.fz-find input {
+  flex: 1 1 18rem; min-height: 48px; padding: 0 16px;
+  font: inherit; font-size: 1.05rem; color: var(--fz-text); background: var(--fz-surface);
+  border: 1px solid var(--fz-base); border-radius: var(--fz-radius);
+}
+.fz-find input:focus-visible { outline: 2px solid var(--fz-series); outline-offset: 1px; }
+.fz-btn {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px;
+  font-weight: 600; color: var(--fb-on-primary, #fff); background: var(--fz-series);
+  border-radius: var(--fz-radius); text-decoration: none;
+}
+.fz-btn:hover { color: var(--fb-on-primary, #fff); background: var(--fb-primary-hover, #164656); }
+.fz-btn:focus-visible { outline: 2px solid var(--fz-series); outline-offset: 2px; }
+
+.fz-home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; }
+.fz-home-grid .fz-section { margin: 0; }
+@media (max-width: 760px) { .fz-home-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.fz .fz-days { margin: 0; padding: 0; list-style: none; }
+.fz-days li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--fz-line); }
+.fz-days li:last-child { border-bottom: 0; }
+.fz-day { font-size: .85rem; font-weight: 600; color: var(--fz-muted); font-variant-numeric: tabular-nums; }
+.fz-today .fz-day { color: var(--fz-series); }
+.fz-day-who a { font-weight: 600; color: var(--fz-text); text-decoration: none; }
+.fz-day-who a:hover { text-decoration: underline; }
+.fz-day-who a:focus-visible, .fz-more:focus-visible { outline: 2px solid var(--fz-series); outline-offset: 2px; border-radius: 2px; }
+.fz-day-what { display: block; font-size: .85rem; color: var(--fz-muted); }
+.fz-more { display: inline-block; margin-top: 12px; font-weight: 600; color: var(--fz-series); }
 
 /* ---------- footnote and tooltip ---------- */
 

@@ -25,3 +25,5 @@ services:
       - ./modules/myTheme:/var/www/webtrees/modules_v4/myTheme
       - ./modules/stammbaum:/var/www/webtrees/modules_v4/stammbaum
       - ./modules/zahlen:/var/www/webtrees/modules_v4/zahlen
+      - ./modules/personen:/var/www/webtrees/modules_v4/personen
+      - ./modules/gedenktage:/var/www/webtrees/modules_v4/gedenktage

@@ -269,6 +269,20 @@ test('physics: two who swap places never stay on top of each other, even when he
   assert.ok(gap >= ROW - 1e-6, `still only ${gap} apart`);
 });
 
+test('physics: someone passing a whole row of people comes to rest, without overlaps', () => {
+  // p8 rests in the middle of p0..p7 but starts far below them all, and a
+  // relative under the lens pulls p3 towards it as well
+  const ys = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * ROW).concat(12 * ROW);
+  const s = sim(ys, { target: ys.slice(0, 8).concat(3.5 * ROW), pull: new Map([['p8', 1], ['p3', 1]]), focusY: 3.4 * ROW });
+  let energy = Infinity;
+  for (let i = 0; i < 3000 && energy > 1e-3; i++) energy = G.physicsStep(s, PHYS);
+  assert.ok(energy <= 1e-3, `still moving: ${energy}`);
+  const sorted = [...s.y.values()].sort((a, b) => a - b);
+  for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] >= ROW - 1e-6, `gap ${sorted[i] - sorted[i - 1]}`);
+  // and in the rest order: p8 between p3 and p4
+  assert.ok(s.y.get('p3') < s.y.get('p8') && s.y.get('p8') < s.y.get('p4'));
+});
+
 test('physics: a link pulls two relatives together', () => {
   const s = sim([0, 800], { target: [0, 800], cols: { p0: 0, p1: 1 }, links: [{ a: 'p0', b: 'p1' }] });
   for (let i = 0; i < 300; i++) G.physicsStep(s, PHYS);
@@ -543,6 +557,8 @@ test('anchorChoices names everyone once, with life dates, and tells namesakes ap
     { id: '2', text: 'Anna Acker' },
     { id: '3', text: 'Bert Acker (*1920)' },
   ]);
+  const hidden = raw([person('1', 'Anna', 'Acker'), person('9', 'Vertraulich', '', { private: true })], [], '1');
+  assert.deepEqual(G.anchorChoices(G.buildModel(hidden)).map(c => c.id), ['1'], 'private people have no name to search for');
   const twins = raw([person('1', 'Anna', 'Acker'), person('2', 'Anna', 'Acker')], [], '1');
   assert.deepEqual(G.anchorChoices(G.buildModel(twins)).map(c => c.text), ['Anna Acker', 'Anna Acker · 2']);
 });
@@ -552,4 +568,91 @@ test('lifespan text', () => {
   assert.equal(G.lifespan({ birth: { year: 1879 }, death: null, dead: false }), '*1879');
   assert.equal(G.lifespan({ birth: null, death: { year: 1950 } }), '†1950');
   assert.equal(G.lifespan({ birth: null, death: null }), '');
+});
+
+/* ---------- relationship: path and German name ---------- */
+
+// Ich (ME) with great-grandparents, a great-uncle and his daughter, an aunt
+// with husband, cousin and the cousin's son, a sister with husband and son,
+// a half-brother from the father's second wife, a wife with parents and
+// brother, a daughter and a grandson, and a stranger.
+function kin() {
+  const M = { sex: 'M' }, F = { sex: 'F' };
+  const p = (id, sex) => person(id, id, 'Kin', sex);
+  const people = [
+    p('UV', M), p('UM', F), p('GV', M), p('GM', F), p('GO', M), p('GOC', F),
+    p('VA', M), p('MU', F), p('SM', F), p('TA', F), p('TO', M), p('CO', F), p('CP', M), p('CK', M),
+    p('ME', M), p('SI', F), p('SG', M), p('NE', M), p('HB', M),
+    p('PA', F), p('PV', M), p('PM', F), p('PB', M), p('KI', F), p('EN', M), p('XX', M),
+  ];
+  const married = (id, h, w, kids) => ({ ...family(id, h, w, kids), marriage: { year: 1900, text: '1900', place: '' } });
+  const families = [
+    married('F0', 'UV', 'UM', ['GV', 'GO']),
+    family('F00', 'GO', '', ['GOC']),
+    married('F1', 'GV', 'GM', ['VA', 'TA']),
+    married('F2', 'VA', 'MU', ['ME', 'SI']),
+    family('F3', 'VA', 'SM', ['HB']),
+    married('F4', 'TO', 'TA', ['CO']),
+    married('F5', 'CP', 'CO', ['CK']),
+    married('F6', 'SG', 'SI', ['NE']),
+    married('F7', 'ME', 'PA', ['KI']),
+    married('F8', 'PV', 'PM', ['PA', 'PB']),
+    family('F9', '', 'KI', ['EN']),
+  ];
+  return G.buildModel(raw(people, families, 'ME'));
+}
+
+test('relationship names the blood relatives as German speakers do', () => {
+  const m = kin();
+  const name = id => G.relationship(m, 'ME', id)?.name;
+  assert.equal(name('ME'), 'selbst');
+  assert.equal(name('VA'), 'Vater');
+  assert.equal(name('MU'), 'Mutter');
+  assert.equal(name('GV'), 'Großvater');
+  assert.equal(name('UV'), 'Urgroßvater');
+  assert.equal(name('SI'), 'Schwester');
+  assert.equal(name('HB'), 'Halbbruder');
+  assert.equal(name('TA'), 'Tante');
+  assert.equal(name('GO'), 'Großonkel');
+  assert.equal(name('CO'), 'Cousine');
+  assert.equal(name('CK'), 'Cousin, eine Generation jünger');
+  assert.equal(name('GOC'), 'Cousine, eine Generation älter');
+  assert.equal(name('NE'), 'Neffe');
+  assert.equal(name('KI'), 'Tochter');
+  assert.equal(name('EN'), 'Enkel');
+  assert.equal(G.relationship(m, 'EN', 'UV').name, '3-fach Urgroßvater', 'five generations up');
+});
+
+test('relationship names the relatives by marriage', () => {
+  const m = kin();
+  const name = id => G.relationship(m, 'ME', id)?.name;
+  assert.equal(name('PA'), 'Ehefrau');
+  assert.equal(name('PV'), 'Schwiegervater');
+  assert.equal(name('PB'), 'Schwager');
+  assert.equal(name('SG'), 'Schwager');
+  assert.equal(name('SM'), 'Stiefmutter');
+  assert.equal(name('TO'), 'Onkel (angeheiratet)');
+  assert.equal(G.relationship(m, 'VA', 'PA').name, 'Schwiegertochter');
+  assert.equal(name('CP'), 'Ehemann von Cousine CO Kin');
+});
+
+test('relationship returns the path, prefers blood over marriage, and knows strangers', () => {
+  const m = kin();
+  assert.deepEqual(G.relationship(m, 'ME', 'TA').path, ['ME', 'VA', 'GV', 'TA']);
+  assert.deepEqual(G.relationship(m, 'ME', 'PB').path, ['ME', 'PA', 'PV', 'PB']);
+  // a blood path wins even when a path through a marriage is just as short
+  assert.deepEqual(G.relationship(m, 'ME', 'SI').path, ['ME', 'VA', 'SI']);
+  assert.equal(G.relationship(m, 'ME', 'XX'), null);
+});
+
+test('centuriesOf lists the centuries people were born in, oldest first, with counts', () => {
+  const data = raw([
+    person('1', 'A', 'X', { birth: { year: 1799 } }), person('2', 'B', 'X', { birth: { year: 1800 } }),
+    person('3', 'C', 'X', { birth: { year: 1850 } }), person('4', 'D', 'X'),
+    person('5', 'E', 'X', { birth: { year: 1950 }, private: true }),
+  ], [], '1');
+  assert.deepEqual(G.centuriesOf(G.buildModel(data)), [
+    { from: 1700, to: 1799, label: '18. Jh.', count: 1 },
+    { from: 1800, to: 1899, label: '19. Jh.', count: 2 },
+  ]);
 });

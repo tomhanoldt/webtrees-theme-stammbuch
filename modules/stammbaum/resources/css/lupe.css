@@ -245,6 +245,9 @@
 .pd-head h2 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.01em; }
 .pd-head .aka { margin: 4px 0 0; color: var(--lupe-muted); font-size: 13px; }
 .pd-head .sub { margin: 6px 0 0; color: var(--lupe-muted); font-size: 13.5px; }
+.pd-rel { margin: 8px 0 0; font-size: 14px; }
+.pd-rel strong { color: var(--lupe-accent); font-weight: 600; }
+.pd-way { display: block; margin-top: 2px; color: var(--lupe-muted); font-size: 12.5px; }
 .lupe-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .pd-private { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--lupe-radius); background: var(--lupe-bg); color: var(--lupe-muted); font-size: 13px; }
 

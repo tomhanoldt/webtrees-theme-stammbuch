@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * Gedenktage. A fixed outline; resources/js/gedenktage.js fills it from the
+ * JSON below and filters with one click.
+ *
+ * @var string       $title
+ * @var string       $json the people and families as JSON, already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="gt" id="gt">
+    <header class="gt-head">
+        <h2 class="gt-title"><?= e($title) ?></h2>
+        <p class="gt-lead" id="gt-lead"></p>
+    </header>
+
+    <div class="gt-filters">
+        <div class="gt-chips" role="group" aria-label="Anlass" id="gt-kinds"></div>
+        <div class="gt-chips" role="group" aria-label="Zeitraum" id="gt-range"></div>
+    </div>
+
+    <div id="gt-list"></div>
+</article>
+
+<script id="gt-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

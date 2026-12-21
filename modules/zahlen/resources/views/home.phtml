@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * Familie auf einen Blick: the home page block. The same script as the full
+ * page (resources/js/zahlen.js) fills whatever of its parts it finds here.
+ *
+ * @var string       $json      the tree as JSON, already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ * @var string       $zahlenUrl the full statistics page
+ * @var string       $treeUrl   the Stammbaum from the tree's starting person
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="fz fz-home" id="fz">
+    <header class="fz-hero">
+        <h2 class="fz-title">Familie auf einen Blick</h2>
+        <p class="fz-lead" id="fz-lead"></p>
+    </header>
+
+    <div class="fz-find">
+        <label class="fz-find-label" for="fz-find">Wen suchst du?</label>
+        <div class="fz-find-row">
+            <input type="search" id="fz-find" list="fz-names" autocomplete="off" placeholder="Name eingeben …">
+            <datalist id="fz-names"></datalist>
+            <a class="fz-btn" href="<?= e($treeUrl) ?>">Stammbaum öffnen</a>
+        </div>
+    </div>
+
+    <dl class="fz-tiles" id="fz-tiles" data-keys="people,span,places,age"></dl>
+
+    <div class="fz-home-grid">
+        <section class="fz-section" aria-labelledby="fz-days-h">
+            <h3 class="fz-h" id="fz-days-h">Gedenktage</h3>
+            <p class="fz-sub">Heute und in den nächsten 30 Tagen</p>
+            <ol class="fz-days" id="fz-days" data-days="30" data-limit="6"></ol>
+        </section>
+
+        <section class="fz-section" aria-labelledby="fz-when">
+            <h3 class="fz-h" id="fz-when">Wann sie geboren wurden</h3>
+            <p class="fz-sub">Geburten je Jahrzehnt</p>
+            <div class="fz-chart" id="fz-births" data-table="no"></div>
+            <a class="fz-more" href="<?= e($zahlenUrl) ?>">Alle Zahlen ansehen</a>
+        </section>
+    </div>
+
+    <div class="fz-tip" id="fz-tip" role="tooltip" hidden></div>
+</article>
+
+<script id="fz-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

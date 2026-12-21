@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Stammbaum;
 
 use Fisharebest\Webtrees\Date;
+use Fisharebest\Webtrees\Date\GregorianDate;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Family;
 use Fisharebest\Webtrees\Fact;
@@ -14,6 +15,7 @@ use Fisharebest\Webtrees\Tree;
 
 use function html_entity_decode;
 use function preg_match;
+use function sprintf;
 use function strip_tags;
 use function trim;
 
@@ -183,7 +185,7 @@ final class GraphExtractor
     }
 
     /**
-     * @return array{text: string, year: int|null, place: string}|null
+     * @return array{text: string, year: int|null, day: string|null, place: string}|null
      */
     private function when(Date $date, string $place): ?array
     {
@@ -193,9 +195,25 @@ final class GraphExtractor
 
         return [
             'text'  => $date->isOK() ? $this->text($date->display()) : '',
-            'year'  => $date->isOK() ? $date->minimumDate()->year : null,
+            'year'  => $date->isOK() ? $date->gregorianYear() : null,
+            'day'   => $this->day($date),
             'place' => $place,
         ];
+    }
+
+    /**
+     * Month and day ("MM-DD") of a date known to the day in the Gregorian
+     * calendar, for anniversaries; null for anything vaguer ("about 1900",
+     * "between ...", a month only) or in another calendar.
+     */
+    private function day(Date $date): ?string
+    {
+        $min = $date->minimumDate();
+        if (!$date->isOK() || $date->qual1 !== '' || $date->qual2 !== '' || !$min instanceof GregorianDate || $min->day === 0) {
+            return null;
+        }
+
+        return sprintf('%02d-%02d', $min->month, $min->day);
     }
 
     /**
@@ -214,7 +232,7 @@ final class GraphExtractor
             'tag'     => $this->plainTag($fact),
             'label'   => $type !== '' ? $this->text($type) : $this->text($fact->label()),
             'date'    => $fact->date()->isOK() ? $this->text($fact->date()->display()) : '',
-            'year'    => $fact->date()->isOK() ? $fact->date()->minimumDate()->year : null,
+            'year'    => $fact->date()->isOK() ? $fact->date()->gregorianYear() : null,
             'place'   => $fact->place()->gedcomName(),
             'value'   => preg_match('/^@.+@$/', $value) === 1 ? '' : $this->text($value),
             'notes'   => [],

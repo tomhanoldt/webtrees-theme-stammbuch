@@ -107,5 +107,37 @@
     };
   }
 
-  return { familyStats };
+  const DAY = 24 * 60 * 60 * 1000;
+
+  /**
+   * Birthdays, wedding days and days of death from `today` ({year, month,
+   * day}) up to `days` ahead, the coming ones first and on the same day the
+   * longest ago first. Only dates known to the day count ("MM-DD" in `day`);
+   * a 29 February falls on 1 March in other years. Private people stay out.
+   */
+  function anniversaries(raw, today, days) {
+    const start = Date.UTC(today.year, today.month - 1, today.day);
+    const out = [];
+    const add = (kind, ids, event) => {
+      if (!event?.day || event.year == null) return;
+      const [m, d] = event.day.split('-').map(Number);
+      // this year's date, or next year's when it has passed (Date.UTC rolls 29 February over)
+      let year = today.year, at = Date.UTC(year, m - 1, d);
+      if (at < start) at = Date.UTC(++year, m - 1, d);
+      const inDays = Math.round((at - start) / DAY);
+      if (inDays <= days) out.push({ kind, ids, day: event.day, year: event.year, years: year - event.year, inDays });
+    };
+    const shown = new Map((raw.people || []).filter(p => !p.private).map(p => [p.id, p]));
+    for (const p of shown.values()) {
+      add('birth', [p.id], p.birth);
+      add('death', [p.id], p.death);
+    }
+    for (const f of raw.families || []) {
+      const ids = [f.husband, f.wife].filter(id => shown.has(id));
+      if (ids.length) add('marriage', ids, f.marriage);
+    }
+    return out.sort((a, b) => a.inDays - b.inDays || b.years - a.years);
+  }
+
+  return { familyStats, anniversaries };
 });

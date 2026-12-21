@@ -4,22 +4,41 @@ declare(strict_types=1);
 
 namespace MyTheme;
 
+use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
+use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
 use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleMenuInterface;
+use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Module\ModuleThemeInterface;
 use Fisharebest\Webtrees\Module\ModuleThemeTrait;
+use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\View;
 
 use function asset;
+use function route;
 
 /**
- * A modern, responsive theme for webtrees.
+ * A modern, responsive theme for webtrees. It also gives the site its first
+ * menu entry, "Start" (the tree's home page); the other entries come from the
+ * Stammbaum, Personen, Gedenktage and Familie in Zahlen modules.
  */
-class MyTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface
+class MyTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface
 {
     use ModuleCustomTrait;
     use ModuleThemeTrait;
+    use ModuleMenuTrait;
+
+    public function defaultMenuOrder(): int
+    {
+        return 1;
+    }
+
+    public function getMenu(Tree $tree): Menu|null
+    {
+        return new Menu('Start', route(TreePage::class, ['tree' => $tree->name()]), 'menu-tree');
+    }
 
     /**
      * The individual page shows a person header, every tab's content one below

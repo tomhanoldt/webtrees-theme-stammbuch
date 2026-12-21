@@ -1,0 +1,151 @@
+/*
+ * Personen: the list filters while you type or click, nothing to send. The
+ * filter itself is the Stammbaum's (graph.js makeFilter), so both find the
+ * same people. Everything built from person data goes through h(), which
+ * only ever sets text, never HTML.
+ */
+(() => {
+  'use strict';
+
+  const G = window.LupeGraph;
+  const RAW = JSON.parse(document.getElementById('pz-data').textContent);
+  const model = G.buildModel(RAW);
+  const $ = id => document.getElementById(id);
+
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) {
+      const v = attrs[k];
+      if (v === false || v == null) continue;
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids) if (kid != null && kid !== false) e.append(kid);
+    return e;
+  }
+
+  const personUrl = id => RAW.urls.person.replace('__XREF__', encodeURIComponent(id));
+  const shortPlace = s => (s || '').split(',')[0].trim();
+  const num = new Intl.NumberFormat('de-DE');
+
+  // private people have no name to list; they are only counted
+  const everyone = G.nameIndex(model);
+  const people = everyone.filter(p => !p.private);
+  const hidden = everyone.length - people.length;
+
+  /* ---------- filters ---------- */
+
+  const params = new URLSearchParams(location.search);
+  const state = { text: params.get('q') || '', living: '', century: null };
+
+  function chips(el, options, get, set) {
+    const draw = () => el.replaceChildren(...options.map(o => h('button', {
+      type: 'button', class: 'pz-chip', 'aria-pressed': String(get() === o.value),
+      onclick: () => { set(get() === o.value ? o.none : o.value); draw(); update(); },
+    }, o.label, o.count != null ? h('span', {}, num.format(o.count)) : null)));
+    draw();
+  }
+  chips($('pz-living'), [
+    { label: 'Lebend', value: 'alive', none: '' },
+    { label: 'Verstorben', value: 'dead', none: '' },
+  ], () => state.living, v => { state.living = v; });
+  chips($('pz-century'), G.centuriesOf(model).map(c => ({ label: c.label, value: c.from, none: null, count: c.count })),
+    () => state.century, v => { state.century = v; });
+
+  /* ---------- the list, by the first letter of the surname ---------- */
+
+  // unknown surnames ("@N.N.", empty) go into their own group at the end
+  const NO_NAME = 'Ohne Nachnamen';
+  const letterOf = p => {
+    const first = G.normalize(p.surname || '').charAt(0);
+    return /[a-z]/.test(first) ? first.toUpperCase() : NO_NAME;
+  };
+
+  function card(p) {
+    const sub = [G.lifespan(p), shortPlace(p.birth?.place), (p.occupation || '').split(/[;,]/)[0].trim()].filter(Boolean);
+    return h('li', { class: 'pz-card' },
+      h('a', { class: 'pz-card-main', href: personUrl(p.id) },
+        h('span', { class: `pz-sex pz-sex-${(p.sex || 'U').toLowerCase()}`, 'aria-hidden': 'true' }),
+        h('span', { class: 'pz-name' }, p.label),
+        sub.length ? h('span', { class: 'pz-sub' }, sub.join(' · ')) : null),
+      p.url ? h('a', { class: 'pz-file', href: p.url, title: 'Alle Angaben in webtrees' }, 'Akte') : null);
+  }
+
+  function update() {
+    const century = state.century;
+    const test = G.makeFilter({
+      text: state.text, living: state.living,
+      yearFrom: century, yearTo: century == null ? null : century + 99,
+    });
+    const shown = people.filter(p => test(p, {}));
+    const groups = new Map();
+    for (const p of shown) {
+      const l = letterOf(p);
+      if (!groups.has(l)) groups.set(l, []);
+      groups.get(l).push(p);
+    }
+    $('pz-count').textContent = shown.length === people.length
+      ? `${num.format(people.length)} Personen` + (hidden ? `, dazu ${num.format(hidden)} geschützte ohne Namen` : '')
+      : `${num.format(shown.length)} von ${num.format(people.length)} Personen`;
+    const ordered = [...groups].sort((x, y) => (x[0] === NO_NAME) - (y[0] === NO_NAME));
+    $('pz-list').replaceChildren(...(shown.length ? ordered.map(([letter, list]) =>
+      h('section', { class: 'pz-group', 'aria-label': letter },
+        h('h3', { class: 'pz-letter' }, letter),
+        h('ul', { class: 'pz-cards' }, ...list.map(card))))
+      : [h('p', { class: 'pz-empty' }, 'Niemand passt zu dieser Suche. Weniger Wörter oder ein anderer Filter helfen.')]));
+    try {
+      const u = new URL(location.href);
+      if (state.text) u.searchParams.set('q', state.text); else u.searchParams.delete('q');
+      history.replaceState(null, '', u.pathname + u.search);
+    } catch (e) { /* previews may forbid it */ }
+  }
+
+  const q = $('pz-q');
+  q.value = state.text;
+  q.addEventListener('input', () => { state.text = q.value; update(); });
+  update();
+
+  /* ---------- pictures ---------- */
+
+  const box = $('pz-lightbox');
+  function open(file, media) {
+    box.replaceChildren(
+      h('figure', {}, h('img', { src: file.full, alt: file.title }), h('figcaption', {}, file.title,
+        media.url ? h('a', { href: media.url }, 'Zum Medienobjekt') : null)),
+      h('button', { type: 'button', class: 'pz-close', onclick: () => box.close(), 'aria-label': 'Schließen' }, '×'));
+    box.showModal();
+  }
+  box.addEventListener('click', e => { if (e.target === box) box.close(); });
+
+  const files = Object.values(RAW.media || {}).flatMap(m => m.files.map(f => ({ f, m })));
+  $('pz-tab-media').append(' ', h('span', { class: 'pz-tab-n' }, num.format(files.length)));
+  $('pz-gallery').replaceChildren(...(files.length ? files.map(({ f, m }) => (f.image && f.thumb
+    ? h('button', { type: 'button', class: 'pz-thumb', onclick: () => open(f, m) },
+      h('img', { src: f.thumb, alt: '', loading: 'lazy' }), h('span', {}, f.title))
+    : h('a', { class: 'pz-thumb pz-doc', href: f.full || m.url, target: '_blank', rel: 'noopener' },
+      h('b', {}, f.type || 'Dokument'), h('span', {}, f.title))))
+    : [h('p', { class: 'pz-empty' }, 'Noch keine Bilder.')]));
+
+  /* ---------- tabs (WAI-ARIA: arrow keys move between them) ---------- */
+
+  const tabs = [$('pz-tab-people'), $('pz-tab-media')];
+  function select(tab) {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')).hidden = !on;
+    }
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', e => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      select(next);
+      next.focus();
+    });
+  });
+})();

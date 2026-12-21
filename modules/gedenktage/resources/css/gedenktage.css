@@ -1,0 +1,72 @@
+/*
+ * Gedenktage. Tokens follow the Familienbuch theme (--fb-*) and fall back to
+ * its values, so the page also reads well under another theme.
+ */
+.gt {
+  --gt-bg: var(--fb-bg, #f3f4f6);
+  --gt-surface: var(--fb-surface, #fff);
+  --gt-text: var(--fb-text, #1c2330);
+  --gt-muted: var(--fb-muted, #5c6675);
+  --gt-line: var(--fb-outline, #e2e5ea);
+  --gt-accent: var(--fb-primary, #1f5e74);
+  --gt-soft: var(--fb-primary-soft, #e3eef1);
+  --gt-radius: var(--fb-radius, 12px);
+
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  color: var(--gt-text);
+  font-family: var(--fb-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+}
+
+@media (prefers-color-scheme: dark) {
+  .gt {
+    --gt-bg: var(--fb-bg, #121418);
+    --gt-surface: var(--fb-surface, #1b1e23);
+    --gt-text: var(--fb-text, #e7e9ee);
+    --gt-muted: var(--fb-muted, #9aa1ad);
+    --gt-line: var(--fb-outline, #2e333b);
+    --gt-accent: var(--fb-primary, #7cc3d6);
+    --gt-soft: var(--fb-primary-soft, #18323a);
+  }
+}
+
+.gt *, .gt *::before, .gt *::after { box-sizing: border-box; }
+
+.gt-head { margin-bottom: 20px; }
+.gt .gt-title {
+  margin: 0; font-family: inherit; font-size: var(--fb-title-size, 2rem);
+  font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--gt-text);
+}
+.gt-lead { margin: 6px 0 0; color: var(--gt-muted); }
+
+.gt-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+.gt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gt-chips + .gt-chips { padding-left: 10px; border-left: 1px solid var(--gt-line); }
+.gt .gt-chip {
+  min-height: 36px; padding: 0 14px; font: inherit; font-size: .9rem; color: var(--gt-text);
+  background: var(--gt-surface); border: 1px solid var(--gt-line); border-radius: 999px; cursor: pointer;
+}
+.gt .gt-chip[aria-pressed="true"] { color: var(--gt-accent); background: var(--gt-soft); border-color: var(--gt-accent); font-weight: 600; }
+.gt-chip:focus-visible { outline: 2px solid var(--gt-accent); outline-offset: 2px; }
+@media (pointer: coarse) { .gt-chip { min-height: 44px; } }
+
+/* same page width and title position as the other pages; the list itself stays readable */
+.gt-month { max-width: 48rem; margin-bottom: 24px; }
+.gt .gt-month-h { margin: 0 0 8px; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; }
+.gt .gt-days {
+  margin: 0; padding: 0; list-style: none;
+  background: var(--gt-surface); border: 1px solid var(--gt-line); border-radius: var(--gt-radius);
+}
+.gt-days li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--gt-line); }
+.gt-days li:last-child { border-bottom: 0; }
+.gt-date { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.gt-date b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.gt-date small { font-size: .75rem; color: var(--gt-muted); }
+.gt-today { background: var(--gt-soft); }
+.gt-today .gt-date b, .gt-today .gt-date small { color: var(--gt-accent); }
+.gt-who a { font-weight: 600; color: var(--gt-text); text-decoration: none; }
+.gt-who a:hover { text-decoration: underline; }
+.gt-who a:focus-visible { outline: 2px solid var(--gt-accent); outline-offset: 2px; border-radius: 2px; }
+.gt-what { display: block; font-size: .85rem; color: var(--gt-muted); }
+.gt-empty { color: var(--gt-muted); }

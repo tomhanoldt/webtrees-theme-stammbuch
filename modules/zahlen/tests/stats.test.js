@@ -94,3 +94,43 @@ test('an empty tree gives zeros and empty lists, not errors', () => {
   assert.equal(s.ages.average, null);
   assert.equal(s.children.largest, null);
 });
+
+/* ---------- anniversaries ---------- */
+
+const on = (year, day, place = '') => ({ year, day, text: '', place });
+
+function calendar() {
+  const people = [
+    person('A', 'Karl', 'Alt', { birth: on(1900, '03-10'), death: on(1970, '12-24') }),
+    person('B', 'Anna', 'Berg', { birth: on(1905, '03-12') }),
+    person('C', 'Carl', 'Cramer', { birth: on(1930, '03-10'), dead: false }),
+    person('D', 'Dora', 'Dorn', { birth: { year: 1910, day: null, text: '', place: '' } }),
+    person('P', 'Vertraulich', '', { private: true, birth: on(1950, '03-10') }),
+    person('L', 'Lea', 'Leap', { birth: on(1904, '02-29') }),
+  ];
+  const families = [{ ...family('F1', 'A', 'B', []), marriage: on(1925, '03-11') }];
+  return raw(people, families, 'A');
+}
+
+test('anniversaries: today first, then the coming days, with the years since', () => {
+  const list = S.anniversaries(calendar(), { year: 2026, month: 3, day: 10 }, 3);
+  assert.deepEqual(list.map(a => [a.kind, a.ids.join('+'), a.inDays, a.years]), [
+    ['birth', 'A', 0, 126],
+    ['birth', 'C', 0, 96],
+    ['marriage', 'A+B', 1, 101],
+    ['birth', 'B', 2, 121],
+  ]);
+});
+
+test('anniversaries skip vague dates and private people, and wrap around the new year', () => {
+  const list = S.anniversaries(calendar(), { year: 2026, month: 12, day: 20 }, 90);
+  assert.deepEqual(list.map(a => [a.kind, a.ids.join('+'), a.inDays]), [
+    ['death', 'A', 4], ['birth', 'L', 71], ['birth', 'A', 80], ['birth', 'C', 80], ['marriage', 'A+B', 81], ['birth', 'B', 82],
+  ]);
+  assert.ok(!list.some(a => a.ids.includes('D') || a.ids.includes('P')));
+});
+
+test('a 29 February is remembered on 1 March in other years', () => {
+  const list = S.anniversaries(calendar(), { year: 2027, month: 3, day: 1 }, 0);
+  assert.deepEqual(list.map(a => a.ids[0]), ['L']);
+});
