@@ -161,6 +161,7 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
         $data = [
             'people'   => $data['people'],
             'families' => $data['families'],
+            'pending'  => $data['pending'],
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
         ];
 

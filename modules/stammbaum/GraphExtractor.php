@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Stammbaum;
 
+use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Date;
 use Fisharebest\Webtrees\Date\GregorianDate;
 use Fisharebest\Webtrees\DB;
@@ -41,14 +42,24 @@ final class GraphExtractor
     }
 
     /**
-     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>}
+     * The tree as accepted: the family's pending edits are suggestions the
+     * research repo checks first (docs/operations.md), so they are left out
+     * here and only flagged, per person and for the signed-in user.
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>, pending: array{xrefs: list<string>, mine: list<array{xref: string, time: string}>}}
      */
     public function extract(): array
     {
+        $pending = DB::table('change')
+            ->where('gedcom_id', '=', $this->tree->id())
+            ->where('status', '=', 'pending')
+            ->orderBy('change_id')
+            ->get(['xref', 'user_id', 'change_time']);
+
         $people = DB::table('individuals')
             ->where('i_file', '=', $this->tree->id())
             ->get()
-            ->map(Registry::individualFactory()->mapper($this->tree))
+            ->map(fn (object $row): Individual => Registry::individualFactory()->new($row->i_id, $row->i_gedcom, null, $this->tree))
             ->sortBy(static fn (Individual $i): string => $i->xref(), SORT_NATURAL)
             ->map(fn (Individual $i): array => $this->person($i))
             ->values()
@@ -57,14 +68,26 @@ final class GraphExtractor
         $families = DB::table('families')
             ->where('f_file', '=', $this->tree->id())
             ->get()
-            ->map(Registry::familyFactory()->mapper($this->tree))
+            ->map(fn (object $row): Family => Registry::familyFactory()->new($row->f_id, $row->f_gedcom, null, $this->tree))
             ->filter(static fn (Family $f): bool => $f->canShow())
             ->sortBy(static fn (Family $f): string => $f->xref(), SORT_NATURAL)
             ->map(fn (Family $f): array => $this->family($f))
             ->values()
             ->all();
 
-        return ['people' => $people, 'families' => $families, 'sources' => $this->sources, 'media' => $this->media];
+        $mine = $pending->filter(static fn (object $c): bool => (int) $c->user_id === Auth::id())
+            ->unique('xref')
+            ->map(static fn (object $c): array => ['xref' => (string) $c->xref, 'time' => (string) $c->change_time])
+            ->values()
+            ->all();
+
+        return [
+            'people'   => $people,
+            'families' => $families,
+            'sources'  => $this->sources,
+            'media'    => $this->media,
+            'pending'  => ['xrefs' => $pending->pluck('xref')->unique()->values()->all(), 'mine' => $mine],
+        ];
     }
 
     /**

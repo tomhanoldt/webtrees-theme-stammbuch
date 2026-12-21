@@ -184,6 +184,12 @@
 .fz-day-what { display: block; font-size: .85rem; color: var(--fz-muted); }
 .fz-more { display: inline-block; margin-top: 12px; font-weight: 600; color: var(--fz-series); }
 
+.fz-mine {
+  margin: 0 0 20px; padding: 12px 16px; line-height: 1.5;
+  background: var(--fb-primary-soft, #e3eef1); border-left: 3px solid var(--fz-series); border-radius: 0 var(--fz-radius) var(--fz-radius) 0;
+}
+.fz-mine a { font-weight: 600; color: var(--fz-text); }
+
 /* ---------- footnote and tooltip ---------- */
 
 .fz-foot { margin: 8px 4px 0; font-size: .8rem; color: var(--fz-muted); }

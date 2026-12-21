@@ -218,10 +218,24 @@
     $('fz-foot').textContent = notes.join(' ');
   }
 
+  // the signed-in member's own edits, waiting for the research repo
+  function mine(el) {
+    const list = RAW.pending?.mine || [];
+    if (!list.length) return;
+    const when = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
+    el.hidden = false;
+    el.replaceChildren(
+      h('strong', {}, list.length === 1 ? 'Deine Änderung wird geprüft.' : `Deine ${list.length} Änderungen werden geprüft.`),
+      h('span', {}, ' Sobald sie belegt sind, erscheinen sie im Stammbaum: '),
+      ...list.flatMap((c, i) => [i ? ', ' : null, h('a', { href: personUrl(c.xref) }, labelOf(c.xref)),
+        ` (${when.format(new Date(c.time.replace(' ', 'T')))})`]));
+  }
+
   // each part only where the page has a place for it
   const part = (id, draw) => { const el = $(id); if (el) draw(el); };
   const decades = S.birthsByDecade;
   part('fz-lead', lead);
+  part('fz-mine', mine);
   part('fz-tiles', tiles);
   part('fz-find', find);
   part('fz-days', days);

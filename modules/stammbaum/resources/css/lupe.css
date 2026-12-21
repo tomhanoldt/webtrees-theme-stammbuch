@@ -247,6 +247,11 @@
 .pd-head .sub { margin: 6px 0 0; color: var(--lupe-muted); font-size: 13.5px; }
 .pd-rel { margin: 8px 0 0; font-size: 14px; }
 .pd-rel strong { color: var(--lupe-accent); font-weight: 600; }
+.pd-pending {
+  margin: 12px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.45;
+  color: var(--lupe-text); background: color-mix(in srgb, var(--lupe-accent) 10%, transparent);
+  border-left: 3px solid var(--lupe-accent); border-radius: 0 var(--lupe-radius) var(--lupe-radius) 0;
+}
 .pd-way { display: block; margin-top: 2px; color: var(--lupe-muted); font-size: 12.5px; }
 .lupe-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .pd-private { margin: 16px 0 0; padding: 12px 14px; border-radius: var(--lupe-radius); background: var(--lupe-bg); color: var(--lupe-muted); font-size: 13px; }

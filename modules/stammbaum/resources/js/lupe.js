@@ -683,6 +683,17 @@
       rel.path.length > 2 ? h('span', { class: 'pd-way' }, 'über ' + rel.path.slice(1, -1).map(x => people.get(x).label).join(', ')) : null);
   }
 
+  // Edits made in webtrees wait until the research repo has checked them;
+  // the map shows the accepted state and says so.
+  const PENDING = new Set(RAW.pending?.xrefs || []);
+  const MINE = new Set((RAW.pending?.mine || []).map(c => c.xref));
+  function pendingEl(id) {
+    if (!PENDING.has(id)) return null;
+    return h('p', { class: 'pd-pending', role: 'status' },
+      h('strong', {}, MINE.has(id) ? 'Deine Änderung wird geprüft.' : 'Eine Änderung wird geprüft.'),
+      ' Sobald sie belegt ist, erscheint sie hier.');
+  }
+
   function renderPerson() {
     const p = people.get(focus), c = conf(focus), isAnchor = focus === anchor, rel = relatives(focus);
     const nothing = { color: 'var(--lupe-edge)', label: '' };
@@ -713,6 +724,7 @@
         h('div', { class: 'lupe-actions' },
           h('button', { type: 'button', class: 'btn primary', disabled: isAnchor, onclick: () => setAnchor(focus) }, isAnchor ? 'Ist der Anker' : 'Von hier aus erkunden'),
           p.url ? h('a', { class: 'btn', href: p.url }, 'In webtrees öffnen') : null)),
+      pendingEl(focus),
       p.private ? h('p', { class: 'pd-private' }, 'Geschützt: Lebende Person. Nur Name und Verwandtschaft werden angezeigt.') : null,
       family, life, notes, media, cites);
     personEl.scrollTop = 0;
