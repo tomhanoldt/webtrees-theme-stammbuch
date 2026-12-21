@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * Aufgaben, the page. A fixed outline; resources/js/page.js fills it.
+ *
+ * @var string       $title
+ * @var string       $json already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="au" id="au">
+    <header class="au-head">
+        <h2 class="au-title"><?= e($title) ?></h2>
+        <p class="au-lead" id="au-lead"></p>
+        <p class="au-intro"><?= e(I18N::translate('The research needs help it cannot get online: a letter to an archive, a photo of a grave, a question to the family. Every task is written out; take one over and report back.')) ?></p>
+    </header>
+
+    <div class="au-filters">
+        <label class="visually-hidden" for="au-search"><?= e(I18N::translate('Search tasks')) ?></label>
+        <input type="search" id="au-search" class="au-search" placeholder="<?= e(I18N::translate('Search tasks, people, places …')) ?>" autocomplete="off">
+        <div class="au-chips" role="group" aria-label="<?= e(I18N::translate('Kind of task')) ?>" id="au-kinds"></div>
+        <div class="au-chips" role="group" aria-label="<?= e(I18N::translate('Family line')) ?>" id="au-lines"></div>
+    </div>
+
+    <p class="visually-hidden" role="status" aria-live="polite" id="au-status"></p>
+    <div id="au-groups"></div>
+</article>
+
+<script id="au-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

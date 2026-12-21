@@ -1,0 +1,172 @@
+/*
+ * Research tasks: the logic, free of any DOM so it can be tested.
+ *
+ * A task is a webtrees research task (_TODO) at a person or family, with the
+ * GEDCOM-L tags for status, completion and result and a few of our own
+ * (docs/operations.md, "Aufgaben"). The server hands them over as plain
+ * objects; this file reads the note, works out the status, groups, filters
+ * and builds letters and e-mails from it.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.ResearchTasks = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // The kinds of task (GEDCOM-L _CAT), fixed values; the page names them.
+  const KINDS = ['archive', 'certificate', 'photo', 'ask', 'visit', 'read'];
+  const kindOf = t => (KINDS.includes(t.cat) ? t.cat : 'other');
+
+  /* ---------- the note ---------- */
+
+  // Headings of the note's parts, at the start of a line. They are part of the
+  // data format the research repo writes (in German, like its letters).
+  const HEADINGS = { 'Warum': 'why', 'An': 'to', 'Betreff': 'subject', 'Text': 'text', 'Beilegen': 'enclose', 'Danach': 'after', 'Alternativ': 'alternative' };
+  const HEADING = new RegExp(`^(${Object.keys(HEADINGS).join('|')}):[ \\t]?(.*)$`);
+  const way = name => ({ name, to: '', subject: '', text: '', enclose: '' });
+  const tidy = s => s.replace(/^\s*\n/, '').replace(/\s+$/, '');
+
+  /**
+   * The note in its parts: why, after (for the whole task) and the ways to
+   * do it, the main one first, then each "Alternativ: <name>" with its own
+   * address, subject, text and enclosures. Text before any heading: intro.
+   */
+  function sections(note) {
+    const out = { intro: '', why: '', after: '', ways: [way('')] };
+    let target = null; // [object, key]
+    let buffer = [];
+    const flush = () => {
+      if (!target) out.intro = tidy(buffer.join('\n'));
+      else target[0][target[1]] = tidy(buffer.join('\n'));
+      buffer = [];
+    };
+    for (const line of String(note || '').replace(/\r\n?/g, '\n').split('\n')) {
+      const m = HEADING.exec(line);
+      if (!m) { buffer.push(line); continue; }
+      flush();
+      const key = HEADINGS[m[1]];
+      const current = out.ways[out.ways.length - 1];
+      if (key === 'alternative') { out.ways.push(way(m[2].trim())); target = null; buffer = []; continue; }
+      target = key === 'why' || key === 'after' ? [out, key] : [current, key];
+      buffer.push(m[2]);
+    }
+    flush();
+    return out;
+  }
+
+  const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
+  const emailOf = to => (EMAIL.exec(to || '') || [''])[0];
+  // the postal address: the lines of "An:" without the e-mail
+  const addressLines = to => String(to || '').split('\n').map(l => l.trim())
+    .filter(l => l && !(EMAIL.test(l) && l.replace(EMAIL, '').replace(/^[\w -]*:\s*/, '').trim() === ''));
+
+  // mailto with subject and text; only built when someone clicks, never sent by the server
+  function mailto(w) {
+    const to = emailOf(w.to);
+    if (!to) return '';
+    const q = [['subject', w.subject], ['body', (w.text || '').replace(/\n/g, '\r\n')]]
+      .filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
+    return `mailto:${to}${q.length ? '?' + q.join('&') : ''}`;
+  }
+
+  // the printed letter: sender from the user's account, the recipient's address
+  function letter(w, sender) {
+    return {
+      sender: [sender.name, sender.email].filter(Boolean),
+      recipient: addressLines(w.to),
+      subject: w.subject || '',
+      text: w.text || '',
+    };
+  }
+
+  // the letter for the clipboard
+  const plainLetter = (w, subjectLabel) => (w.subject ? `${subjectLabel}: ${w.subject}\n\n${w.text || ''}` : w.text || '');
+
+  /* ---------- status and order ---------- */
+
+  function status(t) {
+    if (t.stat === 'completed') return t.fail ? 'failed' : 'done';
+    if (t.sent) return 'waiting';
+    return t.user ? 'taken' : 'free';
+  }
+
+  // GEDCOM-L _PRTY: 0 = high … 8 = low, in three steps
+  function importance(t) {
+    if (t.priority == null || t.priority === '') return 'medium';
+    return t.priority <= 2 ? 'high' : t.priority <= 5 ? 'medium' : 'low';
+  }
+
+  const collator = new Intl.Collator('de');
+  const rank = t => (t.priority == null || t.priority === '' ? 4 : Number(t.priority));
+  const byUrgency = (a, b) => rank(a) - rank(b)
+    || (a.due?.jd ?? Infinity) - (b.due?.jd ?? Infinity)
+    || collator.compare(a.title, b.title);
+
+  /** The page's groups, each important first, then by deadline. */
+  function groups(tasks, me) {
+    const g = { mine: [], free: [], others: [], waiting: [], finished: [] };
+    for (const t of tasks) {
+      const s = status(t);
+      if (s === 'done' || s === 'failed') g.finished.push(t);
+      else if (s === 'waiting') g.waiting.push(t);
+      else if (s === 'free') g.free.push(t);
+      else (t.user === me ? g.mine : g.others).push(t);
+    }
+    for (const k of ['mine', 'free', 'others', 'waiting']) g[k].sort(byUrgency);
+    g.finished.sort((a, b) => collator.compare(a.title, b.title));
+    return g;
+  }
+
+  /* ---------- family lines ---------- */
+
+  const parentsOf = (model, id) => {
+    const f = model.families.get(model.people.get(id)?.famc);
+    return f ? [f.husband, f.wife].filter(p => p && model.people.has(p)) : [];
+  };
+  function ancestors(model, id) {
+    const seen = new Set([id]);
+    const todo = [id];
+    while (todo.length) for (const p of parentsOf(model, todo.pop())) if (!seen.has(p)) { seen.add(p); todo.push(p); }
+    return seen;
+  }
+
+  /** My four grandparents' lines, named by surname (with the first name when two share one). */
+  function lines(model, me) {
+    if (!me || !model.people.has(me)) return [];
+    const gps = parentsOf(model, me).flatMap(p => parentsOf(model, p));
+    const surname = id => model.people.get(id).surname || model.people.get(id).label;
+    return gps.map(id => {
+      const twin = gps.some(o => o !== id && surname(o) === surname(id));
+      return { id, name: twin ? model.people.get(id).label : surname(id) };
+    });
+  }
+
+  /**
+   * The lines a person belongs to: the grandparents they descend from or
+   * whose ancestor they are (a cousin: both grandparents of that side).
+   */
+  function lineOf(model, lns, id) {
+    if (!model.people.has(id)) return [];
+    const up = ancestors(model, id);
+    return lns.filter(l => up.has(l.id) || ancestors(model, l.id).has(id)).map(l => l.id);
+  }
+
+  /* ---------- filter ---------- */
+
+  const normalize = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00df/g, 'ss');
+
+  /** f: {kinds?: Set, important?: bool, lines?: Set, text?: string}; ctx: {model, lines, names(id)}. */
+  function matches(t, f, ctx) {
+    if (f.kinds && f.kinds.size && !f.kinds.has(kindOf(t))) return false;
+    if (f.important && importance(t) !== 'high') return false;
+    if (f.lines && f.lines.size && !t.people.some(id => lineOf(ctx.model, ctx.lines, id).some(l => f.lines.has(l)))) return false;
+    const words = normalize(f.text).split(/\s+/).filter(Boolean);
+    if (words.length) {
+      const hay = normalize([t.title, t.note, ...t.people.map(ctx.names)].join(' '));
+      if (!words.every(w => hay.includes(w))) return false;
+    }
+    return true;
+  }
+
+  return { KINDS, kindOf, sections, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, lines, lineOf, matches };
+});

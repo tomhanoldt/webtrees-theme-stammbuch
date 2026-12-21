@@ -5,6 +5,8 @@ DC := docker compose
 
 # Runtime for the JS tests only; nothing from it ends up in the repo or the image.
 NODE_IMAGE ?= node:22-alpine
+# The PHP tests run in the same image as the server (version from .env, as in docker-compose.yml).
+WEBTREES_IMAGE ?= ghcr.io/nathanvaughn/webtrees:$(or $(shell grep '^WEBTREES_VERSION=' .env 2>/dev/null | cut -d= -f2),2.2.6)
 
 YELLOW := $(shell tput -Txterm setaf 3)
 GREEN  := $(shell tput -Txterm setaf 2)
@@ -89,11 +91,26 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 		[ "$(PENDING)" = "done" ] || { echo "ERROR: $$n pending changes would be lost. Build them into the GEDCOM first (make pending), then PENDING=done." >&2; exit 1; }; \
 	fi
 	@[ -z "$(MEDIA)" ] || [ -d "$(MEDIA)" ] || { echo "ERROR: MEDIA=$(MEDIA) is no directory" >&2; exit 1; }
+	@$(MAKE) --no-print-directory aufgaben-check GED="$(GED)"
 	cp "$(GED)" data/familie-import.ged
 	@if [ -n "$(MEDIA)" ]; then rsync -a "$(MEDIA)/" data/media/; fi
 	@# webtrees' CLI runs without a user and cannot see a tree that requires login; the import
 	@# runs webtrees' own tree-import as an administrator instead (tools/tree-import.php).
 	$(DC) exec -T -u www-data webtrees php /opt/familienbuch/tree-import.php familie /var/www/webtrees/data/familie-import.ged
+
+# The research tasks in a GEDCOM (docs/operations.md, "Aufgaben"): errors stop tree-import, which
+# runs this first. In a throwaway node container like the tests.
+.PHONY: aufgaben-check
+aufgaben-check: ## Check the research tasks in a GEDCOM before an import: make aufgaben-check GED=/abs/file.ged
+	@[ -f "$(GED)" ] || { echo "ERROR: GED=<file> missing" >&2; exit 1; }
+	@docker run --rm -v "$(CURDIR)/modules/aufgaben:/aufgaben:ro" -v "$(abspath $(GED)):/in.ged:ro" $(NODE_IMAGE) node /aufgaben/tools/check.js /in.ged
+
+# GEDCOM-L tags (the German genealogy programs' convention on top of 5.5.1): the research tasks
+# use STAT, _CDATE, DATA and _PRTY under _TODO (docs/operations.md, "Aufgaben"). A site setting;
+# safe to repeat.
+.PHONY: gedcom-l
+gedcom-l: ## Switch on webtrees' GEDCOM-L tags (needed by the research tasks)
+	$(DC) exec -T -u www-data webtrees php index.php site-setting CUSTOM_GEDCOM_L_TAGS 1
 
 # The family books (docs/operations.md, "Familienbücher"): the research repo writes a book folder
 # and calls buch-import; the tool (modules/buch/tools/buch.js) checks it and adds a new version
@@ -135,8 +152,12 @@ backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consisten
 ##@ Development
 
 .PHONY: test
-test: ## Run the JS unit tests of all modules (node:test in a throwaway container, no host node needed)
-	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js personen/tests/*.test.js
+test: ## Run the unit tests of all modules: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js
+	@# the PHP tests run in the webtrees image itself: the same PHP, no extra dependencies
+	@for t in modules/*/tests/*Test.php; do \
+		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app:ro" $(WEBTREES_IMAGE) "/app/$${t#modules/}" || exit 1; \
+	done
 
 ##@ Inspect
 

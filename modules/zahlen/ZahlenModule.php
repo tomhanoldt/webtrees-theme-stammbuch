@@ -93,7 +93,7 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
 
     public function defaultMenuOrder(): int
     {
-        return 5;
+        return 6;
     }
 
     public function getMenu(Tree $tree): Menu|null

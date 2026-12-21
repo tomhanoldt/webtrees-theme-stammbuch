@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * Person page, section "Open tasks": this person's open tasks.
+ *
+ * @var string       $json already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<div class="au au-embed au-tab" data-kind="tab">
+    <div class="au-embed-list"></div>
+    <p class="visually-hidden au-live" role="status" aria-live="polite"></p>
+</div>
+<script class="au-embed-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>
