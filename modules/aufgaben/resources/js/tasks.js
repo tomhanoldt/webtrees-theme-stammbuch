@@ -129,8 +129,27 @@
       else (t.user === me ? g.mine : g.others).push(t);
     }
     for (const k of ['mine', 'free', 'others', 'waiting']) g[k].sort(byUrgency);
-    g.finished.sort((a, b) => collator.compare(a.title, b.title));
+    // what was finished last comes first; without a date, by title
+    g.finished.sort((a, b) => (b.cjd ?? -Infinity) - (a.cjd ?? -Infinity) || collator.compare(a.title, b.title));
     return g;
+  }
+
+  /** What became of a finished task, in one line: its result, or why it was not possible. */
+  function outcome(t) {
+    const s = status(t);
+    const text = s === 'done' ? t.data : s === 'failed' ? t.fail : '';
+    return (text || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+  }
+
+  /** The numbers above the list: tasks still open, free ones among them, and those done. */
+  function tally(tasks) {
+    const c = { open: 0, free: 0, done: 0 };
+    for (const t of tasks) {
+      const s = status(t);
+      if (s === 'done') c.done++;
+      else if (s !== 'failed') { c.open++; if (s === 'free') c.free++; }
+    }
+    return c;
   }
 
   /* ---------- family lines ---------- */
@@ -249,5 +268,5 @@
     return true;
   }
 
-  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, lines, lineOf, matches, linesOfMine, personal };
+  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, outcome, tally, lines, lineOf, matches, linesOfMine, personal };
 });

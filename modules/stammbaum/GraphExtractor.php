@@ -170,6 +170,8 @@ final class GraphExtractor
             'stat'     => $fact->attribute('STAT'),
             'sent'     => $this->dateText($fact->attribute('_SENT')),
             'cdate'    => $this->dateText($fact->attribute('_CDATE')),
+            // the day it was finished, to show what was finished last first
+            'cjd'      => $fact->attribute('_CDATE') !== '' && (new Date($fact->attribute('_CDATE')))->isOK() ? (new Date($fact->attribute('_CDATE')))->minimumJulianDay() : null,
             'data'     => trim(GedcomText::read($fact->gedcom(), '2 DATA')),
             'fail'     => trim(GedcomText::read($fact->gedcom(), '2 _FAIL')),
             'cost'     => $fact->attribute('_COST'),

@@ -177,7 +177,9 @@ The research repo writes tasks the family can do (letters to archives, certifica
 questions, visits, reading) into its GEDCOM; `make tree-import` brings them here, the module
 `_aufgaben_` (menu "Aufgaben", home-page block, section "Offene Aufgaben" on the person page,
 "Meine Aufgaben" in the account menu) shows them. Members take a task over, write the letter, report
-the result. Every action is an ordinary webtrees edit, so a pending change (a suggestion) like
+the result. A finished task shows the first line of its result (or of the reason it was not
+possible) and the day it was done in the list, newest first; the line above the list counts the
+open, free and done tasks. Every action is an ordinary webtrees edit, so a pending change (a suggestion) like
 any other: `make pending` lists it, the research repo builds it into its GEDCOM. The module never
 writes past that way, and refuses to act for an account with `auto_accept` (that would accept the
 change at once). The server sends nothing: people send letters and e-mails themselves.

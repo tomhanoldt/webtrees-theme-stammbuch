@@ -306,3 +306,28 @@ test('personal: without a linked person only what one has taken over', () => {
   const tasks = [task('a', { people: ['ME'] }), task('b', { people: ['XX'], user: 'erika' })];
   assert.deepEqual(T.personal(tasks, { model: m, me: '', user: 'erika' }).map(s => s.task.id), ['b']);
 });
+
+test('what became of a finished task: the first line of the result, or of the reason', () => {
+  assert.equal(T.outcome(task('d', { stat: 'completed', data: 'The register has her baptism in 1871.\nSecond line.' })), 'The register has her baptism in 1871.');
+  assert.equal(T.outcome(task('x', { stat: 'completed', fail: '\n The archive has no such file. ' })), 'The archive has no such file.');
+  assert.equal(T.outcome(task('d', { stat: 'completed' })), '');
+  assert.equal(T.outcome(task('f', { data: 'a note before it is done' })), '', 'an open task has no outcome yet');
+});
+
+test('finished tasks: the newest first, those without a date last by title', () => {
+  const g = T.groups([
+    task('a', { stat: 'completed', title: 'Zeta', cjd: 100 }),
+    task('b', { stat: 'completed', title: 'Alpha' }),
+    task('c', { stat: 'completed', title: 'Beta', cjd: 300 }),
+    task('d', { stat: 'completed', title: 'Gamma', fail: 'no', cjd: 200 }),
+    task('e', { stat: 'completed', title: 'Aaron' }),
+  ], 'erika');
+  assert.deepEqual(g.finished.map(t => t.id), ['c', 'd', 'a', 'e', 'b']);
+});
+
+test('the numbers above the list: open, free, done', () => {
+  const tasks = [task('f'), task('m', { user: 'erika' }), task('w', { user: 'hans', sent: '1 DEC 2026' }),
+    task('d1', { stat: 'completed', data: 'ok' }), task('d2', { stat: 'completed' }), task('x', { stat: 'completed', fail: 'no' })];
+  assert.deepEqual(T.tally(tasks), { open: 3, free: 1, done: 2 });
+  assert.deepEqual(T.tally([]), { open: 0, free: 0, done: 0 });
+});
