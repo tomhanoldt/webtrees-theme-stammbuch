@@ -51,6 +51,23 @@ PENDING_SQL := select c.change_id, c.change_time, c.xref, u.user_name, u.real_na
 pending: ## Print the family's pending changes as JSON (for the research repo)
 	@out=$$(sqlite3 -json $(DB) "$(PENDING_SQL)"); echo "$${out:-[]}"
 
+# Cron (docs/operations.md, "Suggestions"): mails the administrators when suggestions arrived
+# since the last report; the highest reported change_id is kept in data/vorschlaege-gemeldet.
+NOTIFIED := data/vorschlaege-gemeldet
+
+.PHONY: vorschlaege-melden
+vorschlaege-melden: ## Mail the administrators about new suggestions (run by cron; silent when none)
+	@last=$$(cat $(NOTIFIED) 2>/dev/null || echo 0); \
+	new=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending' and change_id > $$last"); \
+	[ "$$new" = "0" ] && exit 0; \
+	all=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending'"); \
+	{ echo "Im Familienbuch warten $$all Vorschläge, davon $$new neu:"; echo; \
+	  sqlite3 -separator ' · ' $(DB) "select c.change_time, u.real_name, c.xref from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id"; \
+	  echo; echo "Zum Einarbeiten den research-Agenten starten (make -C ../webtrees-theme-m pending)."; } \
+	| $(DC) exec -T -u www-data webtrees php /opt/familienbuch/vorschlaege-mail.php "Familienbuch: $$new neue Vorschläge" \
+	&& sqlite3 $(DB) "select max(change_id) from wt_change where status = 'pending'" > $(NOTIFIED) \
+	&& echo "$$new neue Vorschläge gemeldet."
+
 # webtrees' tree-import deletes all pending changes: they are archived first, and the import
 # refuses while there are any, until the research repo says it built them in (PENDING=done).
 .PHONY: tree-import
@@ -67,6 +84,27 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 	@if [ -n "$(MEDIA)" ]; then rsync -a "$(MEDIA)/" data/media/; fi
 	$(DC) exec -T -u www-data webtrees php /var/www/webtrees/index.php tree-import familie /var/www/webtrees/data/familie-import.ged
 
+# The family books (docs/operations.md, "Familienbücher"): the research repo writes a book folder
+# and calls buch-import; the tool (modules/buch/tools/buch.js) checks it and adds a new version
+# under data/buecher/<PERSON>/<timestamp>/. It runs in a throwaway node container like the tests.
+BUCH_RUN = docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js
+
+.PHONY: buch-import
+buch-import: ## Add a family book version: make buch-import PERSON=I26 DIR=/abs/book-folder
+	@[ -n "$(PERSON)" ] && [ -d "$(DIR)" ] || { echo "ERROR: PERSON=<xref> and DIR=<absolute folder> needed" >&2; exit 1; }
+	@mkdir -p data/buecher
+	@docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(DIR):/in:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js import "$(PERSON)" /in /out
+
+.PHONY: buch-liste
+buch-liste: ## List the family books and their versions as JSON
+	@mkdir -p data/buecher
+	@$(BUCH_RUN) list /out
+
+.PHONY: buch-entfernen
+buch-entfernen: ## Remove one version: make buch-entfernen PERSON=I26 FASSUNG=20261221-180000
+	@mkdir -p data/buecher
+	@$(BUCH_RUN) remove "$(PERSON)" "$(FASSUNG)" /out
+
 .PHONY: backup
 backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consistent SQLite copy)
 	@mkdir -p backups
@@ -77,7 +115,7 @@ backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consisten
 
 .PHONY: test
 test: ## Run the JS unit tests of all modules (node:test in a throwaway container, no host node needed)
-	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js
 
 ##@ Inspect
 

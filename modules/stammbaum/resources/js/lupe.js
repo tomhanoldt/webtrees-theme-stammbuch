@@ -691,7 +691,7 @@
     if (!PENDING.has(id)) return null;
     return h('p', { class: 'pd-pending', role: 'status' },
       h('strong', {}, MINE.has(id) ? 'Deine Änderung wird geprüft.' : 'Eine Änderung wird geprüft.'),
-      ' Sobald sie belegt ist, erscheint sie hier.');
+      ' Hier steht nur, was belegt ist: Sobald sie belegt ist, erscheint sie.');
   }
 
   function renderPerson() {

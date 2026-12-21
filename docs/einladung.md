@@ -51,9 +51,10 @@ Dann:
 
 **Du weißt etwas, das fehlt oder nicht stimmt?**
 
-Gern! Öffne die Person, klick auf „In webtrees öffnen“ und trag es dort ein. Deine Änderung wird
-erst geprüft und dann mit Quelle eingearbeitet; bis dahin steht bei der Person
-„Deine Änderung wird geprüft“. Fotos und Dokumente kannst du dort ebenfalls hochladen.
+Gern! Öffne die Person, klick auf „In webtrees öffnen“ und trag es dort ein. Im Familienbuch steht
+nur, was mindestens einmal belegt ist, nichts ist erfunden. Deshalb wird deine Änderung erst
+geprüft und dann mit Quelle eingearbeitet; deine Angabe zählt dabei selbst als Quelle. Bis dahin
+steht bei der Person „Deine Änderung wird geprüft“. Fotos und Dokumente kannst du dort ebenfalls hochladen.
 
 Bei Fragen melde dich einfach bei mir.
 

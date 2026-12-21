@@ -20,6 +20,7 @@ webtrees-theme-m/              ← this repo
     zahlen/                     ← Familie in Zahlen, home page block, stats.js
     personen/                   ← Personen (search, filters, pictures)
     gedenktage/                 ← Gedenktage
+    buch/                       ← Familienbücher (imported from research, one per member)
 
 ../research/                   ← separate repo: builds GEDCOM and media, calls `make tree-import`
 ```

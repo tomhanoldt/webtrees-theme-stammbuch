@@ -226,7 +226,7 @@
     el.hidden = false;
     el.replaceChildren(
       h('strong', {}, list.length === 1 ? 'Deine Änderung wird geprüft.' : `Deine ${list.length} Änderungen werden geprüft.`),
-      h('span', {}, ' Sobald sie belegt sind, erscheinen sie im Stammbaum: '),
+      h('span', {}, ' Hier steht nur, was belegt ist: Sobald sie belegt sind, erscheinen sie im Stammbaum: '),
       ...list.flatMap((c, i) => [i ? ', ' : null, h('a', { href: personUrl(c.xref) }, labelOf(c.xref)),
         ` (${when.format(new Date(c.time.replace(' ', 'T')))})`]));
   }

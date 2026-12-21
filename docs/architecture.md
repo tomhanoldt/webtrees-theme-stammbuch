@@ -81,3 +81,13 @@ relationships. The home page has only the "Familie in Zahlen" block in its main 
 All pages read `Stammbaum\GraphExtractor`, so the Stammbaum module must be enabled; Gedenktage
 also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to the day a
 `day` ("MM-DD") for anniversaries.
+
+## Familienbuch (`modules/buch/`)
+
+Stores and shows the books the research repo makes (interface and rules: `docs/operations.md`,
+"Familienbücher"). `tools/buch.js` checks and imports a book folder, lists and removes versions;
+`BuchModule.php` has the menu entry, the person-page section and four routes (book, list of all,
+picture, ZIP), all behind login, and decides who may read which book (`maySee`: own linked person
+or manager). Chapters are rendered server-side with webtrees' markdown renderer (raw HTML escaped,
+@XREF@ linked); `resources/js/buch-core.js` (tested) turns K<n>/METHODIK into note links and gives
+headings anchors, `buch.js` builds the contents and the map with webtrees' Leaflet.

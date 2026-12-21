@@ -27,3 +27,5 @@ services:
       - ./modules/zahlen:/var/www/webtrees/modules_v4/zahlen
       - ./modules/personen:/var/www/webtrees/modules_v4/personen
       - ./modules/gedenktage:/var/www/webtrees/modules_v4/gedenktage
+      - ./modules/buch:/var/www/webtrees/modules_v4/buch
+      - ./tools:/opt/familienbuch:ro

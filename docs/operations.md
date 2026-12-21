@@ -73,10 +73,60 @@ pending change (`wt_change`, status `pending`) and is a suggestion:
    user, old and new GEDCOM of the record), checks each against sources, and builds the result into
    its GEDCOM; the member's statement itself becomes a source ("Mündliche Auskunft <Name>, <Datum>")
    with a fitting QUAY. Contradictions go into a NOTE, not silently into the data.
+   The promise on the home page ("Jede Angabe hier ist mindestens einmal belegt, nichts ist
+   erfunden") depends on this: every person and fact shown carries at least one SOUR.
 3. It imports with `make tree-import GED=… MEDIA=… PENDING=done`. `tree-import` archives all pending
    changes to `backups/pending-<timestamp>.json` first and refuses without `PENDING=done` while any
    exist, because webtrees' import deletes them. Edits made between `make pending` and the import are
    in that archive; the research repo picks them up from there next time.
+
+Notification: `make vorschlaege-melden` mails the administrators (webtrees' own mail settings,
+`tools/vorschlaege-mail.php` in the container) when suggestions arrived since the last report
+(`data/vorschlaege-gemeldet` keeps the highest reported change_id); silent when there are none, and
+nothing is marked when the mail fails. Meant for cron on the server machine, e.g. every 30 minutes:
+`*/30 * * * * cd <repo> && make vorschlaege-melden >> backups/vorschlaege.log 2>&1`.
+Needs: SMTP set in Verwaltung → Website → E-Mail (the user enters the credentials; the container has
+no sendmail) and a real e-mail address on the admin account (today `admin@example.com`).
+
+## Familienbücher
+
+Each family member has their own book about their ancestry. The research repo writes it (see its
+BUCH-PROMPT.md, "AUSGABE") and loads it here; webtrees only stores and shows it.
+
+Interface (run from the research repo):
+
+```sh
+make -C ../webtrees-theme-m buch-import PERSON=I26 DIR=/abs/book-folder   # adds a new version
+make -C ../webtrees-theme-m buch-liste                                     # JSON: person, versions (newest first), titel, erzeugt_am, stand
+make -C ../webtrees-theme-m buch-entfernen PERSON=I26 FASSUNG=20261221-180000
+```
+
+`DIR` holds exactly:
+- `meta.json` with `person` (xref, `I26` or `@I26@`, must equal `PERSON`), `titel`, `erzeugt_am`,
+  `stand` (git commit of the research repo), `modell`;
+- the chapters `NN-name.md` (`NN` two digits, optional letter: `02a-musterfeld.md`; lower case; the
+  file names give the order). `00-…` is the research repo's working list and is not shown;
+- `orte.geojson` (a FeatureCollection; points get the feature's `name` as tooltip);
+- `bilder/` with `jpg jpeg png gif webp pdf`, no subfolders. Links in the chapters are relative to
+  `DIR` (`![…](bilder/kb-1.jpg)`); every linked picture must exist.
+Anything else (other files, symlinks, links leading out of `DIR`) makes the import stop with a
+message naming the problem; nothing is written then. Each import becomes
+`data/buecher/<PERSON>/<YYYYMMDD-HHMMSS>/` (UTC); older versions stay. The checks are
+`modules/buch/tools/buch.js` (tested), run in a throwaway node container.
+
+Who sees what (signed-in members only):
+- a member sees the books of the person their account is linked to (`gedcomid`): menu
+  "Mein Familienbuch" (only when one exists), newest version first, older ones selectable, ZIP
+  download. Without a book: "Dein Buch ist noch nicht erstellt";
+- managers (tree role manager, or admin) see every book: menu "Familienbücher" → "Alle
+  Familienbücher", and the section "Familienbuch" on each person page with a book;
+- nobody else sees someone else's book. It is a personal book, not a privacy rule; sharing with
+  others is an open point.
+
+In the book: `@I..@` and `@S..@` link to the person and source (webtrees' markdown renderer),
+`K<n>` and `METHODIK` to the shared note with that REFN, pictures come from `bilder/`, the
+places from `orte.geojson` on a map. `data/buecher/` is part of `make backup`; `tree-import` does
+not touch it.
 
 ## Open points
 
@@ -90,4 +140,9 @@ pending change (`wt_change`, status `pending`) and is a suggestion:
 - The research export still writes `1 RESN privacy` on 155 people. Harmless for members (they see
   it), but the user wants nothing marked private; the research repo drops it.
 - I129: its death `DATE` holds a note text; fix in the research GEDCOM.
+- Not every record is sourced yet (27 people without any SOUR on 2026-12-21); the research repo
+  closes that, the home-page promise depends on it.
+- Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
+  deployed to, after SMTP is set.
+- Familienbücher: sharing a book with other members (not built), PDF download (later).
 - Places have no coordinates yet (the research repo works on it), so the Vorfahrenkarte is empty.

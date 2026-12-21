@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * All family books, for managers.
+ *
+ * @var string $title
+ * @var string $css
+ * @var list<array{name:string,xref:string,count:int,latest:string,datum:string,stand:string,url:string}> $books
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="bk">
+    <header class="bk-head">
+        <h2 class="bk-title"><?= e($title) ?></h2>
+    </header>
+    <?php if ($books === []) : ?>
+        <p class="bk-empty">Noch keine Familienbücher. Sie kommen aus dem research-Repo (make buch-import).</p>
+    <?php else : ?>
+        <table class="bk-table">
+            <thead>
+                <tr><th scope="col">Person</th><th scope="col">Fassungen</th><th scope="col">Letzte Fassung</th><th scope="col">Stand</th></tr>
+            </thead>
+            <tbody>
+                <?php foreach ($books as $b) : ?>
+                    <tr>
+                        <th scope="row"><a href="<?= e($b['url']) ?>"><?= e($b['name']) ?></a> <span class="bk-xref"><?= e($b['xref']) ?></span></th>
+                        <td><?= e((string) $b['count']) ?></td>
+                        <td><?= e($b['datum']) ?> <span class="bk-xref"><?= e($b['latest']) ?></span></td>
+                        <td><code><?= e($b['stand']) ?></code></td>
+                    </tr>
+                <?php endforeach ?>
+            </tbody>
+        </table>
+    <?php endif ?>
+</article>
