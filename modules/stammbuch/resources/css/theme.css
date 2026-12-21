@@ -1728,3 +1728,64 @@ a.fb-rel-person:focus-visible {
 .wt-route-PlaceHierarchyListModule .leaflet-container {
     border-radius: var(--fb-radius);
 }
+
+/* -------------------------------------------------------------- sign in
+ * One narrow card in the middle: labels above the fields, a full-width
+ * button; the welcome text above it. */
+
+.wt-route-LoginPage .wt-main-container {
+    max-width: 28rem;
+    padding-top: 12vh;
+}
+
+.wt-route-LoginPage .wt-page-title {
+    margin-bottom: 0.5rem;
+}
+
+.wt-route-LoginPage .wt-main-container > p {
+    margin-bottom: 1.5rem;
+    color: var(--fb-muted);
+}
+
+.wt-route-LoginPage .wt-page-options-login {
+    padding: 1.5rem;
+}
+
+.wt-route-LoginPage .wt-page-options-login .row {
+    flex-direction: column;
+    margin: 0 0 1rem;
+}
+
+.wt-route-LoginPage .wt-page-options-login .row > * {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+}
+
+.wt-route-LoginPage .wt-page-options-login .wt-page-options-label {
+    padding: 0 0 0.35rem;
+    text-align: start;
+}
+
+.wt-route-LoginPage .wt-page-options-login .wt-page-options-label:empty {
+    display: none;
+}
+
+.wt-route-LoginPage .wt-page-options-login .form-control {
+    min-height: var(--fb-tap);
+}
+
+.wt-route-LoginPage .wt-page-options-login .row:last-of-type {
+    margin-bottom: 0;
+}
+
+.wt-route-LoginPage .wt-page-options-login button[type="submit"] {
+    width: 100%;
+    min-height: var(--fb-tap);
+    margin-bottom: 0.5rem;
+}
+
+.wt-route-LoginPage .wt-page-options-login .btn-link {
+    display: block;
+    text-align: center;
+}
