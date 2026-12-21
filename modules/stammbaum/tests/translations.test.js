@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const MODULES = ['stammbuch', 'stammbaum', 'zahlen', 'personen', 'gedenktage', 'buch', 'aufgaben'];
+const MODULES = ['stammbuch', 'stammbaum', 'zahlen', 'personen', 'gedenktage', 'buch', 'aufgaben', 'dokumente'];
 
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -52,3 +52,18 @@ for (const mod of MODULES) {
     assert.deepEqual(found, []);
   });
 }
+
+// Translations are global in webtrees: the same English text in two modules gets one German,
+// whichever module loads last. So the same text must mean the same in every module.
+test('the same English text has the same German in every module', () => {
+  const seen = new Map();
+  const clashes = [];
+  for (const mod of MODULES) {
+    const de = JSON.parse(fs.readFileSync(path.join(ROOT, mod, 'resources', 'lang', 'de.json'), 'utf8'));
+    for (const [k, v] of Object.entries(de)) {
+      if (seen.has(k) && seen.get(k).v !== v) clashes.push(`"${k}": ${seen.get(k).mod} "${seen.get(k).v}", ${mod} "${v}"`);
+      else if (!seen.has(k)) seen.set(k, { mod, v });
+    }
+  }
+  assert.deepEqual(clashes, []);
+});

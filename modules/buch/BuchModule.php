@@ -177,7 +177,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
 
     public function defaultMenuOrder(): int
     {
-        return 7;
+        return 8;
     }
 
     public function getMenu(Tree $tree): Menu|null

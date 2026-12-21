@@ -22,6 +22,7 @@ webtrees-theme-stammbuch/              ← this repo
     gedenktage/                 ← Gedenktage
     buch/                       ← Familienbücher (imported from research, one per member)
     aufgaben/                   ← Aufgaben: research tasks for the family (GEDCOM _TODO, suggestions)
+    dokumente/                  ← Dokumente: uploads from the family (OBJE with _UPL, suggestions)
 
 ../research/                   ← separate repo: builds GEDCOM and media, calls `make tree-import`
 ```

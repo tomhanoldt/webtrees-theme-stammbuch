@@ -1,0 +1,153 @@
+/*
+ * Dokumente. Tokens follow the Stammbuch theme (--fb-*) and fall back to its
+ * values, so the page also reads well under another theme. Mobile first: on a
+ * phone one column, big buttons, the camera one tap away.
+ */
+.dk {
+  --dk-bg: var(--fb-bg, #f3f4f6);
+  --dk-surface: var(--fb-surface, #fff);
+  --dk-surface-2: var(--fb-surface-2, #f0f2f5);
+  --dk-text: var(--fb-text, #1c2330);
+  --dk-muted: var(--fb-muted, #5c6675);
+  --dk-line: var(--fb-outline, #e2e5ea);
+  --dk-line-strong: var(--fb-outline-strong, #cdd2da);
+  --dk-accent: var(--fb-primary, #1f5e74);
+  --dk-accent-hover: var(--fb-primary-hover, #164656);
+  --dk-on-accent: var(--fb-on-primary, #fff);
+  --dk-soft: var(--fb-primary-soft, #e3eef1);
+  --dk-danger: var(--fb-danger, #c62828);
+  --dk-radius: var(--fb-radius, 12px);
+  --dk-radius-sm: var(--fb-radius-sm, 8px);
+  --dk-shadow: var(--fb-shadow-1, 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08));
+  --dk-tap: var(--fb-tap, 44px);
+
+  color: var(--dk-text);
+  font-family: var(--fb-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+}
+
+@media (prefers-color-scheme: dark) {
+  .dk {
+    --dk-bg: var(--fb-bg, #121418);
+    --dk-surface: var(--fb-surface, #1b1e23);
+    --dk-surface-2: var(--fb-surface-2, #23272e);
+    --dk-text: var(--fb-text, #e7e9ee);
+    --dk-muted: var(--fb-muted, #9aa1ad);
+    --dk-line: var(--fb-outline, #2e333b);
+    --dk-line-strong: var(--fb-outline-strong, #3a4049);
+    --dk-accent: var(--fb-primary, #7cc3d6);
+    --dk-accent-hover: var(--fb-primary-hover, #9bd3e2);
+    --dk-on-accent: var(--fb-on-primary, #0f1a1e);
+    --dk-soft: var(--fb-primary-soft, #18323a);
+    --dk-danger: var(--fb-danger, #ef9a9a);
+  }
+}
+
+.dk *, .dk *::before, .dk *::after { box-sizing: border-box; }
+
+/* the module's own page (without the Aufgaben module); on the Aufgaben page the panel is a tab */
+.dk-page { max-width: 56rem; margin: 0 auto; padding: 24px 16px 48px; }
+.dk-page .dk-title {
+  margin: 0 0 8px; font-family: var(--fb-font, sans-serif); font-size: var(--fb-title-size, 2rem);
+  font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--fb-text, #1c2330);
+}
+.dk .dk-lead { max-width: 44rem; margin: 0 0 20px; color: var(--dk-muted); }
+.dk .dk-h { margin: 0 0 12px; font-family: inherit; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; color: var(--dk-text); }
+.dk-task { margin: 0 0 16px; padding: 10px 14px; font-weight: 600; color: var(--dk-accent); background: var(--dk-soft); border-radius: var(--dk-radius-sm); }
+.dk-task[hidden] { display: none; }
+
+/* the drop area with the two ways in */
+.dk-upload { margin-bottom: 32px; }
+.dk-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px;
+  text-align: center; background: var(--dk-surface); border: 2px dashed var(--dk-line-strong); border-radius: var(--dk-radius);
+}
+.dk-drop.is-over { border-color: var(--dk-accent); background: var(--dk-soft); }
+.dk-drop-text { margin: 0; color: var(--dk-muted); }
+.dk-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.dk-hint { margin: 0; font-size: .85rem; color: var(--dk-muted); }
+@media (hover: none) { .dk-drop-text { display: none; } }
+
+.dk .dk-btn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--dk-tap); padding: 0 20px;
+  font: inherit; font-weight: 600; color: var(--dk-on-accent); background: var(--dk-accent);
+  border: 1px solid var(--dk-accent); border-radius: 999px; cursor: pointer;
+}
+.dk .dk-btn:hover { background: var(--dk-accent-hover); border-color: var(--dk-accent-hover); }
+.dk .dk-btn-quiet { color: var(--dk-accent); background: var(--dk-surface); border-color: var(--dk-line); }
+.dk .dk-btn-quiet:hover { color: var(--dk-accent); background: var(--dk-soft); border-color: var(--dk-accent); }
+.dk .dk-btn:disabled { opacity: .5; cursor: default; }
+.dk .dk-btn:focus-visible, .dk .dk-btn:focus-within { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+/* the file inputs live inside their labels, invisible but reachable */
+.dk-btn input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+.dk-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 16px 0 8px; }
+.dk-bar[hidden] { display: none; }
+
+/* one card per document */
+.dk .dk-docs { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.dk-doc {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px;
+  background: var(--dk-surface); border: 1px solid var(--dk-line); border-radius: var(--dk-radius); box-shadow: var(--dk-shadow);
+}
+@media (min-width: 640px) { .dk-doc { grid-template-columns: 220px minmax(0, 1fr); } }
+.dk-doc-done { border-color: var(--dk-accent); }
+.dk-doc-failed { border-color: var(--dk-danger); }
+.dk-doc-files { display: flex; flex-wrap: wrap; gap: 8px; }
+.dk-thumb { position: relative; width: 104px; margin: 0; }
+.dk-thumb img, .dk-file {
+  display: flex; align-items: center; justify-content: center; width: 104px; height: 104px; object-fit: cover;
+  font-weight: 700; color: var(--dk-muted); background: var(--dk-surface-2); border-radius: var(--dk-radius-sm);
+}
+.dk-thumb figcaption { margin-top: 4px; font-size: .75rem; color: var(--dk-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk .dk-x {
+  position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; padding: 0; font-size: 1rem; line-height: 1;
+  color: var(--dk-text); background: var(--dk-surface); border: 1px solid var(--dk-line); border-radius: 999px; cursor: pointer;
+}
+.dk-doc-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dk-doc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.dk-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--dk-tap); font-size: .9rem; }
+.dk-check input { width: 20px; height: 20px; }
+.dk .dk-link { min-height: var(--dk-tap); padding: 0; font: inherit; font-size: .9rem; color: var(--dk-accent); background: none; border: 0; cursor: pointer; }
+.dk .dk-input {
+  width: 100%; min-height: var(--dk-tap); padding: 0 12px; font: inherit; color: var(--dk-text);
+  background: var(--dk-surface); border: 1px solid var(--dk-line-strong); border-radius: var(--dk-radius-sm);
+}
+.dk .dk-input:focus { outline: none; border-color: var(--dk-accent); box-shadow: 0 0 0 3px var(--dk-soft); }
+
+/* the people picker */
+.dk-people { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.dk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dk-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; font-size: .9rem; background: var(--dk-soft); border-radius: 999px; }
+.dk-chip button { width: 32px; height: 32px; padding: 0; font-size: 1rem; color: var(--dk-text); background: none; border: 0; border-radius: 999px; cursor: pointer; }
+.dk .dk-suggest {
+  margin: 0; padding: 4px; list-style: none; background: var(--dk-surface);
+  border: 1px solid var(--dk-line); border-radius: var(--dk-radius-sm); box-shadow: var(--dk-shadow);
+}
+.dk-suggest[hidden] { display: none; }
+.dk-suggest button {
+  display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: var(--dk-tap); padding: 0 10px;
+  font: inherit; text-align: left; color: var(--dk-text); background: none; border: 0; border-radius: var(--dk-radius-sm); cursor: pointer;
+}
+.dk-suggest button:hover, .dk-suggest button:focus-visible { background: var(--dk-soft); }
+.dk-suggest button.is-mine { font-weight: 600; }
+.dk-life { color: var(--dk-muted); font-size: .85rem; font-weight: 400; }
+
+.dk-progress { width: 100%; height: 8px; accent-color: var(--dk-accent); }
+.dk-ok { margin: 0; font-weight: 600; color: var(--dk-accent); }
+.dk-error { margin: 0; font-weight: 600; color: var(--dk-danger); }
+.dk-meta { margin: 0; font-size: .9rem; color: var(--dk-muted); }
+
+/* my documents */
+.dk .dk-mine-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dk-up { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--dk-surface); border: 1px solid var(--dk-line); border-radius: var(--dk-radius); }
+.dk-up-pic { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: var(--dk-radius-sm); }
+.dk-up-pic.dk-file { width: 56px; height: 56px; font-size: .75rem; }
+.dk-up-body { min-width: 0; }
+.dk .dk-up-body > * { margin: 0; }
+.dk .dk-up-body > .dk-state { margin-top: 4px; }
+.dk-up-title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-state { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; padding: 1px 10px; font-size: .8rem; font-weight: 600; border-radius: 999px; color: var(--dk-muted); background: var(--dk-surface-2); }
+.dk-state-entered { color: var(--dk-accent); background: var(--dk-soft); }
+.dk-state-question { color: var(--dk-danger); background: var(--dk-surface-2); }
+.dk-state a { color: inherit; }
+.dk-empty { color: var(--dk-muted); }
