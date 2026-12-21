@@ -136,7 +136,7 @@ a:focus-visible,
 
 /* ------------------------------------------------------------------ header
  * One row on wide screens (title, menu, search, account), the menu in a
- * second row below that, scrolling sideways on phones. The search is just
+ * second row below that, wrapping on phones. The search is just
  * the magnifier and slides out over the menu (header-search.js of the
  * Personen module); without that script it is a plain field in a row of its
  * own. webtrees' markup, arranged with `order`. */
@@ -172,15 +172,22 @@ a:focus-visible,
 .wt-site-title {
     order: 1;
     flex: 1 1 0;
+    align-self: center;
     min-width: 0;
     margin: 0;
-    font-size: 1.15rem;
+    padding: 0;
+    font-size: 1rem;
     font-weight: 700;
-    line-height: 1.3;
+    line-height: var(--fb-tap);
     color: var(--fb-text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* Bootstrap's heading margin would push the title above the menu's middle */
+[dir] .wt-site-title {
+    margin: 0;
 }
 
 .wt-secondary-navigation {
@@ -229,17 +236,12 @@ a:focus-visible,
     text-decoration: none;
 }
 
-/* the menu scrolls sideways on narrow screens instead of wrapping */
+/* the menu wraps on narrow screens; it must not scroll or clip, or the
+ * dropdowns (Familienbücher) could not open */
 .wt-genealogy-menu {
     justify-content: flex-start;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
     gap: 0 0.25rem;
-}
-
-.wt-genealogy-menu::-webkit-scrollbar {
-    display: none;
 }
 
 .wt-genealogy-menu .nav-link:focus-visible {
@@ -310,6 +312,7 @@ a:focus-visible,
     z-index: 5;
     width: 36px;
     height: 36px;
+    min-height: 0;
     padding: 0;
     border: 0;
     border-radius: 999px !important;
@@ -489,21 +492,23 @@ a:focus-visible,
     min-width: 0;
 }
 
+/* with reduced motion the field does not grow, it fades in; fades are no movement */
 @media (prefers-reduced-motion: reduce) {
-    .wt-header-search--compact .wt-header-search-field,
-    .wt-header-search--compact.is-open .wt-header-search-field,
-    .wt-header-content .wt-primary-navigation,
-    .wt-header-content .wt-site-title,
-    .wt-header-content .wt-search-covered {
-        transition: none;
+    .wt-header-search--compact .wt-header-search-field {
+        transition: opacity 0.15s ease, visibility 0s linear 0.15s;
+    }
+
+    .wt-header-search--compact.is-open .wt-header-search-field {
+        transition: opacity 0.15s ease, visibility 0s;
     }
 }
 
-/* wide screens: title, menu, magnifier and account in one row */
-@media (min-width: 992px) {
+/* wide screens: title, menu, magnifier and account in one row (below 1200px
+ * the seven menu entries do not fit next to the title) */
+@media (min-width: 1200px) {
     .wt-header-content {
         flex-wrap: nowrap;
-        padding: 0;
+        padding: 4px 0;
     }
 
     .wt-site-title {
