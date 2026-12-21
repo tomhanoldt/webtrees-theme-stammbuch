@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const MODULES = ['stammbuch', 'stammbaum', 'zahlen', 'personen', 'gedenktage', 'buch'];
+const MODULES = ['stammbuch', 'stammbaum', 'zahlen', 'personen', 'gedenktage', 'buch', 'aufgaben'];
 
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Stammbuch;
 
+use Aufgaben\AufgabenModule;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
 use Fisharebest\Webtrees\I18N;
@@ -15,6 +16,8 @@ use Fisharebest\Webtrees\Module\ModuleMenuInterface;
 use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Module\ModuleThemeInterface;
 use Fisharebest\Webtrees\Module\ModuleThemeTrait;
+use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\View;
 
@@ -51,8 +54,8 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
     }
 
     /**
-     * The header's right side: pending changes (for moderators), the
-     * languages and one "Account" menu with the user's pages and signing out
+     * The header's right side: the languages and one "Account" menu with the
+     * user's tasks, pending changes (moderators), pages and signing out
      * (webtrees: "My pages" and "Sign out" side by side, and a theme switcher,
      * which this site does not offer). Signed out: languages and signing in.
      *
@@ -65,9 +68,12 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
         }
 
         $pages   = $tree instanceof Tree ? $this->menuMyPages($tree)?->getSubmenus() ?? [] : [$this->menuMyAccount($tree)];
-        $account = new Menu(I18N::translate('Your account'), '#', 'menu-mymenu', [], array_values(array_filter([...$pages, $this->menuLogout()])));
+        // the user's research tasks first, when the Aufgaben module is there (modules/aufgaben)
+        $tasks   = Registry::container()->get(ModuleService::class)->findByName('_aufgaben_');
+        $mine    = $tree instanceof Tree && $tasks instanceof AufgabenModule ? $tasks->accountMenu($tree) : null;
+        $account = new Menu(I18N::translate('Your account'), '#', 'menu-mymenu', [], array_values(array_filter([$mine, $this->menuPendingChanges($tree), ...$pages, $this->menuLogout()])));
 
-        return array_values(array_filter([$this->menuPendingChanges($tree), $this->menuLanguages(), $account]));
+        return array_values(array_filter([$this->menuLanguages(), $account]));
     }
 
     /**

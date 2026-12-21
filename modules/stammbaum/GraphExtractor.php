@@ -11,11 +11,17 @@ use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Family;
 use Fisharebest\Webtrees\Fact;
 use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\UserService;
 use Fisharebest\Webtrees\Tree;
 
+use function array_filter;
+use function array_values;
+use function ctype_digit;
 use function html_entity_decode;
 use function preg_match;
+use function preg_match_all;
 use function sprintf;
 use function strip_tags;
 use function trim;
@@ -88,6 +94,94 @@ final class GraphExtractor
             'media'    => $this->media,
             'pending'  => ['xrefs' => $pending->pluck('xref')->unique()->values()->all(), 'mine' => $mine],
         ];
+    }
+
+    /**
+     * The research tasks (_TODO at people and families, docs/operations.md
+     * "Aufgaben") as they stand now, pending changes included: taking over
+     * or finishing a task is a suggestion, but everybody needs to see it at
+     * once, or two people take the same task. A task changed by a pending
+     * edit carries `pending`.
+     *
+     * @return array{tasks: list<array<string,mixed>>, media: array<string,mixed>, users: array<string,string>}
+     */
+    public function tasks(): array
+    {
+        $like  = '%' . "\n1 _TODO" . '%';
+        $xrefs = DB::table('individuals')->where('i_file', '=', $this->tree->id())->where('i_gedcom', 'LIKE', $like)->pluck('i_id')
+            ->merge(DB::table('families')->where('f_file', '=', $this->tree->id())->where('f_gedcom', 'LIKE', $like)->pluck('f_id'))
+            ->merge(DB::table('change')->where('gedcom_id', '=', $this->tree->id())->where('status', '=', 'pending')->where('new_gedcom', 'LIKE', $like)->pluck('xref'))
+            ->unique()
+            ->sort(SORT_NATURAL);
+
+        $tasks = [];
+        foreach ($xrefs as $xref) {
+            $record = Registry::gedcomRecordFactory()->make((string) $xref, $this->tree);
+            if (!$record instanceof Individual && !$record instanceof Family || !$record->canShow()) {
+                continue;
+            }
+            foreach ($record->facts(['_TODO'], false, null, true) as $fact) {
+                $tasks[] = $this->task($record, $fact);
+            }
+        }
+
+        $users = [];
+        $service = Registry::container()->get(UserService::class);
+        foreach ($tasks as $task) {
+            if ($task['user'] !== '' && !isset($users[$task['user']])) {
+                $users[$task['user']] = $service->findByUserName($task['user'])?->realName() ?? $task['user'];
+            }
+        }
+
+        return ['tasks' => $tasks, 'media' => $this->media, 'users' => $users];
+    }
+
+    /**
+     * One task, as resources/js/tasks.js of the Aufgaben module reads it.
+     *
+     * @return array<string,mixed>
+     */
+    public function task(Individual|Family $record, Fact $fact): array
+    {
+        $date     = $fact->date();
+        $priority = $fact->attribute('_PRTY');
+        $media    = [];
+        preg_match_all('/\n2 OBJE @([^@]+)@/', $fact->gedcom(), $refs);
+        foreach ($refs[1] as $ref) {
+            $xref = $this->mediaRef('@' . $ref . '@');
+            if ($xref !== null) {
+                $media[] = $xref;
+            }
+        }
+
+        return [
+            'id'       => $fact->id(),
+            'record'   => $record->xref(),
+            'kind'     => $record instanceof Family ? 'FAM' : 'INDI',
+            'people'   => $record instanceof Family
+                ? array_values(array_filter([$record->husband()?->xref(), $record->wife()?->xref()]))
+                : [$record->xref()],
+            'title'    => trim(GedcomText::read($fact->gedcom(), '1 _TODO')),
+            'cat'      => $fact->attribute('_CAT'),
+            'due'      => $date->isOK() ? ['jd' => $date->minimumJulianDay(), 'text' => $this->text($date->display())] : null,
+            'priority' => $priority !== '' && ctype_digit($priority) ? (int) $priority : null,
+            'user'     => $fact->attribute('_WT_USER'),
+            'stat'     => $fact->attribute('STAT'),
+            'sent'     => $this->dateText($fact->attribute('_SENT')),
+            'cdate'    => $this->dateText($fact->attribute('_CDATE')),
+            'data'     => trim(GedcomText::read($fact->gedcom(), '2 DATA')),
+            'fail'     => trim(GedcomText::read($fact->gedcom(), '2 _FAIL')),
+            'cost'     => $fact->attribute('_COST'),
+            'way'      => ctype_digit($fact->attribute('_WAY')) ? (int) $fact->attribute('_WAY') : null,
+            'note'     => $this->noteRef(trim(GedcomText::read($fact->gedcom(), '2 NOTE'))),
+            'media'    => $media,
+            'pending'  => $fact->isPendingAddition(),
+        ];
+    }
+
+    private function dateText(string $gedcom): string
+    {
+        return $gedcom === '' ? '' : $this->text((new Date($gedcom))->display());
     }
 
     /**
@@ -347,6 +441,17 @@ final class GraphExtractor
         if ($media === null || !$media->canShow()) {
             return null;
         }
+        $this->knowMedia($media);
+
+        return $xref;
+    }
+
+    /**
+     * Registers a media record, for one created in this request: webtrees
+     * keeps the pending changes of a request, so make() would not find it.
+     */
+    public function knowMedia(Media $media): void
+    {
         $files = [];
         foreach ($media->mediaFiles() as $file) {
             $isImage = $file->isImage();
@@ -358,9 +463,7 @@ final class GraphExtractor
                 'full'  => $isImage ? $file->imageUrl(1600, 1600, 'contain') : $file->downloadUrl('inline'),
             ];
         }
-        $this->media[$xref] = ['title' => $this->text($media->fullName()), 'url' => $media->url(), 'files' => $files];
-
-        return $xref;
+        $this->media[$media->xref()] = ['title' => $this->text($media->fullName()), 'url' => $media->url(), 'files' => $files];
     }
 
     private function noteText(Fact $fact): string

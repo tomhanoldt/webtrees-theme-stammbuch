@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * One task. A fixed outline; resources/js/task.js fills it. #au-print is the
+ * letter on paper (only it is printed).
+ *
+ * @var string       $title
+ * @var string       $back  the tasks page
+ * @var string       $json  already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="au au-task" id="au">
+    <a class="au-back" href="<?= e($back) ?>"><?= e(I18N::translate('All tasks')) ?></a>
+    <header class="au-head">
+        <h2 class="au-title"><?= e($title) ?></h2>
+        <p class="au-row-meta" id="au-meta"></p>
+    </header>
+
+    <section class="au-card au-state" id="au-state" aria-label="<?= e(I18N::translate('Status')) ?>"></section>
+    <p class="visually-hidden" role="status" aria-live="polite" id="au-status"></p>
+    <div id="au-body"></div>
+</article>
+
+<div class="au-print" id="au-print" aria-hidden="true"></div>
+
+<dialog class="au au-dialog" id="au-done" aria-labelledby="au-done-h">
+    <form method="dialog">
+        <h2 class="au-h" id="au-done-h"><?= e(I18N::translate('Done: what came of it?')) ?></h2>
+        <label class="au-label" for="au-result"><?= e(I18N::translate('Result')) ?> <span class="au-required">(<?= e(I18N::translate('required')) ?>)</span></label>
+        <textarea class="au-input" id="au-result" name="result" rows="5" required placeholder="<?= e(I18N::translate('What did you find out? Dates, names, what the answer said …')) ?>"></textarea>
+        <fieldset class="au-ways">
+            <legend class="au-label"><?= e(I18N::translate('Which way was it?')) ?></legend>
+            <div class="au-ways-list"></div>
+        </fieldset>
+        <label class="au-label" for="au-files"><?= e(I18N::translate('Answer or photos (optional)')) ?></label>
+        <input class="au-input" type="file" id="au-files" name="files" multiple accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,application/pdf,image/jpeg,image/png,image/gif,image/webp">
+        <p class="au-hint"><?= e(I18N::translate('Pictures or PDF, at most %s MB each.', I18N::number(48))) ?></p>
+        <p class="au-form-error" role="alert"></p>
+        <div class="au-actions">
+            <button type="submit" class="au-btn"><?= e(I18N::translate('Report as done')) ?></button>
+            <button type="button" class="au-btn au-btn-quiet au-cancel"><?= e(I18N::translate('Cancel')) ?></button>
+        </div>
+    </form>
+</dialog>
+
+<dialog class="au au-dialog" id="au-fail" aria-labelledby="au-fail-h">
+    <form method="dialog">
+        <h2 class="au-h" id="au-fail-h"><?= e(I18N::translate('Not possible: why?')) ?></h2>
+        <label class="au-label" for="au-reason"><?= e(I18N::translate('Reason')) ?> <span class="au-required">(<?= e(I18N::translate('required')) ?>)</span></label>
+        <textarea class="au-input" id="au-reason" name="reason" rows="4" required placeholder="<?= e(I18N::translate('For example: the archive has no records from that time.')) ?>"></textarea>
+        <p class="au-form-error" role="alert"></p>
+        <div class="au-actions">
+            <button type="submit" class="au-btn"><?= e(I18N::translate('Report as not possible')) ?></button>
+            <button type="button" class="au-btn au-btn-quiet au-cancel"><?= e(I18N::translate('Cancel')) ?></button>
+        </div>
+    </form>
+</dialog>
+
+<script id="au-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

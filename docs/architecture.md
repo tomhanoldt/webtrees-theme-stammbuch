@@ -9,7 +9,7 @@ The Stammbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on
 mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`); view
 overrides only register while Stammbuch is the active theme (webtrees boots only the active theme).
 It also gives the menu its first entry, "Start", and arranges the header: one row from 1200px
-(title, menu, search, account), below that the menu in a second row, scrolling sideways on phones.
+(title, menu, search, account), below that the menu in a second row, wrapping on phones (never scrolling: that would clip its dropdowns).
 The search is a magnifier whose field slides out to the left over the menu (`header-search.js`);
 open, the magnifier searches and an × closes and clears it, Escape or leaving the field closes it.
 `userMenu()` puts the user's pages and "Sign out" into one "Account" menu (English text
@@ -80,14 +80,14 @@ blue/magenta pair checked for colour-vision deficiencies. Lists sit under `.fz` 
 ## Menu and pages
 
 One slim menu, every page answers while you type or click (no form to send):
-Start (the theme's menu entry; the home page shows only the Familie-in-Zahlen block "Familie auf
-einen Blick") · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
+Start (the theme's menu entry; the home page shows the Aufgaben block "Was du für die Familie tun
+kannst" and the Statistik block "Familie auf einen Blick") · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
 pictures; the header search lands here too, as module middleware on webtrees' SearchQuickAction,
 an XREF still opens its record, and suggests people while typing: `header-search.js`, added to
 every page through `ModuleGlobalInterface::bodyContent()`, loads the names once from
 `getNamesAction()` (through GraphExtractor) and ranks them with `suggest.js`, which forgives
 umlauts written out, unfinished words and small typos) · Gedenktage (`modules/gedenktage/`: anniversaries a year ahead, from `stats.js`
-`anniversaries()`) · Statistik. The person panel of the Stammbaum names how someone is
+`anniversaries()`) · Aufgaben (`modules/aufgaben/`, below) · Statistik · Familienbücher. The person panel of the Stammbaum names how someone is
 related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
 the map, in place of webtrees' relationships chart.
 
@@ -108,6 +108,27 @@ picture, ZIP), all behind login, and decides who may read which book (`maySee`: 
 or manager). Chapters are rendered server-side with webtrees' markdown renderer (raw HTML escaped,
 @XREF@ linked); `resources/js/buch-core.js` (tested) turns K<n>/METHODIK into note links and gives
 headings anchors, `buch.js` builds the contents and the map with webtrees' Leaflet.
+
+## Aufgaben (`modules/aufgaben/`)
+
+The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). Page with
+groups (mine, free, with others, waiting, finished), filter chips by kind, importance and the
+user's four grandparent lines (`lines()`/`lineOf()`), search while typing; a task view with the
+note's sections, one card per way (first way and alternatives) to copy, print (`#au-print`, a
+letter with the sender from the account) or open as e-mail (mailto built on click); actions
+take, sent, done (result, which way, files), not possible, release, open again. Also the home-page
+block "Was du für die Familie tun kannst", the person-page section "Offene Aufgaben" and
+`accountMenu()` for the theme ("Meine Aufgaben (n)").
+
+- `GraphExtractor::tasks()` (Stammbaum module) reads every `_TODO` as it stands now, pending
+  changes included, so a task taken over shows at once (flag `pending`, "wird geprüft").
+  Multi-line values through `GedcomText::read()` (CONT/CONC, tested in PHP).
+- `TaskChanges.php`: the GEDCOM each action writes (tested in PHP); the module hands it to
+  webtrees' `updateFact()`, uploads become media objects with `createMediaObject()`: both
+  pending changes.
+- `resources/js/tasks.js`: note sections, status, importance, groups, family lines, filter,
+  mailto, letter (tested); `view.js` shared rows and the action call, `page.js`, `task.js`,
+  `embed.js` (block and person page).
 
 ## Languages
 

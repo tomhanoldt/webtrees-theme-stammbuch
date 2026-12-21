@@ -33,8 +33,9 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | No self-registration | site setting `USE_REGISTRATION_MODULE` | 0 |
 | Default theme | site setting `THEME_DIR` | `_stammbuch_` |
 | Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests) |
-| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_` |
-| Home page | `wt_block` (gedcom_id 1) | only `_zahlen_`, main column |
+| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _buch_ _aufgaben_` |
+| Home page | `wt_block` (gedcom_id 1) | main column: `_aufgaben_` (order 0, "Was du für die Familie tun kannst"), `_zahlen_` (order 1) |
+| Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
 
@@ -134,6 +135,112 @@ In the book: `@I..@` and `@S..@` link to the person and source (webtrees' markdo
 places from `orte.geojson` on a map. `data/buecher/` is part of `make backup`; `tree-import` does
 not touch it.
 
+## Aufgaben: research tasks for the family
+
+The research repo writes tasks the family can do (letters to archives, certificates, photos,
+questions, visits, reading) into its GEDCOM; `make tree-import` brings them here, the module
+`_aufgaben_` (menu "Aufgaben", home-page block, section "Offene Aufgaben" on the person page,
+"Meine Aufgaben" in the account menu) shows them. Members take a task over, write the letter, report
+the result. Every action is an ordinary webtrees edit, so a pending change (a suggestion) like
+any other: `make pending` lists it, the research repo builds it into its GEDCOM. The module never
+writes past that way, and refuses to act for an account with `auto_accept` (that would accept the
+change at once). The server sends nothing: people send letters and e-mails themselves.
+
+### Format (the research repo writes exactly this)
+
+A task is a webtrees research task at the person (`INDI`) or family (`FAM`) it is about. webtrees'
+own tags, then GEDCOM-L (switched on: `make gedcom-l`), our own only where neither has one. Values
+are language-neutral; the pages translate them.
+
+```
+1 _TODO <title, one sentence>
+2 _CAT archive | certificate | photo | ask | visit | read      kind (GEDCOM-L category)
+2 _PRTY 0 … 8                    importance for the data model (GEDCOM-L): 0 high … 8 low
+2 DATE <deadline>                optional (webtrees)
+2 _COST <amount and currency>    optional, if known
+2 NOTE <the text, sections below>
+2 OBJE @O…@                      optional: templates or scans to enclose
+written by the family (through the module):
+2 _WT_USER <user name>           who has the task (webtrees)
+2 STAT open | completed          (GEDCOM-L)
+2 _SENT <date>                   sent, waiting for an answer
+2 _CDATE <date>                  completed on (GEDCOM-L)
+2 DATA <result>                  what came of it (GEDCOM-L "the solution"); multi-line with CONT
+2 _FAIL <reason>                 not possible, why; with STAT completed
+2 _WAY <n>                       done by alternative n (missing: the first way)
+2 OBJE @…@                       the answer's files the member uploaded (new media objects,
+                                 pending; the files lie in data/media/aufgaben/)
+```
+
+Status, as the pages show it:
+
+| Status | Tags |
+|---|---|
+| Frei (free) | no `STAT completed`, no `_WT_USER` |
+| Übernommen (taken) | `_WT_USER`, no `_SENT`, no `STAT completed` |
+| Wartet auf Antwort (waiting) | `_SENT`, no `STAT completed` |
+| Erledigt (done) | `STAT completed` with `DATA` |
+| Nicht möglich (not possible) | `STAT completed` with `_FAIL` |
+
+Importance: `_PRTY` 0–2 "wichtig" (first in every list, filter chip), 3–5 medium (also when
+missing), 6–8 "später". Within a group: importance, then deadline.
+
+The NOTE: sections, each starting with its heading at the start of a line, the text after it on
+the same and the following lines. `Warum:` (why it matters), `An:` (address lines and/or an
+e-mail address), `Betreff:`, `Text:` (the finished letter, line breaks kept, may be in two
+languages), `Beilegen:` (what to enclose), `Danach:` (what happens with the answer). Text before
+the first heading is shown as an introduction. Alternatives: each `Alternativ: <name>` line starts
+another way to the same information, with its own `An:`, `Betreff:`, `Text:`, `Beilegen:` (the
+parts until the next `Alternativ:`); `Warum:` and `Danach:` always belong to the whole task. Use
+CONT for line breaks (CONC only splits long lines). Example with the demo family:
+
+```
+1 _TODO Taufeintrag von Anna Beispiel im Kirchenbuch Musterstadt anfragen
+2 _CAT archive
+2 _PRTY 1
+2 DATE 31 JAN 2027
+2 _COST etwa 15 EUR
+2 NOTE Warum: Die Taufe fehlt; sie würde die Eltern belegen.
+3 CONT An: Kirchenbuchamt Musterstadt
+3 CONT Musterweg 1
+3 CONT 12345 Musterstadt
+3 CONT post@kirchenbuch.example
+3 CONT Betreff: Taufeintrag Anna Beispiel, um 1890
+3 CONT Text: Sehr geehrte Damen und Herren,
+3 CONT
+3 CONT ich suche den Taufeintrag von Anna Beispiel …
+3 CONT Beilegen: Stammbaum-Auszug
+3 CONT Danach: Scan hochladen, Taufdatum eintragen.
+3 CONT Alternativ: Standesamt
+3 CONT An: Standesamt Musterstadt
+3 CONT standesamt@musterstadt.example
+3 CONT Text: Guten Tag, …
+```
+
+### Checking before the import
+
+```sh
+make -C ../webtrees-theme-stammbuch aufgaben-check GED=/abs/familie-import.ged
+```
+
+lists every problem with record and line (`I12, line 3456: error: _CAT "archiv" is not one of …`)
+and exits with 1 on errors. `make tree-import` runs it first and stops on errors, before anything
+is copied. Errors: no title, `_CAT` missing or not one of the six kinds, `_PRTY` not 0–8, `STAT`
+not `open`/`completed`, no `NOTE` or a `NOTE @N@` that does not exist, a letter (`Text:`) without an
+address (`An:`), an `Alternativ:` without a name. Warnings: no `Warum:`, a `DATE` that is no GEDCOM
+date, a title over 120 characters, an unknown tag (`_RESULT`: the result belongs in `DATA`).
+The check: `modules/aufgaben/tools/check.js` (tested).
+
+### Back into the research repo
+
+The family's task changes arrive with `make pending` like every suggestion. They are actions, not
+claims: status, user and dates (`_WT_USER STAT _SENT _CDATE _FAIL _WAY`) are taken over as they
+are. The result (`DATA`) and uploaded answers are statements and get checked like any other
+(source "Mündliche Auskunft …" or the uploaded document itself). Uploaded files are in
+`data/media/aufgaben/` (named by date and random letters, no family data); `tree-import` keeps
+them (`rsync` without delete). The tests: `modules/aufgaben/tests/` (JS: reading, status, groups,
+lines, filters, letters; PHP: the GEDCOM each action writes).
+
 ## Open points
 
 - Hosting (decided 2026-12-21: Tailscale, not public; not set up yet). Every family member installs
@@ -151,3 +258,5 @@ not touch it.
 - Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
   deployed to, after SMTP is set.
 - Familienbücher: sharing a book with other members (not built), PDF download (later).
+- Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
+  release of costs before someone pays, dependencies between tasks (one waits for another).

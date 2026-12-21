@@ -3,8 +3,8 @@
 The family's webtrees 2.2.x server (dev and production) with the Stammbuch theme and its own
 pages. Details live in `docs/`:
 
-- `docs/architecture.md`: how the modules work (theme, Stammbaum, Familie in Zahlen, Personen,
-  Gedenktage, menu).
+- `docs/architecture.md`: how the modules work (theme, Stammbaum, Statistik, Personen,
+  Gedenktage, Aufgaben, menu).
 - `docs/operations.md`: running the server, backups, data import, every setting made in the
   database, accounts, open points.
 
@@ -21,6 +21,7 @@ webtrees-theme-stammbuch/              ← this repo
     personen/                   ← Personen (search, filters, pictures)
     gedenktage/                 ← Gedenktage
     buch/                       ← Familienbücher (imported from research, one per member)
+    aufgaben/                   ← Aufgaben: research tasks for the family (GEDCOM _TODO, suggestions)
 
 ../research/                   ← separate repo: builds GEDCOM and media, calls `make tree-import`
 ```
@@ -35,8 +36,9 @@ webtrees-theme-stammbuch/              ← this repo
 - Agents never choose, type or store passwords; the user sets them.
 - The site requires login; every page reads data through `Stammbaum\GraphExtractor`, so webtrees'
   privacy rules apply in the browser data too.
-- Test-driven: logic lives in DOM-free files (`graph.js`, `stats.js`) with `node:test` tests;
-  `make test` runs them in a throwaway container (no host node).
+- Test-driven: logic lives in DOM-free files (`graph.js`, `stats.js`, `tasks.js`) with `node:test`
+  tests, PHP logic in plain classes with assert scripts (`tests/*Test.php`); `make test` runs both
+  in throwaway containers (no host node or PHP).
 - PHP 8.1+, webtrees 2.2 module API, no new PHP dependencies. After PHP edits
   `docker exec webtrees-theme-stammbuch-webtrees-1 apache2ctl graceful` (opcache).
 - Pages answer while you type or click: no form-and-submit. New pages get their own module with a
