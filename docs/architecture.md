@@ -8,7 +8,13 @@ server in `docs/operations.md`.
 The Stammbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on `:root`, dark
 mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`); view
 overrides only register while Stammbuch is the active theme (webtrees boots only the active theme).
-It also gives the menu its first entry, "Start".
+It also gives the menu its first entry, "Start", and arranges the header: one row from 1200px
+(title, menu, search, account), below that the menu in a second row, scrolling sideways on phones.
+The search is a magnifier whose field slides out to the left over the menu (`header-search.js`);
+open, the magnifier searches and an × closes and clears it, Escape or leaving the field closes it.
+`userMenu()` puts the user's pages and "Sign out" into one "Account" menu (English text
+"Your account"), next to the languages; there is no theme switcher. The person page's section
+links scroll smoothly; a section without data is greyed out but stays open, to add something.
 
 ## Stammbaum (`modules/stammbaum/`)
 
@@ -16,7 +22,15 @@ One chart with two views of the same map, switched on the page (Baum | Lupe, `?a
 in the address; without it the view used last opens). It replaces webtrees' pedigree chart
 (`pedigree_chart` is disabled). 'Baum': cards on a flat plane
 (`flatView`/`zoomAt` in graph.js), zoom with buttons, pinch or ctrl+wheel around the pointer, details
-grow with the zoom, people not connected to the anchor are left out. 'Lupe': the fisheye map.
+grow with the zoom, people not connected to the anchor are left out. The tree view spreads the
+columns sideways only as far as needed: each gap gets room for its lanes (`columnScale()` in
+graph.js, widths from the lanes at rest), cards keep their width. It draws its lines like a metro map: each
+family gets its own lane in the gap right of the parents' column (`laneTracks()` in graph.js,
+ordered for few crossings, from the rest positions), lines run across, along the lane and across
+again, with rounded corners, so vertical runs never lie on top of each other. The lanes follow
+the current positions (recomputed while the map moves, lines glide to a new lane), so families
+the lens pulls together never share one. In the layout's sweeps brothers and sisters pull each
+other a little (`siblingPull`), so a family's children stay together and fewer lines cross. 'Lupe': the fisheye map.
 `lupe.js` holds both; layout, physics and camera are shared, so switching keeps the same people in view.
 
 - `GraphExtractor.php` reads the tree through the webtrees API (privacy applies) and hands
@@ -52,7 +66,7 @@ grow with the zoom, people not connected to the anchor are left out. 'Lupe': the
   of the world fits under it. Person column and list can be hidden (remembered in localStorage),
   and the whole chart can go full screen.
 
-## Familie in Zahlen (`modules/zahlen/`)
+## Statistik (`modules/zahlen/`, "Family in numbers" in English)
 
 Replaces webtrees' statistics chart (`statistics_chart` disabled) with one
 page to read: headline, tiles, births per decade, ages at death, men and women, names, jobs, birth
@@ -69,8 +83,11 @@ One slim menu, every page answers while you type or click (no form to send):
 Start (the theme's menu entry; the home page shows only the Familie-in-Zahlen block "Familie auf
 einen Blick") · Stammbaum · Personen (`modules/personen/`: everyone with search, filter chips and the
 pictures; the header search lands here too, as module middleware on webtrees' SearchQuickAction,
-an XREF still opens its record) · Gedenktage (`modules/gedenktage/`: anniversaries a year ahead, from `stats.js`
-`anniversaries()`) · Familie in Zahlen. The person panel of the Stammbaum names how someone is
+an XREF still opens its record, and suggests people while typing: `header-search.js`, added to
+every page through `ModuleGlobalInterface::bodyContent()`, loads the names once from
+`getNamesAction()` (through GraphExtractor) and ranks them with `suggest.js`, which forgives
+umlauts written out, unfinished words and small typos) · Gedenktage (`modules/gedenktage/`: anniversaries a year ahead, from `stats.js`
+`anniversaries()`) · Statistik. The person panel of the Stammbaum names how someone is
 related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
 the map, in place of webtrees' relationships chart.
 

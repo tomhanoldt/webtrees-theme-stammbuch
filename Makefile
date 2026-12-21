@@ -136,7 +136,7 @@ backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consisten
 
 .PHONY: test
 test: ## Run the JS unit tests of all modules (node:test in a throwaway container, no host node needed)
-	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js personen/tests/*.test.js
 
 ##@ Inspect
 

@@ -109,6 +109,37 @@
   }));
   let FAMS = famsOf(net);
 
+  // One lane per family in the gap right of its parents' column (tree view),
+  // ordered so that few lines cross (G.laneTracks). From where people are now,
+  // recomputed while the map moves (the lens pulls relatives in, so families
+  // that were apart at rest can come to overlap); a line glides to its new
+  // lane (LANE_AT) instead of jumping.
+  let LANES = new Map();
+  const LANE_AT = new Map();
+  // families by the gap right of their parents' column, with heights from `pos`
+  function familiesByGap(pos) {
+    const byGap = new Map();
+    for (const f of FAMS) {
+      const ps = f.parents.filter(i => cur.has(i)), ks = f.kids.filter(i => cur.has(i));
+      if (!ps.length || !ks.length) continue;
+      const gap = Math.round(Math.max(...ps.map(i => target.get(i).x)) / COL_X);
+      if (!byGap.has(gap)) byGap.set(gap, []);
+      byGap.get(gap).push({ id: f.id, parents: ps.map(i => pos.get(i).y), kids: ks.map(i => pos.get(i).y) });
+    }
+    return byGap;
+  }
+  function computeLanes() {
+    LANES = new Map();
+    for (const fams of familiesByGap(cur).values()) for (const [id, v] of G.laneTracks(fams, ROW_Y * 0.2)) LANES.set(id, v);
+  }
+  // The gaps' widths come from the lanes at rest, so the columns do not shift
+  // while the map moves; lanes added on the way squeeze into the gap.
+  function computeColumns() {
+    const lanes = new Map();
+    for (const [gap, fams] of familiesByGap(target)) lanes.set(gap, [...G.laneTracks(fams, ROW_Y * 0.2).values()][0].lanes);
+    XS = G.columnScale(lanes, { colX: COL_X, cardW: CARD_W, laneW: LANE_W, minGap: MIN_GAP });
+  }
+
   /* ---------- lens projection ---------- */
 
   // Sarkar-Brown: push things near the lens apart, squeeze the far ones in.
@@ -135,8 +166,16 @@
   let zoom = 0.85;
   const ZOOM_MIN = 0.15, ZOOM_MAX = 1.8;
   const CARD_W = 232, CARD_H = 62; // world units; columns are COL_X apart
-  const view = (p, w, hgt) => (mode === 'tree' ? G.flatView(p, cam, zoom, w, hgt) : project(p, w, hgt));
-  const toWorld = d => (mode === 'tree' ? d / zoom : d); // screen distance -> world distance
+  // The tree view spreads the columns sideways: the cards keep their width and
+  // each gap gets the room its lanes need (XS, set in computeLanes).
+  const LANE_W = 32, MIN_GAP = 96;
+  let XS = G.columnScale(new Map(), { colX: COL_X, cardW: CARD_W, laneW: LANE_W, minGap: MIN_GAP });
+  const view = (p, w, hgt) => (mode === 'tree' ? G.flatView(p, cam, zoom, w, hgt, XS) : project(p, w, hgt));
+  // moving the camera by a screen distance
+  const panX = (x, d) => (mode === 'tree' ? XS.inv(XS.x(x) + d / zoom) : x + d);
+  const toWorldY = d => (mode === 'tree' ? d / zoom : d);
+  computeColumns();
+  computeLanes();
 
   /* ---------- drawing ---------- */
 
@@ -171,7 +210,9 @@
     return g;
   }
 
+  let lanesMoving = false;
   function render() {
+    lanesMoving = false;
     const w = svg.clientWidth, hgt = svg.clientHeight;
     if (!w || !hgt) return;
     lensR = clamp(Math.min(w, hgt) * 0.6, 300, 900);
@@ -198,13 +239,26 @@
 
     const cold = sv('g'), hot = sv('g'), dots = sv('g');
 
-    const link = (a, b, st, isHot, width) => {
+    // Lines in the tree run like a metro map: across to the family's own lane,
+    // along it, and across into the child, with rounded corners. `shape`:
+    // 'toHub' (parent to hub: across, then along), 'fromHub' (along, then
+    // across), anything else a soft curve (the lens, couples without children).
+    const elbow = (a, b, alongFirst) => {
+      const dx = b.x - a.x, dy = b.y - a.y, sy = Math.sign(dy) || 1, sx = Math.sign(dx) || 1;
+      const r = Math.min(12 * zoom, Math.abs(dy), Math.abs(dx));
+      if (Math.abs(dy) < 0.5) return `M${a.x},${a.y} H${b.x}`;
+      return alongFirst
+        ? `M${a.x},${a.y} V${b.y - sy * r} Q${a.x},${b.y} ${a.x + sx * r},${b.y} H${b.x}`
+        : `M${a.x},${a.y} H${b.x - sx * r} Q${b.x},${a.y} ${b.x},${a.y + sy * r} V${b.y}`;
+    };
+    const link = (a, b, st, isHot, width, shape) => {
       const near = mode === 'tree' ? clamp(zoom, 0.6, 1.2) : Math.min(Math.max(a.k, b.k), 1.2);
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       const fade = isHot ? 1 : 1 / (1 + (len / reach) ** 2);
       const mx = (a.x + b.x) / 2;
+      const d = mode === 'tree' && shape ? elbow(a, b, shape === 'fromHub') : `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
       (isHot ? hot : cold).append(sv('path', {
-        class: 'edge', d: `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`,
+        class: 'edge', d,
         stroke: st.color, 'stroke-dasharray': st.dash || false,
         'stroke-width': ((isHot ? 2.4 : 1.4) * near * width).toFixed(2),
         'stroke-opacity': (isHot ? 0.95 : 0.42 * near * fade).toFixed(3),
@@ -254,23 +308,36 @@
       }
 
       const k = Math.max(...vp.map(i => P.get(i).k));
-      const hub = mode === 'tree'
-        ? { x: Math.max(...vp.map(i => P.get(i).x)) + COL_X / 2 * k, y: mean(vp.map(i => P.get(i).y)), k }
-        : { x: Math.max(...vp.map(i => P.get(i).x)) + HUB_DX * k, y: mean(vp.map(i => P.get(i).y)), k };
+      let hub;
+      if (mode === 'tree') {
+        // the family's lane in the gap right of the parents' column
+        const col = Math.round(Math.max(...vp.map(i => target.get(i).x)) / COL_X);
+        const right = Math.max(...vp.map(i => P.get(i).x)) + CARD_W / 2 * k;
+        const gap = XS.gap(col) * k;
+        const { lane, lanes } = LANES.get(f.id) || { lane: 0, lanes: 1 };
+        const goal = (lane + 1) / (lanes + 1);
+        let at = LANE_AT.has(f.id) && !reduceMotion() ? LANE_AT.get(f.id) : goal;
+        at += (goal - at) * 0.25;
+        if (Math.abs(goal - at) < 0.002) at = goal; else lanesMoving = true;
+        LANE_AT.set(f.id, at);
+        hub = { x: right + gap * at, y: mean(vp.map(i => P.get(i).y)), k };
+      } else {
+        hub = { x: Math.max(...vp.map(i => P.get(i).x)) + HUB_DX * k, y: mean(vp.map(i => P.get(i).y)), k };
+      }
       const parentActive = vp.some(active);
 
       // The anchor's direct line stays highlighted all the way up and down;
       // the way from the anchor to the selected person is drawn in the accent.
       const line = (pid, cid) => G.onLine(A.lineage, pid, cid);
       for (const pid of vp) {
-        if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4);
-        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8);
+        if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4, 'toHub');
+        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8, 'toHub');
       }
       for (const cid of vk) {
         const child = people.get(cid);
         const st = statusOf(child.famc === f.id ? child.status : '');
-        if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4);
-        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1);
+        if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4, 'fromHub');
+        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1, 'fromHub');
       }
       if (hk.length) stub(hub, towards(hk, hub, 80), k);
       if (hp.length) stub(hub, towards(hp, hub, -80), k);
@@ -313,6 +380,7 @@
 
     world.replaceChildren(cold, hot, dots, nodes);
     placePopover(P, w, hgt);
+    if (lanesMoving) scheduleRender();
   }
 
   /* ---------- hover popover ---------- */
@@ -497,6 +565,7 @@
     running = true;
     requestAnimationFrame(frame);
   }
+  let frames = 0;
   function frame() {
     pickCentre();
     if (sim.fixed) sim.focusY = sim.y.get(sim.fixed);
@@ -508,8 +577,10 @@
       motion += Math.abs(dx);
       p.y = sim.y.get(id);
     }
+    const moving = motion > 0.5 && !reduceMotion();
+    if (++frames % 12 === 0 || !moving) computeLanes();
     render();
-    if (motion > 0.5 && !reduceMotion()) requestAnimationFrame(frame);
+    if (moving) requestAnimationFrame(frame);
     else running = false;
   }
 
@@ -544,6 +615,8 @@
     FAMS = famsOf(net);
     popFor = null;
     restAt(G.layout(net, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor }));
+    computeColumns();
+    computeLanes();
     if (!cur.has(focus)) focus = anchor;
     applyFilters();
     renderPerson();
@@ -854,7 +927,7 @@
         stage.classList.add('dragging');
         hover = null;
       }
-      if (dragging) { cam.x = drag.cx - toWorld(dx); cam.y = drag.cy - toWorld(dy); scheduleRender(); kick(); }
+      if (dragging) { cam.x = panX(drag.cx, -dx); cam.y = drag.cy - toWorldY(dy); scheduleRender(); kick(); }
       return;
     }
     const node = e.target.closest ? e.target.closest('[data-id]') : null;
@@ -891,7 +964,7 @@
       return;
     }
     kick();
-    cam.x += toWorld(e.deltaX); cam.y += toWorld(e.deltaY);
+    cam.x = panX(cam.x, e.deltaX); cam.y += toWorldY(e.deltaY);
     scheduleRender();
   }, { passive: false });
 
@@ -949,7 +1022,7 @@
     if (mode === 'tree') {
       const next = clamp(zoom / factor, ZOOM_MIN, ZOOM_MAX);
       const w = svg.clientWidth, hgt = svg.clientHeight;
-      const at = G.zoomAt(cam, zoom, next, pointer || { x: w / 2, y: hgt / 2 }, w, hgt);
+      const at = G.zoomAt(cam, zoom, next, pointer || { x: w / 2, y: hgt / 2 }, w, hgt, XS);
       cam.x = at.x; cam.y = at.y;
       zoom = next;
     } else {

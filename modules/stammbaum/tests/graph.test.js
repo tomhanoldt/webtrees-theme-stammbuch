@@ -180,6 +180,71 @@ test('zoomAt keeps the world point under the pointer in place', () => {
   assert.ok(Math.abs(after.x - pointer.x) < 1e-9 && Math.abs(after.y - pointer.y) < 1e-9);
 });
 
+test('columnScale gives each gap as much room as its lanes need, no more', () => {
+  const xs = G.columnScale(new Map([[0, 1], [1, 3], [-1, 5]]), { colX: 300, cardW: 200, laneW: 30, minGap: 80 });
+  assert.equal(xs.gap(0), 80, 'one lane: the minimum');
+  assert.equal(xs.gap(1), 120, 'three lanes: 30 each plus the margins');
+  assert.equal(xs.gap(-1), 180);
+  assert.equal(xs.gap(7), 80, 'a gap without families: the minimum');
+  // column centres: a card plus the gap between them
+  assert.equal(xs.x(0), 0);
+  assert.equal(xs.x(300), 280);
+  assert.equal(xs.x(600), 600);
+  assert.equal(xs.x(-300), -380);
+  assert.equal(xs.x(3000), 600 + 8 * 280, 'beyond the known columns: card plus the minimum gap');
+  for (const v of [-1234, -300, -17, 0, 150, 299, 300, 640, 5000]) assert.ok(Math.abs(xs.inv(xs.x(v)) - v) < 1e-9, `${v} round-trips`);
+  for (let v = -2000; v < 2000; v += 37) assert.ok(xs.x(v + 1) > xs.x(v), 'keeps the order');
+});
+
+test('flatView and zoomAt read x through a column scale (the tree view gives the lines room)', () => {
+  const xs = G.columnScale(new Map([[0, 4]]), { colX: 300, cardW: 200, laneW: 30, minGap: 80 });
+  const cam = { x: 100, y: 50 };
+  assert.deepEqual(G.flatView({ x: 300, y: -50 }, cam, 0.5, 800, 600, xs), { x: 400 + (xs.x(300) - xs.x(100)) * 0.5, y: 250, k: 0.5 });
+  const pointer = { x: 650, y: 200 };
+  const at = { x: xs.inv(xs.x(cam.x) + (pointer.x - 400) / 1), y: cam.y + (pointer.y - 300) / 1 };
+  const next = G.zoomAt(cam, 1, 2, pointer, 800, 600, xs);
+  const after = G.flatView(at, next, 2, 800, 600, xs);
+  assert.ok(Math.abs(after.x - pointer.x) < 1e-9 && Math.abs(after.y - pointer.y) < 1e-9);
+});
+
+/* ---------- lanes: each family's vertical line gets its own track ---------- */
+
+// A family in a gap: where its parents' lines come in and its children's go out (y).
+const fam = (id, parents, kids) => ({ id, parents, kids });
+
+test('laneTracks orders crossing families so their lines do not cross', () => {
+  // The upper family's parents high up with a child further down, the lower family's parents
+  // lower with a child below that: the upper one on the left lane would cross the lower twice
+  const fams = [fam('upper', [0, 180], [790]), fam('lower', [360, 540], [970])];
+  const lanes = G.laneTracks(fams);
+  assert.ok(lanes.get('lower').lane < lanes.get('upper').lane);
+  assert.equal(G.laneCrossings(fams, lanes), 0);
+});
+
+test('laneTracks lets families that do not overlap share a lane, and every family knows the lane count', () => {
+  const apart = G.laneTracks([fam('a', [0, 100], [50]), fam('b', [300, 400], [350])]);
+  assert.equal(apart.get('a').lane, apart.get('b').lane);
+  assert.equal(apart.get('a').lanes, 1);
+  const lanes = G.laneTracks([fam('a', [0, 100], [50]), fam('b', [300, 400], [350]), fam('c', [50, 350], [200])]);
+  assert.notEqual(lanes.get('c').lane, lanes.get('a').lane);
+  assert.notEqual(lanes.get('c').lane, lanes.get('b').lane);
+  for (const v of lanes.values()) assert.equal(v.lanes, Math.max(...[...lanes.values()].map(x => x.lane)) + 1);
+  assert.equal(G.laneTracks([]).size, 0);
+});
+
+test('laneTracks never crosses more than the plain top-down order would', () => {
+  let seed = 3;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let round = 0; round < 30; round++) {
+    const fams = Array.from({ length: 8 }, (_, i) => {
+      const y = r() * 1000;
+      return fam(`f${i}`, [y, y + 100], Array.from({ length: 1 + Math.floor(r() * 3) }, () => r() * 1200));
+    });
+    const plain = new Map([...fams].sort((a, b) => Math.min(...a.parents) - Math.min(...b.parents)).map((f, i) => [f.id, { lane: i, lanes: fams.length }]));
+    assert.ok(G.laneCrossings(fams, G.laneTracks(fams)) <= G.laneCrossings(fams, plain), `round ${round}`);
+  }
+});
+
 /* ---------- physics: the map moves, it never jumps ---------- */
 
 // One column of people, each a particle; links between some of them.
@@ -389,6 +454,26 @@ test('layout: a busy family keeps the anchor\'s line close together', () => {
   for (const [a, b] of [['O', 'K'], ['R', 'K'], ['KA', 'K'], ['T', 'R'], ['X', 'R']]) {
     assert.ok(rows(a, b) <= 3, `${a} is ${rows(a, b)} rows from ${b}`);
   }
+});
+
+test('layout: brothers and sisters pull each other, so their family spreads less and crosses less', () => {
+  // summed over random trees: spread of each family's children and parent-line crossings,
+  // with the siblings' pull and without it
+  const measure = siblingPull => {
+    let spread = 0, crossings = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { m, pos } = layoutOf(randomTree(seed, 5), { siblingPull });
+      for (const f of m.families.values()) {
+        const ys = f.children.map(id => pos.get(id).y);
+        if (ys.length > 1) spread += Math.max(...ys) - Math.min(...ys) - (ys.length - 1) * ROW;
+      }
+      crossings += G.layoutStats(m, pos, 'parent').crossings;
+    }
+    return { spread, crossings };
+  };
+  const without = measure(0), withPull = measure(undefined);
+  assert.ok(withPull.spread < without.spread, `spread ${withPull.spread} vs ${without.spread}`);
+  assert.ok(withPull.crossings <= without.crossings, `crossings ${withPull.crossings} vs ${without.crossings}`);
 });
 
 test('layout: in a deep pedigree the anchor\'s parents and grandparents stay within reach of the lens', () => {
@@ -611,6 +696,8 @@ test('relationship names the blood relatives as German speakers do', () => {
   assert.equal(name('MU'), 'Mutter');
   assert.equal(name('GV'), 'Großvater');
   assert.equal(name('UV'), 'Urgroßvater');
+  assert.equal(G.relationship(m, 'KI', 'UV', 'de').name, 'Ururgroßvater', 'two generations further: one capital letter only');
+  assert.equal(G.relationship(m, 'EN', 'GO', 'de').name, 'Ururgroßonkel');
   assert.equal(name('SI'), 'Schwester');
   assert.equal(name('HB'), 'Halbbruder');
   assert.equal(name('TA'), 'Tante');

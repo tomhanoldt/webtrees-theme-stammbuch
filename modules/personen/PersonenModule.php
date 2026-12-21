@@ -15,6 +15,8 @@ use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
 use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleGlobalInterface;
+use Fisharebest\Webtrees\Module\ModuleGlobalTrait;
 use Fisharebest\Webtrees\Module\ModuleMenuInterface;
 use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Registry;
@@ -30,8 +32,10 @@ use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
+use function e;
 use function json_encode;
 use function redirect;
+use function response;
 use function route;
 
 /**
@@ -39,14 +43,17 @@ use function route;
  * with one click, and the pictures as a gallery. Replaces webtrees' lists and
  * search forms. It reads the same privacy-filtered data as the Stammbaum
  * (modules/stammbaum), which must be installed and enabled; every person
- * opens there. The search field in the page header leads here too.
+ * opens there. The search field in the page header leads here too, and
+ * suggests people while typing (resources/js/header-search.js, matching in
+ * resources/js/suggest.js, names from getNamesAction()).
  */
-class PersonenModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, MiddlewareInterface, RequestHandlerInterface
+class PersonenModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, ModuleGlobalInterface, MiddlewareInterface, RequestHandlerInterface
 {
     use ModuleCustomTrait, ModuleTranslations {
         ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
     }
     use ModuleMenuTrait;
+    use ModuleGlobalTrait;
 
     protected const string ROUTE_URL = '/tree/{tree}/personen';
 
@@ -116,6 +123,66 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         }
 
         return redirect(route(static::class, ['tree' => $tree->name(), 'q' => $query]));
+    }
+
+    /**
+     * On every page of a tree, for members: the header search's suggestions.
+     * The names come later, when someone starts typing.
+     */
+    public function bodyContent(): string
+    {
+        $request = Registry::container()->get(ServerRequestInterface::class);
+        $tree    = Validator::attributes($request)->treeOptional();
+        if (!$tree instanceof Tree || !Auth::check()) {
+            return '';
+        }
+
+        $config = json_encode([
+            'names' => route('module', ['module' => $this->name(), 'action' => 'Names', 'tree' => $tree->name()]),
+            'i18n'  => $this->scriptTranslations(),
+        ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        return '<script src="' . e($this->assetUrl('js/suggest.js')) . '"></script>'
+            . '<script src="' . e($this->assetUrl('js/header-search.js')) . '" data-config="' . e($config) . '"></script>';
+    }
+
+    /**
+     * Everyone the user may see, for the header search: id, name, other
+     * names, life dates and where the person opens. Through GraphExtractor,
+     * so webtrees' privacy rules apply as everywhere else.
+     */
+    public function getNamesAction(ServerRequestInterface $request): ResponseInterface
+    {
+        $tree = Validator::attributes($request)->tree();
+        $user = Validator::attributes($request)->user();
+
+        Auth::checkComponentAccess($this, ModuleMenuInterface::class, $tree, $user);
+
+        $names = [];
+        foreach ((new GraphExtractor($tree))->extract()['people'] as $person) {
+            if ($person['private'] || $person['label'] === '') {
+                continue;
+            }
+            $names[] = [
+                'id'    => $person['id'],
+                'label' => $person['label'],
+                'aka'   => $person['aka'],
+                'life'  => $this->lifespan($person['birth']['year'] ?? null, $person['death']['year'] ?? null),
+                'url'   => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => $person['id']]),
+            ];
+        }
+
+        return response($names)->withHeader('cache-control', 'private, no-cache');
+    }
+
+    private function lifespan(int|null $birth, int|null $death): string
+    {
+        return match (true) {
+            $birth !== null && $death !== null => $birth . '–' . $death,
+            $birth !== null                    => '*' . $birth,
+            $death !== null                    => '†' . $death,
+            default                            => '',
+        };
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface

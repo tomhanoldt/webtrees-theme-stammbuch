@@ -25,7 +25,7 @@
   /* ---------- German ---------- */
 
   // n generations further: Ur..., from three on "3-fach Ur..."
-  const ur = (n, w) => (n <= 0 ? cap(w) : n <= 2 ? 'Ur'.repeat(n) + w : `${n}-fach Ur${w}`);
+  const ur = (n, w) => (n <= 0 ? cap(w) : n <= 2 ? 'Ur' + 'ur'.repeat(n - 1) + w : `${n}-fach Ur${w}`);
 
   const de = {
     blood({ u, d, sex, half }) {
