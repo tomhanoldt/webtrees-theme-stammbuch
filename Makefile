@@ -54,7 +54,7 @@ media: ## Sync media files (runs in research server)
 
 .PHONY: test
 test: ## Run the JS unit tests of all modules (node:test in a throwaway container, no host node needed)
-	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js
 
 ##@ Inspect
 

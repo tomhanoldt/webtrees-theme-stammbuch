@@ -23,3 +23,4 @@ services:
       - ../research/server/data:/var/www/webtrees/data
       - ./modules/myTheme:/var/www/webtrees/modules_v4/myTheme
       - ./modules/stammbaum:/var/www/webtrees/modules_v4/stammbaum
+      - ./modules/zahlen:/var/www/webtrees/modules_v4/zahlen

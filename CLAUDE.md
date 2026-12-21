@@ -82,3 +82,20 @@ grow with the zoom, people not connected to the anchor are left out. 'Lupe': the
   and the whole chart can go full screen.
 - `myTheme` stacks all individual-page tabs (`views/individual-page-tabs.phtml`); the override
   only registers while myTheme is the active theme (webtrees boots only the active theme).
+
+## Familie in Zahlen (`modules/zahlen/`)
+
+Replaces webtrees' statistics chart (`statistics_chart` disabled in the local data copy) with one
+page to read: headline, tiles, births per decade, ages at death, men and women, names, jobs, birth
+places. It reads the same privacy-filtered data as the Stammbaum (`Stammbaum\GraphExtractor`), so
+the Stammbaum module must be installed and enabled; links go to the Stammbaum.
+`resources/js/stats.js` computes the figures without DOM (tested by `make test`), `zahlen.js` draws
+them as plain SVG and HTML. Chart colours: one series in the theme's primary; men and women in a
+blue/magenta pair checked for colour-vision deficiencies. Lists sit under `.fz` so webtrees'
+`[dir] ol` padding does not win.
+
+## Charts
+
+Enabled locally: Stammbaum, Familie in Zahlen, Beziehungen, Vorfahrenkarte (needs place
+coordinates). All other stock charts are disabled; on the real server the same is done in
+Verwaltung → Module → Diagramme.
