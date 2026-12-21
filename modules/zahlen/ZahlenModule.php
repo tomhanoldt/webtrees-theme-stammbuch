@@ -7,6 +7,7 @@ namespace Zahlen;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
@@ -27,6 +28,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Stammbaum\GraphExtractor;
+use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
 use function json_encode;
@@ -44,7 +46,9 @@ use function view;
  */
 class ZahlenModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, ModuleBlockInterface, ModuleMenuInterface, RequestHandlerInterface
 {
-    use ModuleCustomTrait;
+    use ModuleCustomTrait, ModuleTranslations {
+        ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
+    }
     use ModuleChartTrait;
     use ModuleBlockTrait;
     use ModuleMenuTrait;
@@ -64,12 +68,12 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
 
     public function title(): string
     {
-        return 'Familie in Zahlen';
+        return I18N::translate('Family in numbers');
     }
 
     public function description(): string
     {
-        return 'Statistiken der Familie auf einer Seite: Zeiträume, Lebensalter, Namen, Berufe und Orte, dazu ein Block für die Startseite. Braucht das Modul Stammbaum.';
+        return I18N::translate('The family statistics on one page: time spans, ages, names, jobs and places, and a block for the home page. Needs the Stammbaum module.');
     }
 
     public function customModuleAuthorName(): string
@@ -143,7 +147,7 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
     {
         $stammbaum = Registry::container()->get(ModuleService::class)->findByName(self::STAMMBAUM);
         if (!$stammbaum instanceof StammbaumModule) {
-            throw new HttpNotFoundException('Familie in Zahlen braucht das Modul Stammbaum.');
+            throw new HttpNotFoundException(I18N::translate('Family in numbers needs the Stammbaum module.'));
         }
 
         return $stammbaum;
@@ -162,6 +166,8 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
             'people'   => $data['people'],
             'families' => $data['families'],
             'pending'  => $data['pending'],
+            'i18n'     => $this->scriptTranslations(),
+            'lang'     => I18N::languageTag(),
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
         ];
 

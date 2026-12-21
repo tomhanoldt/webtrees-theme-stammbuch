@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
@@ -32,45 +33,45 @@ $when = static fn (string $v): string => substr($v, 6, 2) . '.' . substr($v, 4, 
 <article class="bk" id="bk">
     <?php if ($version === '') : ?>
         <header class="bk-head">
-            <h2 class="bk-title"><?= e($own ? 'Mein Familienbuch' : $title) ?></h2>
+            <h2 class="bk-title"><?= e($own ? I18N::translate('My family book') : $title) ?></h2>
         </header>
-        <p class="bk-empty"><?= $own ? 'Dein Buch ist noch nicht erstellt.' : 'Für diese Person gibt es noch kein Buch.' ?></p>
+        <p class="bk-empty"><?= e($own ? I18N::translate('Your book has not been made yet.') : I18N::translate('There is no book for this person yet.')) ?></p>
     <?php else : ?>
         <header class="bk-head">
-            <p class="bk-kicker"><?= e($own ? 'Mein Familienbuch' : $title) ?></p>
-            <h2 class="bk-title"><?= e((string) ($meta['titel'] ?? 'Familienbuch')) ?></h2>
+            <p class="bk-kicker"><?= e($own ? I18N::translate('My family book') : $title) ?></p>
+            <h2 class="bk-title"><?= e((string) ($meta['titel'] ?? I18N::translate('Family book'))) ?></h2>
             <p class="bk-meta">
-                Erstellt am <?= e((string) ($meta['erzeugt_am'] ?? '')) ?>
-                · Forschungsstand <code><?= e((string) ($meta['stand'] ?? '')) ?></code>
+                <?= e(I18N::translate('Made on %s', (string) ($meta['erzeugt_am'] ?? ''))) ?>
+                · <?= e(I18N::translate('Research state')) ?> <code><?= e((string) ($meta['stand'] ?? '')) ?></code>
             </p>
             <div class="bk-actions">
                 <?php if (count($versions) > 1) : ?>
                     <label class="bk-version">
-                        <span>Fassung</span>
+                        <span><?= e(I18N::translate('Book version')) ?></span>
                         <select onchange="location.href = this.value">
                             <?php foreach ($versions as $i => $v) : ?>
                                 <option value="<?= e($v['url']) ?>" <?= $v['fassung'] === $version ? 'selected' : '' ?>>
-                                    <?= e($when($v['fassung'])) ?><?= $i === 0 ? ' (neueste)' : '' ?>
+                                    <?= e($when($v['fassung'])) ?><?= $i === 0 ? e(' (' . I18N::translate('newest') . ')') : '' ?>
                                 </option>
                             <?php endforeach ?>
                         </select>
                     </label>
                 <?php endif ?>
-                <a class="bk-btn" href="<?= e($zip) ?>">Als ZIP herunterladen</a>
+                <a class="bk-btn" href="<?= e($zip) ?>"><?= e(I18N::translate('Download as ZIP')) ?></a>
                 <?php if ($listUrl !== '') : ?>
-                    <a class="bk-link" href="<?= e($listUrl) ?>">Alle Familienbücher</a>
+                    <a class="bk-link" href="<?= e($listUrl) ?>"><?= e(I18N::translate('All family books')) ?></a>
                 <?php endif ?>
             </div>
         </header>
 
         <div class="bk-body">
-            <nav class="bk-toc" id="bk-toc" aria-label="Inhalt"></nav>
+            <nav class="bk-toc" id="bk-toc" aria-label="<?= e(I18N::translate('Contents')) ?>"></nav>
             <div class="bk-text" id="bk-text">
                 <?php foreach ($chapters as $html) : ?>
                     <section class="bk-chapter"><?= $html ?></section>
                 <?php endforeach ?>
                 <section class="bk-chapter bk-map-wrap" id="bk-map-wrap" hidden>
-                    <h1>Karte der Orte</h1>
+                    <h1><?= e(I18N::translate('Map of the places')) ?></h1>
                     <div class="bk-map" id="bk-map"></div>
                 </section>
             </div>

@@ -6,6 +6,7 @@ namespace Stammbaum;
 
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
@@ -35,9 +36,11 @@ use function route;
  */
 class StammbaumModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, ModuleMenuInterface, RequestHandlerInterface
 {
-    use ModuleCustomTrait;
     use ModuleChartTrait;
     use ModuleMenuTrait;
+    use ModuleCustomTrait, ModuleTranslations {
+        ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
+    }
 
     protected const string ROUTE_URL = '/tree/{tree}/stammbaum/{xref}';
 
@@ -55,12 +58,12 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
 
     public function title(): string
     {
-        return 'Stammbaum';
+        return I18N::translate('Family tree');
     }
 
     public function description(): string
     {
-        return 'Die ganze Familie als zoombarer Baum oder unter der Lupe, mit Personenakte, Namensliste und Filtern.';
+        return I18N::translate('The whole family as a tree you can zoom or under a lens, with the record of each person, a list of names and filters.');
     }
 
     public function customModuleAuthorName(): string
@@ -101,7 +104,7 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
 
     public function chartTitle(Individual $individual): string
     {
-        return 'Stammbaum: ' . strip_tags($individual->fullName());
+        return I18N::translate('Family tree: %s', strip_tags($individual->fullName()));
     }
 
     public function chartUrl(Individual $individual, array $parameters = []): string
@@ -128,6 +131,8 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
         $data = (new GraphExtractor($tree))->extract();
         $data['anchor'] = $individual->xref();
         $data['urls']   = ['anchor' => route(static::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])];
+        $data['i18n']   = $this->scriptTranslations();
+        $data['lang']   = I18N::languageTag();
 
         return $this->viewResponse($this->name() . '::page', [
             'title'  => $this->chartTitle($individual),

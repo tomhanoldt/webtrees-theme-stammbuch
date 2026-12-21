@@ -7,6 +7,7 @@ namespace Gedenktage;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
@@ -22,6 +23,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Stammbaum\GraphExtractor;
+use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 use Zahlen\ZahlenModule;
 
@@ -36,7 +38,9 @@ use function route;
  */
 class GedenktageModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, RequestHandlerInterface
 {
-    use ModuleCustomTrait;
+    use ModuleCustomTrait, ModuleTranslations {
+        ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
+    }
     use ModuleMenuTrait;
 
     protected const string ROUTE_URL = '/tree/{tree}/gedenktage';
@@ -52,12 +56,12 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
 
     public function title(): string
     {
-        return 'Gedenktage';
+        return I18N::translate('Anniversaries');
     }
 
     public function description(): string
     {
-        return 'Geburtstage, Hochzeitstage und Todestage des kommenden Jahres. Braucht die Module Stammbaum und Familie in Zahlen.';
+        return I18N::translate('Birthdays, wedding days and days of death of the coming year. Needs the Stammbaum and Familie in Zahlen modules.');
     }
 
     public function customModuleAuthorName(): string
@@ -96,7 +100,7 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
         $stammbaum = $modules->findByName('_stammbaum_');
         $zahlen    = $modules->findByName('_zahlen_');
         if (!$stammbaum instanceof StammbaumModule || !$zahlen instanceof ZahlenModule) {
-            throw new HttpNotFoundException('Gedenktage braucht die Module Stammbaum und Familie in Zahlen.');
+            throw new HttpNotFoundException(I18N::translate('The Anniversaries page needs the Stammbaum and Familie in Zahlen modules.'));
         }
 
         $data = (new GraphExtractor($tree))->extract();
@@ -104,6 +108,8 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
             'people'   => $data['people'],
             'families' => $data['families'],
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
+            'i18n'     => $this->scriptTranslations(),
+            'lang'     => I18N::languageTag(),
         ];
 
         return $this->viewResponse($this->name() . '::page', [

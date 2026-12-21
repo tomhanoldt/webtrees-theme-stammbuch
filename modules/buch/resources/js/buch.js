@@ -9,6 +9,9 @@
   const text = document.getElementById('bk-text');
   if (!text) return;
   const DATA = JSON.parse(document.getElementById('bk-data').textContent);
+  const T = DATA.i18n || {};
+  // the module sends its texts with "%%" already turned into "%"; a text it lacks keeps its "%%"
+  const t = (s, ...a) => { let i = 0; return (s in T ? T[s] : s.replace(/%%/g, "%")).replace(/%s/g, () => a[i++]); };
   const C = window.BuchCore;
 
   // K23 / METHODIK in the running text become links; not inside links or code
@@ -51,7 +54,7 @@
   }
   if (list.children.length) {
     const h = document.createElement('h3');
-    h.textContent = 'Inhalt';
+    h.textContent = t('Contents');
     toc.append(h, list);
   }
 

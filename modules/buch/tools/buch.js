@@ -16,7 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const XREF = /^[A-Za-z0-9_]+$/;
-const CHAPTER = /^\d{2}[a-z]?-[a-z0-9äöüß-]+\.md$/;
+const CHAPTER = /^\d{2}[a-z]?-[a-z0-9\u00e4\u00f6\u00fc\u00df-]+\.md$/;
 const PICTURE = /^bilder\/[^/]+\.(jpe?g|png|gif|webp|pdf)$/;
 const VERSION = /^\d{8}-\d{6}$/;
 const META_FIELDS = ['person', 'titel', 'erzeugt_am', 'stand', 'modell'];
@@ -45,27 +45,27 @@ function linksIn(text) {
  */
 function check(dir, person) {
   const errors = [];
-  if (!XREF.test(person || '')) return { errors: [`PERSON "${person}" ist keine Kennung wie I26.`], chapters: [] };
+  if (!XREF.test(person || '')) return { errors: [`PERSON "${person}" is not an xref like I26.`], chapters: [] };
 
   const { files, links } = walk(dir);
-  for (const l of links) errors.push(`${l}: Verknüpfungen (Symlinks) sind nicht erlaubt.`);
+  for (const l of links) errors.push(`${l}: symlinks are not allowed.`);
 
   const chapters = files.filter(f => CHAPTER.test(f)).sort();
   for (const f of files) {
     if (f === 'meta.json' || f === 'orte.geojson' || CHAPTER.test(f) || PICTURE.test(f)) continue;
-    errors.push(`${f}: Diese Datei gehört nicht in ein Buch (erlaubt: meta.json, NN-name.md, orte.geojson, bilder/*.jpg|png|gif|webp|pdf).`);
+    errors.push(`${f}: this file does not belong in a book (allowed: meta.json, NN-name.md, orte.geojson, bilder/*.jpg|png|gif|webp|pdf).`);
   }
-  if (!chapters.length) errors.push('Keine Kapitel (NN-name.md) gefunden.');
-  if (!files.includes('orte.geojson')) errors.push('orte.geojson fehlt.');
+  if (!chapters.length) errors.push('No chapters (NN-name.md) found.');
+  if (!files.includes('orte.geojson')) errors.push('orte.geojson is missing.');
 
   if (!files.includes('meta.json')) {
-    errors.push('meta.json fehlt.');
+    errors.push('meta.json is missing.');
   } else {
     let meta = null;
-    try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch (e) { errors.push(`meta.json ist kein gültiges JSON: ${e.message}`); }
+    try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')); } catch (e) { errors.push(`meta.json is not valid JSON: ${e.message}`); }
     if (meta) {
-      for (const k of META_FIELDS) if (meta[k] == null || meta[k] === '') errors.push(`meta.json: "${k}" fehlt.`);
-      if (meta.person != null && bare(meta.person) !== person) errors.push(`meta.json gehört zu ${bare(meta.person)}, nicht zu ${person}.`);
+      for (const k of META_FIELDS) if (meta[k] == null || meta[k] === '') errors.push(`meta.json: "${k}" is missing.`);
+      if (meta.person != null && bare(meta.person) !== person) errors.push(`meta.json belongs to ${bare(meta.person)}, not to ${person}.`);
     }
   }
 
@@ -74,8 +74,8 @@ function check(dir, person) {
     for (const target of linksIn(fs.readFileSync(path.join(dir, ch), 'utf8'))) {
       if (/^(https?:|mailto:|#)/i.test(target)) continue;
       const clean = decodeURIComponent(target.split('#')[0]);
-      if (clean.startsWith('/') || clean.split('/').includes('..')) errors.push(`${ch}: Der Verweis "${target}" führt aus dem Buch heraus.`);
-      else if (!present.has(clean)) errors.push(`${ch}: "${target}" gibt es im Buch nicht.`);
+      if (clean.startsWith('/') || clean.split('/').includes('..')) errors.push(`${ch}: the link "${target}" leads out of the book.`);
+      else if (!present.has(clean)) errors.push(`${ch}: "${target}" is not in the book.`);
     }
   }
   return { errors, chapters };
@@ -90,7 +90,7 @@ function importBook(dir, person, out, now) {
   if (errors.length) throw new Error(errors.join('\n'));
   const version = versionOf(now);
   const target = path.join(out, person, version);
-  if (fs.existsSync(target)) throw new Error(`Die Fassung ${version} gibt es schon.`);
+  if (fs.existsSync(target)) throw new Error(`Version ${version} exists already.`);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.cpSync(dir, target, { recursive: true });
   return version;
@@ -120,10 +120,10 @@ function list(out) {
 }
 
 function remove(out, person, version) {
-  if (!XREF.test(person || '')) throw new Error(`PERSON "${person}" ist keine Kennung wie I26.`);
-  if (!VERSION.test(version || '')) throw new Error(`FASSUNG "${version}" ist keine Fassung wie 20261221-180000.`);
+  if (!XREF.test(person || '')) throw new Error(`PERSON "${person}" is not an xref like I26.`);
+  if (!VERSION.test(version || '')) throw new Error(`FASSUNG "${version}" is not a version like 20261221-180000.`);
   const target = path.join(out, person, version);
-  if (!fs.existsSync(target)) throw new Error(`Die Fassung ${person}/${version} gibt es nicht.`);
+  if (!fs.existsSync(target)) throw new Error(`Version ${person}/${version} does not exist.`);
   fs.rmSync(target, { recursive: true });
   if (!fs.readdirSync(path.join(out, person)).length) fs.rmdirSync(path.join(out, person));
 }
@@ -135,18 +135,18 @@ if (require.main === module) {
   try {
     if (cmd === 'import') {
       const [person, dir, out] = args;
-      console.log(`Fassung ${importBook(dir, person, out, new Date())} für ${person} eingespielt.`);
+      console.log(`Version ${importBook(dir, person, out, new Date())} for ${person} imported.`);
     } else if (cmd === 'list') {
       console.log(JSON.stringify(list(args[0]), null, 2));
     } else if (cmd === 'remove') {
       const [person, version, out] = args;
       remove(out, person, version);
-      console.log(`Fassung ${person}/${version} entfernt.`);
+      console.log(`Version ${person}/${version} removed.`);
     } else {
-      throw new Error('Aufruf: buch.js import PERSON DIR OUT | list OUT | remove PERSON FASSUNG OUT');
+      throw new Error('Usage: buch.js import PERSON DIR OUT | list OUT | remove PERSON FASSUNG OUT');
     }
   } catch (e) {
-    console.error(`FEHLER: ${e.message}`);
+    console.error(`ERROR: ${e.message}`);
     process.exit(1);
   }
 }

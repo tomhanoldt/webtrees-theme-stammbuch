@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Stammbuch;
 
 use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
@@ -17,7 +18,13 @@ use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\View;
 
 use function asset;
+use function file_get_contents;
+use function is_array;
+use function is_file;
+use function json_decode;
 use function route;
+use function strtolower;
+use function substr;
 
 /**
  * A modern, responsive theme for webtrees. It also gives the site its first
@@ -37,7 +44,7 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
 
     public function getMenu(Tree $tree): Menu|null
     {
-        return new Menu('Start', route(TreePage::class, ['tree' => $tree->name()]), 'menu-tree');
+        return new Menu(I18N::translate('Start'), route(TreePage::class, ['tree' => $tree->name()]), 'menu-tree');
     }
 
     /**
@@ -59,7 +66,7 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
 
     public function description(): string
     {
-        return 'Stammbuch: modernes, responsives webtrees-Theme für ein Familienbuch';
+        return I18N::translate('Stammbuch: a modern, responsive webtrees theme for a family book');
     }
 
     public function customModuleAuthorName(): string
@@ -75,6 +82,21 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
     public function customModuleSupportUrl(): string
     {
         return '';
+    }
+
+    /**
+     * Translations: the code speaks English, resources/lang/<language>.json
+     * holds the translations (source text => translation). The theme reads
+     * them itself, so it depends on no other module.
+     *
+     * @return array<string,string>
+     */
+    public function customTranslations(string $language): array
+    {
+        $file = $this->resourcesFolder() . 'lang/' . strtolower(substr($language, 0, 2)) . '.json';
+        $texts = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+
+        return is_array($texts) ? $texts : [];
     }
 
     /**

@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
  * @var string $title
  * @var string $json   the tree as JSON, already escaped for a script element
- * @var string $view   'tree' (Baum), 'lens' (Lupe) or '' (the view used last, lupe.js decides)
+ * @var string $view   'tree', 'lens' or '' (the view used last, lupe.js decides)
  * @var object $assets this module, for the asset URLs
  */
 
@@ -20,10 +21,10 @@ use Fisharebest\Webtrees\View;
 <h2 class="visually-hidden"><?= e($title) ?></h2>
 
 <div id="lupe" class="lupe" data-pane="map" data-view="<?= e($view) ?>">
-    <aside class="lupe-person" id="lupe-person" aria-label="Person" aria-live="polite"></aside>
+    <aside class="lupe-person" id="lupe-person" aria-label="<?= e(I18N::translate('Person')) ?>" aria-live="polite"></aside>
 
     <div class="lupe-stage" id="lupe-stage">
-        <svg id="lupe-svg" role="img" aria-label="Stammbaum, Personen sind auch in der Liste rechts erreichbar">
+        <svg id="lupe-svg" role="img" aria-label="<?= e(I18N::translate('Family tree; the people are also listed on the right')) ?>">
             <g id="lupe-world"></g>
             <g id="lupe-lens" aria-hidden="true">
                 <circle class="lupe-ring" r="150"></circle>
@@ -33,121 +34,121 @@ use Fisharebest\Webtrees\View;
             </g>
         </svg>
         <div class="lupe-legend" aria-hidden="true">
-            <span><i class="proven"></i> belegt</span>
-            <span><i class="asserted"></i> behauptet</span>
-            <span><i class="challenged"></i> angefochten</span>
-            <span><i class="disproven"></i> widerlegt</span>
-            <span class="lupe-legend-ring">Ringstärke = Verlässlichkeit</span>
+            <span><i class="proven"></i> <?= e(I18N::translate('sourced')) ?></span>
+            <span><i class="asserted"></i> <?= e(I18N::translate('asserted')) ?></span>
+            <span><i class="challenged"></i> <?= e(I18N::translate('contested')) ?></span>
+            <span><i class="disproven"></i> <?= e(I18N::translate('disproven')) ?></span>
+            <span class="lupe-legend-ring"><?= e(I18N::translate('Ring weight = reliability')) ?></span>
         </div>
         <?php /* The two side columns fold away towards their own edge. */ ?>
-        <button type="button" class="lupe-edge lupe-edge-left" id="lupe-toggle-person" aria-controls="lupe-person" aria-expanded="true" title="Details ein- oder ausblenden">
+        <button type="button" class="lupe-edge lupe-edge-left" id="lupe-toggle-person" aria-controls="lupe-person" aria-expanded="true" title="<?= e(I18N::translate('Show or hide the details')) ?>">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg>
-            <span>Details</span>
+            <span><?= e(I18N::translate('Details')) ?></span>
         </button>
-        <button type="button" class="lupe-edge lupe-edge-right" id="lupe-toggle-side" aria-controls="lupe-side" aria-expanded="true" title="Liste und Filter ein- oder ausblenden">
-            <span>Liste</span>
+        <button type="button" class="lupe-edge lupe-edge-right" id="lupe-toggle-side" aria-controls="lupe-side" aria-expanded="true" title="<?= e(I18N::translate('Show or hide the list and filters')) ?>">
+            <span><?= e(I18N::translate('List')) ?></span>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>
         </button>
-        <button type="button" class="lupe-tool lupe-center" id="lupe-center" title="Zurück zum Anker">
+        <button type="button" class="lupe-tool lupe-center" id="lupe-center" title="<?= e(I18N::translate('Back to the anchor')) ?>">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg>
-            <span class="visually-hidden">Zurück zum Anker</span>
+            <span class="visually-hidden"><?= e(I18N::translate('Back to the anchor')) ?></span>
         </button>
         <?php /* Two views of the same map; lupe.js switches without reloading. */ ?>
         <fieldset class="lupe-views">
-            <legend class="visually-hidden">Ansicht</legend>
-            <label title="Karten auf einer Fläche, frei zoomen und verschieben">
+            <legend class="visually-hidden"><?= e(I18N::translate('View')) ?></legend>
+            <label title="<?= e(I18N::translate('Cards on a plane, zoom and move freely')) ?>">
                 <input type="radio" name="lupe-view" value="tree">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="6" height="4" rx="1"/><rect x="11.5" y="13" width="6" height="4" rx="1"/><rect x="11.5" y="3" width="6" height="4" rx="1"/><path d="M8.5 5h3M10 5v10h1.5"/></svg>
-                <span>Baum</span>
+                <span><?= e(I18N::translate('Tree')) ?></span>
             </label>
-            <label title="Die Person in der Mitte groß, die Verwandtschaft drumherum">
+            <label title="<?= e(I18N::translate('The person in the middle large, the family around them')) ?>">
                 <input type="radio" name="lupe-view" value="lens">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l5 5"/></svg>
-                <span>Lupe</span>
+                <span><?= e(I18N::translate('Lens')) ?></span>
             </label>
         </fieldset>
         <div class="lupe-hint" id="lupe-hint" aria-hidden="true"
-            data-tree="ziehen · klicken · Doppelklick = Anker · Pinch oder Strg+Rad = Zoom"
-            data-lens="ziehen · klicken · Doppelklick = Anker · Pinch = Zoom"></div>
-        <div class="lupe-tools" role="toolbar" aria-label="Ansicht">
-            <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="true" title="Geschwister der direkten Linie zeigen oder ausblenden">
+            data-tree="<?= e(I18N::translate('drag · click · double-click = anchor · pinch or Ctrl+wheel = zoom')) ?>"
+            data-lens="<?= e(I18N::translate('drag · click · double-click = anchor · pinch = zoom')) ?>"></div>
+        <div class="lupe-tools" role="toolbar" aria-label="<?= e(I18N::translate('View')) ?>">
+            <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="true" title="<?= e(I18N::translate('Show or hide the siblings of the direct line')) ?>">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="13.5" cy="7.5" r="2"/><path d="M2.5 16c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5M12 11.6c.5-.1 1-.1 1.5-.1 2.2 0 4 1.7 4 4"/></svg>
-                <span>Geschwister</span>
+                <span><?= e(I18N::translate('Siblings')) ?></span>
             </button>
             <span class="lupe-tools-sep" aria-hidden="true"></span>
-            <button type="button" class="lupe-tool" id="lupe-zoom-out" title="Mehr Personen zeigen (verkleinern)">
+            <button type="button" class="lupe-tool" id="lupe-zoom-out" title="<?= e(I18N::translate('Show more people (zoom out)')) ?>">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
-                <span class="visually-hidden">Verkleinern</span>
+                <span class="visually-hidden"><?= e(I18N::translate('Reduce')) ?></span>
             </button>
-            <button type="button" class="lupe-tool" id="lupe-zoom-in" title="Näher heran (vergrößern)">
+            <button type="button" class="lupe-tool" id="lupe-zoom-in" title="<?= e(I18N::translate('Closer (zoom in)')) ?>">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg>
-                <span class="visually-hidden">Vergrößern</span>
+                <span class="visually-hidden"><?= e(I18N::translate('Enlarge')) ?></span>
             </button>
             <span class="lupe-tools-sep" aria-hidden="true"></span>
-            <button type="button" class="lupe-tool" id="lupe-fullscreen" aria-pressed="false" title="Vollbild">
+            <button type="button" class="lupe-tool" id="lupe-fullscreen" aria-pressed="false" title="<?= e(I18N::translate('Full screen')) ?>">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
-                <span class="visually-hidden">Vollbild</span>
+                <span class="visually-hidden"><?= e(I18N::translate('Full screen')) ?></span>
             </button>
         </div>
         <div class="lupe-pop" id="lupe-pop" role="tooltip" hidden></div>
     </div>
 
-    <aside class="lupe-side" id="lupe-side" aria-label="Personen und Filter">
+    <aside class="lupe-side" id="lupe-side" aria-label="<?= e(I18N::translate('People and filters')) ?>">
         <div class="lupe-anchor">
             <div class="lupe-anchor-now" id="lupe-anchor"></div>
             <?php /* Any person as the anchor, also someone the map leaves out right now. */ ?>
             <input type="search" id="lupe-anchor-find" list="lupe-anchor-names" autocomplete="off"
-                placeholder="Andere Person als Anker …" aria-label="Person als Anker wählen">
+                placeholder="<?= e(I18N::translate('Another person as the anchor …')) ?>" aria-label="<?= e(I18N::translate('Choose a person as the anchor')) ?>">
             <datalist id="lupe-anchor-names"></datalist>
         </div>
 
         <div class="lupe-find">
-            <input type="search" id="f-text" placeholder="Name, Ort oder Beruf suchen …" autocomplete="off" aria-label="Personen suchen">
+            <input type="search" id="f-text" placeholder="<?= e(I18N::translate('Search name, place or occupation …')) ?>" autocomplete="off" aria-label="<?= e(I18N::translate('Search people')) ?>">
             <details class="lupe-filters" id="lupe-filters" open>
-                <summary>Filter <span class="lupe-badge" id="f-active" hidden></span></summary>
+                <summary><?= e(I18N::translate('Filters')) ?> <span class="lupe-badge" id="f-active" hidden></span></summary>
 
                 <fieldset>
-                    <legend>Linie zum Anker</legend>
+                    <legend><?= e(I18N::translate('Line to the anchor')) ?></legend>
                     <div class="lupe-toggles" id="f-lineage">
-                        <label><input type="checkbox" value="ancestor"> Vorfahren</label>
-                        <label><input type="checkbox" value="descendant"> Nachkommen</label>
-                        <label><input type="checkbox" value="other"> Übrige</label>
+                        <label><input type="checkbox" value="ancestor"> <?= e(I18N::translate('Ancestors')) ?></label>
+                        <label><input type="checkbox" value="descendant"> <?= e(I18N::translate('Descendants')) ?></label>
+                        <label><input type="checkbox" value="other"> <?= e(I18N::translate('Others')) ?></label>
                     </div>
                 </fieldset>
 
                 <fieldset>
-                    <legend>Quellenlage</legend>
+                    <legend><?= e(I18N::translate('Evidence')) ?></legend>
                     <div class="lupe-toggles" id="f-sources">
-                        <label><input type="checkbox" value="primary"> Primärquelle</label>
-                        <label><input type="checkbox" value="secondary"> Sekundär</label>
-                        <label><input type="checkbox" value="questionable"> Fraglich</label>
-                        <label><input type="checkbox" value="none"> Ohne Quelle</label>
+                        <label><input type="checkbox" value="primary"> <?= e(I18N::translate('Primary source')) ?></label>
+                        <label><input type="checkbox" value="secondary"> <?= e(I18N::translate('Secondary')) ?></label>
+                        <label><input type="checkbox" value="questionable"> <?= e(I18N::translate('Questionable')) ?></label>
+                        <label><input type="checkbox" value="none"> <?= e(I18N::translate('No source')) ?></label>
                     </div>
                 </fieldset>
 
                 <div class="lupe-row">
-                    <label for="f-conf">Verlässlichkeit ab <output id="f-conf-out">0 %</output></label>
+                    <label for="f-conf"><?= e(I18N::translate('Reliability from')) ?> <output id="f-conf-out"><?= e(I18N::translate('%s %%', 0)) ?></output></label>
                     <input type="range" id="f-conf" min="0" max="100" step="5" value="0">
                 </div>
 
                 <div class="lupe-row lupe-years">
-                    <label for="f-from">Geboren</label>
-                    <input type="number" id="f-from" inputmode="numeric" placeholder="von" aria-label="Geburtsjahr von">
+                    <label for="f-from"><?= e(I18N::translate('Born')) ?></label>
+                    <input type="number" id="f-from" inputmode="numeric" placeholder="<?= e(I18N::translate('from')) ?>" aria-label="<?= e(I18N::translate('Year of birth from')) ?>">
                     <span aria-hidden="true">–</span>
-                    <input type="number" id="f-to" inputmode="numeric" placeholder="bis" aria-label="Geburtsjahr bis">
-                    <select id="f-living" aria-label="Lebensstatus">
-                        <option value="">alle</option>
-                        <option value="dead">verstorben</option>
-                        <option value="alive">lebend</option>
+                    <input type="number" id="f-to" inputmode="numeric" placeholder="<?= e(I18N::translate('to')) ?>" aria-label="<?= e(I18N::translate('Year of birth to')) ?>">
+                    <select id="f-living" aria-label="<?= e(I18N::translate('Living or dead')) ?>">
+                        <option value=""><?= e(I18N::translate('all')) ?></option>
+                        <option value="dead"><?= e(I18N::translate('dead')) ?></option>
+                        <option value="alive"><?= e(I18N::translate('living')) ?></option>
                     </select>
                 </div>
 
                 <fieldset>
-                    <legend>Nachname</legend>
+                    <legend><?= e(I18N::translate('Surname')) ?></legend>
                     <div class="lupe-chips" id="f-surnames"></div>
                 </fieldset>
 
-                <button type="button" class="lupe-link" id="f-reset">Filter zurücksetzen</button>
+                <button type="button" class="lupe-link" id="f-reset"><?= e(I18N::translate('Reset filters')) ?></button>
             </details>
         </div>
 
@@ -155,18 +156,19 @@ use Fisharebest\Webtrees\View;
         <ul class="lupe-list" id="lupe-list"></ul>
     </aside>
 
-    <nav class="lupe-tabs" aria-label="Bereich">
-        <button type="button" data-pane="person" aria-selected="false">Person</button>
-        <button type="button" data-pane="map" aria-selected="true">Karte</button>
-        <button type="button" data-pane="list" aria-selected="false">Liste &amp; Filter</button>
+    <nav class="lupe-tabs" aria-label="<?= e(I18N::translate('Area')) ?>">
+        <button type="button" data-pane="person" aria-selected="false"><?= e(I18N::translate('Person')) ?></button>
+        <button type="button" data-pane="map" aria-selected="true"><?= e(I18N::translate('Map view')) ?></button>
+        <button type="button" data-pane="list" aria-selected="false"><?= e(I18N::translate('List & filters')) ?></button>
     </nav>
 
-    <div class="lupe-lightbox" id="lupe-lightbox" role="dialog" aria-label="Bild" hidden></div>
+    <div class="lupe-lightbox" id="lupe-lightbox" role="dialog" aria-label="<?= e(I18N::translate('Picture')) ?>" hidden></div>
 </div>
 
 <script id="lupe-data" type="application/json"><?= $json ?></script>
 
 <?php View::push('javascript') ?>
+<script src="<?= e($assets->assetUrl('lang/kinship.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/graph.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/lupe.js')) ?>"></script>
 <?php View::endpush() ?>

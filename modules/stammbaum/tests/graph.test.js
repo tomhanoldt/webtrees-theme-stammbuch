@@ -583,7 +583,7 @@ function kin() {
     p('UV', M), p('UM', F), p('GV', M), p('GM', F), p('GO', M), p('GOC', F),
     p('VA', M), p('MU', F), p('SM', F), p('TA', F), p('TO', M), p('CO', F), p('CP', M), p('CK', M),
     p('ME', M), p('SI', F), p('SG', M), p('NE', M), p('HB', M),
-    p('PA', F), p('PV', M), p('PM', F), p('PB', M), p('KI', F), p('EN', M), p('XX', M),
+    p('PA', F), p('PV', M), p('PM', F), p('PB', M), p('PG', M), p('KI', F), p('EN', M), p('XX', M),
   ];
   const married = (id, h, w, kids) => ({ ...family(id, h, w, kids), marriage: { year: 1900, text: '1900', place: '' } });
   const families = [
@@ -597,6 +597,7 @@ function kin() {
     married('F6', 'SG', 'SI', ['NE']),
     married('F7', 'ME', 'PA', ['KI']),
     married('F8', 'PV', 'PM', ['PA', 'PB']),
+    family('F10', 'PG', '', ['PV']),
     family('F9', '', 'KI', ['EN']),
   ];
   return G.buildModel(raw(people, families, 'ME'));
@@ -604,7 +605,7 @@ function kin() {
 
 test('relationship names the blood relatives as German speakers do', () => {
   const m = kin();
-  const name = id => G.relationship(m, 'ME', id)?.name;
+  const name = id => G.relationship(m, 'ME', id, 'de')?.name;
   assert.equal(name('ME'), 'selbst');
   assert.equal(name('VA'), 'Vater');
   assert.equal(name('MU'), 'Mutter');
@@ -620,20 +621,52 @@ test('relationship names the blood relatives as German speakers do', () => {
   assert.equal(name('NE'), 'Neffe');
   assert.equal(name('KI'), 'Tochter');
   assert.equal(name('EN'), 'Enkel');
-  assert.equal(G.relationship(m, 'EN', 'UV').name, '3-fach Urgroßvater', 'five generations up');
+  assert.equal(G.relationship(m, 'EN', 'UV', 'de').name, '3-fach Urgroßvater', 'five generations up');
 });
 
 test('relationship names the relatives by marriage', () => {
   const m = kin();
-  const name = id => G.relationship(m, 'ME', id)?.name;
+  const name = id => G.relationship(m, 'ME', id, 'de')?.name;
   assert.equal(name('PA'), 'Ehefrau');
   assert.equal(name('PV'), 'Schwiegervater');
   assert.equal(name('PB'), 'Schwager');
   assert.equal(name('SG'), 'Schwager');
   assert.equal(name('SM'), 'Stiefmutter');
   assert.equal(name('TO'), 'Onkel (angeheiratet)');
-  assert.equal(G.relationship(m, 'VA', 'PA').name, 'Schwiegertochter');
+  assert.equal(G.relationship(m, 'VA', 'PA', 'de').name, 'Schwiegertochter');
   assert.equal(name('CP'), 'Ehemann von Cousine CO Kin');
+  assert.equal(G.relationship(m, 'ME', 'PM', 'de').name, 'Schwiegermutter');
+  assert.equal(G.relationship(m, 'PB', 'ME', 'de').name, 'Schwager');
+  assert.equal(name('PG'), 'Großvater von Ehefrau PA Kin', "the partner's own relatives");
+});
+
+test('relationship names relatives in English too, and English for any other language', () => {
+  const m = kin();
+  const name = (id, lang = 'en') => G.relationship(m, 'ME', id, lang)?.name;
+  assert.equal(name('ME'), 'Self');
+  assert.equal(name('VA'), 'Father');
+  assert.equal(name('GV'), 'Grandfather');
+  assert.equal(name('UV'), 'Great-grandfather');
+  assert.equal(G.relationship(m, 'EN', 'UV', 'en').name, '3× great-grandfather');
+  assert.equal(name('SI'), 'Sister');
+  assert.equal(name('HB'), 'Half-brother');
+  assert.equal(name('TA'), 'Aunt');
+  assert.equal(name('GO'), 'Great-uncle');
+  assert.equal(name('CO'), 'Cousin');
+  assert.equal(name('CK'), 'Cousin, once removed');
+  assert.equal(name('GOC'), 'Cousin, once removed');
+  assert.equal(name('NE'), 'Nephew');
+  assert.equal(name('KI'), 'Daughter');
+  assert.equal(name('EN'), 'Grandson');
+  assert.equal(name('PA'), 'Wife');
+  assert.equal(name('PV'), 'Father-in-law');
+  assert.equal(name('PB'), 'Brother-in-law');
+  assert.equal(name('SM'), 'Stepmother');
+  assert.equal(name('TO'), 'Uncle (by marriage)');
+  assert.equal(G.relationship(m, 'VA', 'PA', 'en').name, 'Daughter-in-law');
+  assert.equal(name('CP'), 'Husband of cousin CO Kin');
+  assert.equal(name('PG'), 'Grandfather of wife PA Kin');
+  assert.equal(name('VA', 'fr'), 'Father', 'languages without their own rules get English');
 });
 
 test('relationship returns the path, prefers blood over marriage, and knows strangers', () => {
@@ -642,7 +675,7 @@ test('relationship returns the path, prefers blood over marriage, and knows stra
   assert.deepEqual(G.relationship(m, 'ME', 'PB').path, ['ME', 'PA', 'PV', 'PB']);
   // a blood path wins even when a path through a marriage is just as short
   assert.deepEqual(G.relationship(m, 'ME', 'SI').path, ['ME', 'VA', 'SI']);
-  assert.equal(G.relationship(m, 'ME', 'XX'), null);
+  assert.equal(G.relationship(m, 'ME', 'XX', 'de'), null);
 });
 
 test('centuriesOf lists the centuries people were born in, oldest first, with counts', () => {
@@ -652,7 +685,7 @@ test('centuriesOf lists the centuries people were born in, oldest first, with co
     person('5', 'E', 'X', { birth: { year: 1950 }, private: true }),
   ], [], '1');
   assert.deepEqual(G.centuriesOf(G.buildModel(data)), [
-    { from: 1700, to: 1799, label: '18. Jh.', count: 1 },
-    { from: 1800, to: 1899, label: '19. Jh.', count: 2 },
+    { from: 1700, to: 1799, count: 1 },
+    { from: 1800, to: 1899, count: 2 },
   ]);
 });

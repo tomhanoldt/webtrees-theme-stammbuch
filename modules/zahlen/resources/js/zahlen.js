@@ -1,5 +1,5 @@
 /*
- * Familie in Zahlen: fills the page outline (views/page.phtml) or the home
+ * Family in numbers: fills the page outline (views/page.phtml) or the home
  * page block (views/home.phtml) with the figures from stats.js; each part is
  * drawn only when its element is there. Charts are plain SVG and HTML;
  * everything built from person data goes through h()/sv(), which only ever
@@ -14,8 +14,13 @@
   const $ = id => document.getElementById(id);
   const root = $('fz'), tip = $('fz-tip');
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const num = new Intl.NumberFormat('de-DE');
+  const LANG = RAW.lang || 'en';
+  const num = new Intl.NumberFormat(LANG);
   const n = v => num.format(v);
+  // texts in the page's language (resources/lang/<language>.json, handed over by the module)
+  const T = RAW.i18n || {};
+  // the module sends its texts with "%%" already turned into "%"; a text it lacks keeps its "%%"
+  const t = (s, ...a) => { let i = 0; return (s in T ? T[s] : s.replace(/%%/g, "%")).replace(/%s/g, () => a[i++]); };
 
   function make(ns, tag, attrs, kids) {
     const e = ns ? document.createElementNS(ns, tag) : document.createElement(tag);
@@ -34,7 +39,7 @@
 
   const personUrl = id => RAW.urls.person.replace('__XREF__', encodeURIComponent(id));
   const labelOf = id => RAW.people.find(p => p.id === id)?.label || id;
-  const years = v => `${v} ${v === 1 ? 'Jahr' : 'Jahre'}`;
+  const years = v => (v === 1 ? t('%s year', n(v)) : t('%s years', n(v)));
 
   /* ---------- tooltip ---------- */
 
@@ -52,21 +57,21 @@
   /* ---------- the headline and the tiles ---------- */
 
   function lead() {
-    const parts = [`${n(S.people)} Menschen`];
-    if (S.span) parts.push(`${n(S.span.to - S.span.from)} Jahre Familiengeschichte`);
-    if (S.places) parts.push(`${n(S.places)} Orte`);
+    const parts = [S.people === 1 ? t('%s person', n(S.people)) : t('%s people', n(S.people))];
+    if (S.span) parts.push(t('%s years of family history', n(S.span.to - S.span.from)));
+    if (S.places) parts.push(S.places === 1 ? t('%s place', n(S.places)) : t('%s places', n(S.places)));
     $('fz-lead').textContent = parts.join(', ') + '.';
   }
 
   // data-keys on the element picks the tiles and their order; without it, all
   function tiles(el) {
     const all = {
-      people: ['Personen', n(S.people)],
-      families: ['Familien', n(S.families)],
-      span: S.span ? ['Zeitraum', `${S.span.from}–${S.span.to}`] : null,
-      places: ['Orte', n(S.places)],
-      age: S.ages.average != null ? ['Durchschnittsalter', years(S.ages.average)] : null,
-      children: S.children.average != null ? ['Kinder je Familie', String(S.children.average).replace('.', ',')] : null,
+      people: [t('People'), n(S.people)],
+      families: [t('Families'), n(S.families)],
+      span: S.span ? [t('Time span'), `${S.span.from}–${S.span.to}`] : null,
+      places: [t('Places'), n(S.places)],
+      age: S.ages.average != null ? [t('Average age'), years(S.ages.average)] : null,
+      children: S.children.average != null ? [t('Children per family'), n(S.children.average)] : null,
     };
     const keys = el.dataset.keys ? el.dataset.keys.split(',') : Object.keys(all);
     el.replaceChildren(...keys.map(k => all[k]).filter(Boolean).map(([label, value]) =>
@@ -75,8 +80,8 @@
 
   /* ---------- anniversaries ---------- */
 
-  const WHAT = { birth: 'geboren', marriage: 'geheiratet', death: 'gestorben' };
-  const monthDay = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const WHAT = { birth: t('born'), marriage: t('married'), death: t('died') };
+  const monthDay = new Intl.DateTimeFormat(LANG, { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
   function days(el) {
     const now = new Date();
@@ -84,16 +89,18 @@
     const list = window.FamilyStats.anniversaries(RAW, today, Number(el.dataset.days || 30))
       .slice(0, Number(el.dataset.limit || 100));
     if (!list.length) {
-      el.replaceChildren(h('li', { class: 'fz-empty' }, 'In dieser Zeit liegen keine Gedenktage.'));
+      el.replaceChildren(h('li', { class: 'fz-empty' }, t('No anniversaries in this period.')));
       return;
     }
-    const when = a => a.inDays === 0 ? 'Heute' : a.inDays === 1 ? 'Morgen'
+    const when = a => a.inDays === 0 ? t('Today') : a.inDays === 1 ? t('Tomorrow')
       : monthDay.format(Date.UTC(2000, Number(a.day.slice(0, 2)) - 1, Number(a.day.slice(3))));
     el.replaceChildren(...list.map(a => h('li', { class: a.inDays === 0 ? 'fz-today' : null },
       h('span', { class: 'fz-day' }, when(a)),
       h('span', { class: 'fz-day-who' },
-        ...a.ids.flatMap((id, i) => [i ? ' und ' : null, h('a', { href: personUrl(id) }, labelOf(id))]),
-        h('span', { class: 'fz-day-what' }, `${WHAT[a.kind]} ${a.year}, vor ${a.years === 1 ? 'einem Jahr' : `${n(a.years)} Jahren`}`)))));
+        ...a.ids.flatMap((id, i) => [i ? ` ${t('and')} ` : null, h('a', { href: personUrl(id) }, labelOf(id))]),
+        h('span', { class: 'fz-day-what' }, a.years === 1
+          ? t('%s %s, a year ago', WHAT[a.kind], a.year)
+          : t('%s %s, %s years ago', WHAT[a.kind], a.year, n(a.years)))))));
   }
 
   /* ---------- person search: picks someone, opens the Stammbaum ---------- */
@@ -121,12 +128,12 @@
 
   function columns(el, data, { label, unit, every = 1 }) {
     // the full page offers the values as a table too; the home page links there
-    const table = el.dataset.table === 'no' ? null : h('details', { class: 'fz-table' }, h('summary', {}, 'Als Tabelle'),
+    const table = el.dataset.table === 'no' ? null : h('details', { class: 'fz-table' }, h('summary', {}, t('As a table')),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, label), h('th', { scope: 'col' }, unit))),
         h('tbody', {}, ...data.map(d => h('tr', {}, h('th', { scope: 'row' }, d.label), h('td', {}, n(d.value)))))));
     const box = h('div', { class: 'fz-plot' });
     el.replaceChildren(...[box, table].filter(Boolean));
-    if (!data.length) { box.append(h('p', { class: 'fz-empty' }, 'Keine Angaben.')); return; }
+    if (!data.length) { box.append(h('p', { class: 'fz-empty' }, t('No information.'))); return; }
 
     const draw = () => {
       const W = box.clientWidth, H = 220, L = 34, R = 8, T = 22, B = 26;
@@ -166,7 +173,7 @@
   /* ---------- ranked bars: HTML, every value written out ---------- */
 
   function ranked(el, list, unit) {
-    if (!list.length) { el.replaceChildren(h('p', { class: 'fz-empty' }, 'Keine Angaben.')); return; }
+    if (!list.length) { el.replaceChildren(h('p', { class: 'fz-empty' }, t('No information.'))); return; }
     const max = list[0].count;
     el.replaceChildren(h('ol', { class: 'fz-rank' }, ...list.map(r => h('li', {},
       h('span', { class: 'fz-rank-name' }, r.name),
@@ -178,11 +185,12 @@
   /* ---------- men and women: one whole, split into parts ---------- */
 
   function sexes() {
-    const parts = [['m', 'Männer', S.sex.M], ['f', 'Frauen', S.sex.F], ['u', 'Unbekannt', S.sex.U]].filter(p => p[2] > 0);
+    const parts = [['m', t('Men'), S.sex.M], ['f', t('Women'), S.sex.F], ['u', t('Unknown'), S.sex.U]].filter(p => p[2] > 0);
     const total = parts.reduce((s, p) => s + p[2], 0);
     const el = $('fz-sexes');
     if (!total) { el.replaceChildren(); return; }
-    const pct = v => Math.round(v / total * 100) + ' %';
+    const share = new Intl.NumberFormat(LANG, { style: 'percent' });
+    const pct = v => share.format(v / total);
     el.replaceChildren(
       h('div', { class: 'fz-seg', role: 'img', 'aria-label': parts.map(([, name, v]) => `${name} ${v} (${pct(v)})`).join(', ') },
         ...parts.map(([k, name, v]) => h('span', {
@@ -198,23 +206,23 @@
   function oldest() {
     const a = S.ages;
     $('fz-age-sub').textContent = a.count
-      ? `Alter beim Tod in Zehnerjahren, von ${n(a.count)} Menschen mit Geburts- und Sterbejahr`
-      : 'Für niemanden sind Geburts- und Sterbejahr bekannt.';
+      ? t('Age at death in ten-year bands, of %s people with a year of birth and death', n(a.count))
+      : t('Nobody has a known year of birth and death.');
     if (!a.count) { $('fz-oldest').replaceChildren(); return; }
-    const avg = [['Männer', a.averageBySex.M], ['Frauen', a.averageBySex.F]].filter(x => x[1] != null);
+    const avg = [[t('Average, men'), a.averageBySex.M], [t('Average, women'), a.averageBySex.F]].filter(x => x[1] != null);
     $('fz-oldest').replaceChildren(
-      h('h4', { class: 'fz-h4' }, 'Die Ältesten'),
+      h('h4', { class: 'fz-h4' }, t('The oldest')),
       h('ol', { class: 'fz-people' }, ...a.oldest.map(o => h('li', {},
         h('a', { href: personUrl(o.id) }, o.label),
         h('span', {}, `${years(o.age)} · ${o.birth}–${o.death}`)))),
       avg.length ? h('dl', { class: 'fz-avg' }, ...avg.map(([who, v]) =>
-        h('div', {}, h('dt', {}, `Durchschnitt ${who}`), h('dd', {}, years(v))))) : null,
+        h('div', {}, h('dt', {}, who), h('dd', {}, years(v))))) : null,
     );
   }
 
   function foot() {
-    const notes = ['Alter aus Geburts- und Sterbejahr, auf ein Jahr genau.'];
-    if (S.hidden) notes.unshift(`${n(S.hidden)} geschützte Personen zählen nur in der Gesamtzahl mit.`);
+    const notes = [t('Ages from the years of birth and death, accurate to a year.')];
+    if (S.hidden) notes.unshift(S.hidden === 1 ? t('%s protected person counts only in the total.', n(S.hidden)) : t('%s protected people count only in the total.', n(S.hidden)));
     $('fz-foot').textContent = notes.join(' ');
   }
 
@@ -222,11 +230,11 @@
   function mine(el) {
     const list = RAW.pending?.mine || [];
     if (!list.length) return;
-    const when = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
+    const when = new Intl.DateTimeFormat(LANG, { day: 'numeric', month: 'long' });
     el.hidden = false;
     el.replaceChildren(
-      h('strong', {}, list.length === 1 ? 'Deine Änderung wird geprüft.' : `Deine ${list.length} Änderungen werden geprüft.`),
-      h('span', {}, ' Hier steht nur, was belegt ist: Sobald sie belegt sind, erscheinen sie im Stammbaum: '),
+      h('strong', {}, list.length === 1 ? t('Your change is being checked.') : t('Your %s changes are being checked.', n(list.length))),
+      h('span', {}, ` ${t('Only sourced details appear here: once they are sourced, they appear in the family tree:')} `),
       ...list.flatMap((c, i) => [i ? ', ' : null, h('a', { href: personUrl(c.xref) }, labelOf(c.xref)),
         ` (${when.format(new Date(c.time.replace(' ', 'T')))})`]));
   }
@@ -240,15 +248,15 @@
   part('fz-find', find);
   part('fz-days', days);
   part('fz-births', el => columns(el, decades.map(d => ({ label: String(d.decade), value: d.count })),
-    { label: 'Jahrzehnt', unit: 'Geburten', every: Math.max(1, Math.ceil(decades.length / 8)) }));
+    { label: t('Decade'), unit: t('births'), every: Math.max(1, Math.ceil(decades.length / 8)) }));
   part('fz-oldest', oldest);
   part('fz-ages', el => columns(el, S.ages.bands.map(b => ({ label: `${b.from}–${b.to}`, value: b.count })),
-    { label: 'Alter', unit: 'Menschen', every: Math.max(1, Math.ceil(S.ages.bands.length / 6)) }));
+    { label: t('Age'), unit: t('people'), every: Math.max(1, Math.ceil(S.ages.bands.length / 6)) }));
   part('fz-sexes', sexes);
-  part('fz-surnames', el => ranked(el, S.surnames, 'Personen'));
-  part('fz-given-m', el => ranked(el, S.givenNames.M, 'Männer'));
-  part('fz-given-f', el => ranked(el, S.givenNames.F, 'Frauen'));
-  part('fz-jobs', el => ranked(el, S.occupations, 'Personen'));
-  part('fz-places', el => ranked(el, S.birthPlaces, 'Geburten'));
+  part('fz-surnames', el => ranked(el, S.surnames, t('persons')));
+  part('fz-given-m', el => ranked(el, S.givenNames.M, t('men')));
+  part('fz-given-f', el => ranked(el, S.givenNames.F, t('women')));
+  part('fz-jobs', el => ranked(el, S.occupations, t('persons')));
+  part('fz-places', el => ranked(el, S.birthPlaces, t('births')));
   part('fz-foot', foot);
 })();

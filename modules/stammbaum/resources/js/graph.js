@@ -197,7 +197,7 @@
     return { people, families, links, sources: model.sources };
   }
 
-  /* ---------- relationship: how B is related to A, in German ---------- */
+  /* ---------- relationship: how B is related to A ---------- */
 
   // Shortest path from a to b, as ids, along the given kinds of steps.
   function shortestPath(model, a, b, kinds) {
@@ -216,33 +216,10 @@
     return path;
   }
 
-  const word = (sex, m, f, u) => (sex === 'M' ? m : sex === 'F' ? f : u);
-  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  // n generations further: Ur..., from three on "3-fach Ur..."
-  const ur = (n, w) => (n <= 0 ? cap(w) : n <= 2 ? 'Ur'.repeat(n) + w : `${n}-fach Ur${w}`);
   const parentsOf = (model, id) => {
     const f = model.families.get(model.people.get(id)?.famc);
     return f ? [f.husband, f.wife].filter(Boolean) : [];
   };
-
-  // u steps up from A to the common ancestor, d down from there to B
-  function bloodName(model, a, b, u, d) {
-    const sex = model.people.get(b)?.sex;
-    if (u === 0 && d === 0) return 'selbst';
-    if (u === 0) return ur(d - 2, d === 1 ? word(sex, 'sohn', 'tochter', 'kind') : word(sex, 'enkel', 'enkelin', 'enkelkind'));
-    if (d === 0) return ur(u - 2, u === 1 ? word(sex, 'vater', 'mutter', 'elternteil') : word(sex, 'großvater', 'großmutter', 'großelternteil'));
-    if (u === 1 && d === 1) {
-      const pa = parentsOf(model, a), pb = parentsOf(model, b);
-      const half = pa.length === 2 && pb.length === 2 && pa.filter(p => pb.includes(p)).length === 1;
-      return (half ? 'Halb' : '') + (half ? word(sex, 'bruder', 'schwester', 'geschwister') : word(sex, 'Bruder', 'Schwester', 'Geschwister'));
-    }
-    if (d === 1) return ur(u - 3, u === 2 ? word(sex, 'onkel', 'tante', 'onkel oder tante') : word(sex, 'großonkel', 'großtante', 'großonkel oder großtante'));
-    if (u === 1) return ur(d - 3, d === 2 ? word(sex, 'neffe', 'nichte', 'neffe oder nichte') : word(sex, 'großneffe', 'großnichte', 'großneffe oder großnichte'));
-    const degree = Math.min(u, d) - 1, diff = u - d;
-    let name = word(sex, 'Cousin', 'Cousine', 'Cousin oder Cousine') + (degree > 1 ? ` ${degree}. Grades` : '');
-    if (diff) name += `, ${Math.abs(diff) === 1 ? 'eine' : Math.abs(diff)} Generation${Math.abs(diff) > 1 ? 'en' : ''} ${diff > 0 ? 'älter' : 'jünger'}`;
-    return name;
-  }
 
   // the kind of each step along a path: 'up', 'down' or 'spouse'
   function stepsOf(model, path) {
@@ -257,13 +234,17 @@
     return steps.slice(ups).every(s => s === 'down') ? { u: ups, d: steps.length - ups } : null;
   }
 
+  // The kinship names live in resources/lang/kinship.js (window.LupeKinship in the browser).
+  const kinship = () => (typeof module === 'object' && module.exports ? require('../lang/kinship.js') : self.LupeKinship);
+
   /**
-   * How B is related to A: the path between them (ids, A first) and a German
-   * name for B as seen from A ("Großtante", "Schwager", "Cousin, eine
-   * Generation jünger"). Blood relations come first; only without one does
-   * the path run through marriages. null when they are not connected.
+   * How B is related to A: the path between them (ids, A first), the
+   * relation as a description without words (see kinship.js) and its name
+   * in the given language ("Großtante" / "Great-aunt", "Schwager" /
+   * "Brother-in-law"). Blood relations come first; only without one does the
+   * path run through marriages. null when they are not connected.
    */
-  function relationship(model, a, b) {
+  function relationship(model, a, b, language = 'en') {
     if (!model.people.has(a) || !model.people.has(b)) return null;
     // a blood line counts only through a common ancestor; down and up again
     // through a shared child is a couple, which the path with marriages finds
@@ -272,36 +253,39 @@
       : shortestPath(model, a, b, new Set(['parent', 'child', 'spouse']));
     if (!path) return null;
     const steps = stepsOf(model, path);
-    const sex = model.people.get(b).sex;
+    const sex = id => model.people.get(id).sex;
     const label = id => model.people.get(id).label;
     const married = (x, y) => [...model.families.values()].some(f =>
       ((f.husband === x && f.wife === y) || (f.husband === y && f.wife === x)) && f.marriage);
-    const partner = (x, y) => (married(x, y) ? word(model.people.get(y).sex, 'Ehemann', 'Ehefrau', 'Ehepartner')
-      : word(model.people.get(y).sex, 'Partner', 'Partnerin', 'Partner'));
+    const blood = (from, to, u, d) => {
+      const pa = parentsOf(model, from), pb = parentsOf(model, to);
+      const half = u === 1 && d === 1 && pa.length === 2 && pb.length === 2 && pa.filter(p => pb.includes(p)).length === 1;
+      return { type: 'blood', u, d, sex: sex(to), half };
+    };
+    const partner = (x, y) => ({ type: 'partner', sex: sex(y), married: married(x, y) });
 
-    let name = null;
-    const blood = updown(steps);
-    if (blood) name = bloodName(model, a, b, blood.u, blood.d);
+    let description = { type: 'married' };
+    const direct = updown(steps);
+    if (direct) description = blood(a, b, direct.u, direct.d);
     else if (steps[0] === 'spouse' && updown(steps.slice(1))) {
       // the partner's family
       const { u, d } = updown(steps.slice(1));
-      if (u === 0 && d === 0) name = partner(a, b);
-      else if (u === 1 && d === 0) name = word(sex, 'Schwiegervater', 'Schwiegermutter', 'Schwiegerelternteil');
-      else if (u === 1 && d === 1) name = word(sex, 'Schwager', 'Schwägerin', 'Schwager oder Schwägerin');
-      else name = `${bloodName(model, path[1], b, u, d)} von ${partner(a, path[1])} ${label(path[1])}`;
+      if (u === 0 && d === 0) description = partner(a, b);
+      else if (u === 1 && d === 0) description = { type: 'parentInLaw', sex: sex(b) };
+      else if (u === 1 && d === 1) description = { type: 'siblingInLaw', sex: sex(b) };
+      else description = { type: 'partnersRelative', blood: blood(path[1], b, u, d), who: partner(a, path[1]), label: label(path[1]) };
     } else if (steps[steps.length - 1] === 'spouse' && updown(steps.slice(0, -1))) {
       // the partner of a blood relative
       const { u, d } = updown(steps.slice(0, -1));
       const via = path[path.length - 2];
-      if (u === 1 && d === 0) name = word(sex, 'Stiefvater', 'Stiefmutter', 'Stiefelternteil');
-      else if (u === 0 && d === 1) name = word(sex, 'Schwiegersohn', 'Schwiegertochter', 'Schwiegerkind');
-      else if (u === 1 && d === 1) name = word(sex, 'Schwager', 'Schwägerin', 'Schwager oder Schwägerin');
-      else if (d === 1 || (u === 1 && d === 2)) {
-        // uncles and aunts, nephews and nieces by marriage: the same word for B's sex
-        name = `${bloodName(model, a, b, u, d)} (angeheiratet)`;
-      } else name = `${partner(via, b)} von ${bloodName(model, a, via, u, d)} ${label(via)}`;
+      if (u === 1 && d === 0) description = { type: 'stepParent', sex: sex(b) };
+      else if (u === 0 && d === 1) description = { type: 'childInLaw', sex: sex(b) };
+      else if (u === 1 && d === 1) description = { type: 'siblingInLaw', sex: sex(b) };
+      // uncles and aunts, nephews and nieces by marriage: the same word for b's sex
+      else if (d === 1 || (u === 1 && d === 2)) description = { type: 'byMarriage', blood: { type: 'blood', u, d, sex: sex(b), half: false } };
+      else description = { type: 'of', who: partner(via, b), blood: blood(a, via, u, d), label: label(via) };
     }
-    return { path, steps, name: name || 'angeheiratet verwandt' };
+    return { path, steps, description, name: kinship().name(description, language) };
   }
 
   // The page's address for an anchor and a view ('tree' or 'lens'), from the
@@ -879,7 +863,7 @@
 
   /* ---------- filter & list ---------- */
 
-  const normalize = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').toLowerCase();
+  const normalize = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u00df/g, 'ss').toLowerCase();
 
   const sourceClass = p => {
     switch (bestQuay(p)) {
@@ -931,7 +915,7 @@
     });
   }
 
-  // Centuries with births, for the century filter: {from, to, label, count}.
+  // Centuries with births, for the century filter: {from, to, count}; the page names them.
   // Private people have no dates to show and are not counted.
   function centuriesOf(model) {
     const counts = new Map();
@@ -941,7 +925,7 @@
       counts.set(c, (counts.get(c) || 0) + 1);
     }
     return [...counts].sort((a, b) => a[0] - b[0])
-      .map(([from, count]) => ({ from, to: from + 99, label: `${from / 100 + 1}. Jh.`, count }));
+      .map(([from, count]) => ({ from, to: from + 99, count }));
   }
 
   function lifespan(p) {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
@@ -27,8 +28,8 @@ use Fisharebest\Webtrees\View;
     </header>
 
     <div class="gt-filters">
-        <div class="gt-chips" role="group" aria-label="Anlass" id="gt-kinds"></div>
-        <div class="gt-chips" role="group" aria-label="Zeitraum" id="gt-range"></div>
+        <div class="gt-chips" role="group" aria-label="<?= e(I18N::translate('Occasion')) ?>" id="gt-kinds"></div>
+        <div class="gt-chips" role="group" aria-label="<?= e(I18N::translate('Period')) ?>" id="gt-range"></div>
     </div>
 
     <div id="gt-list"></div>

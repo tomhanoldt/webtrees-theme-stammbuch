@@ -91,3 +91,17 @@ picture, ZIP), all behind login, and decides who may read which book (`maySee`: 
 or manager). Chapters are rendered server-side with webtrees' markdown renderer (raw HTML escaped,
 @XREF@ linked); `resources/js/buch-core.js` (tested) turns K<n>/METHODIK into note links and gives
 headings anchors, `buch.js` builds the contents and the map with webtrees' Leaflet.
+
+## Languages
+
+The code speaks English; every module ships `resources/lang/de.json` (source text => German).
+`Stammbaum\ModuleTranslations` (used by all modules except the theme, which has its own few lines)
+hands these to webtrees as custom translations and to the page scripts as `i18n` in their JSON,
+already translated for the user's language, together with `lang` for `Intl` number and date
+formats. Scripts use `t('text', ...values)`; texts follow sprintf (`%s`, `%%`). Kinship names are
+not word-for-word translations but rules per language in `modules/stammbaum/resources/lang/kinship.js`
+(German and English; other languages get English), fed by the language-free description that
+`relationship()` in graph.js returns. A new language = one more `xx.json` per module (and, for
+kinship names, rules in kinship.js). Checks: `make test` (translations complete, no German left in
+code), `make i18n-check` (no clash with webtrees' own translations, which module translations
+would override everywhere).

@@ -14,6 +14,11 @@
 
   const G = window.LupeGraph;
   const RAW = JSON.parse(document.getElementById('lupe-data').textContent);
+  // Texts: English in the code, translated by the module (resources/lang/<language>.json).
+  const T = RAW.i18n || {};
+  // the module sends its texts with "%%" already turned into "%"; a text it lacks keeps its "%%"
+  const t = (s, ...a) => { let i = 0; return (s in T ? T[s] : s.replace(/%%/g, "%")).replace(/%s/g, () => a[i++]); };
+  const LANG = RAW.lang || 'en';
   const model = G.buildModel(RAW);
   const people = model.people;
 
@@ -85,15 +90,15 @@
 
   const conf = id => A.conf.get(id) ?? 0;
   const confClass = c => c >= 0.8 ? 'good' : c >= 0.55 ? 'mid' : 'bad';
-  const confWord = c => c >= 0.8 ? 'stark' : c >= 0.55 ? 'mittel' : 'gering';
+  const confWord = c => c >= 0.8 ? t('strong') : c >= 0.55 ? t('medium') : t('weak');
   const confVar = c => `var(--lupe-${confClass(c)})`;
-  const pct = c => Math.round(c * 100) + ' %';
+  const pct = c => t('%s %%', Math.round(c * 100));
 
   const STATUS = {
-    PROVEN: { color: 'var(--lupe-good)', dash: '', label: 'belegt' },
-    CHALLENGED: { color: 'var(--lupe-bad)', dash: '7 5', label: 'angefochten' },
-    DISPROVEN: { color: 'var(--lupe-edge)', dash: '2 6', label: 'widerlegt' },
-    '': { color: 'var(--lupe-edge)', dash: '', label: 'behauptet' },
+    PROVEN: { color: 'var(--lupe-good)', dash: '', label: t('sourced') },
+    CHALLENGED: { color: 'var(--lupe-bad)', dash: '7 5', label: t('contested') },
+    DISPROVEN: { color: 'var(--lupe-edge)', dash: '2 6', label: t('disproven') },
+    '': { color: 'var(--lupe-edge)', dash: '', label: t('asserted') },
   };
   const statusOf = s => STATUS[String(s || '').toUpperCase()] || STATUS[''];
 
@@ -317,13 +322,13 @@
   // How someone is related to the anchor (G.relationship), on the map's people.
   const relCache = new Map();
   function relationTo(id) {
-    if (!relCache.has(id)) relCache.set(id, G.relationship(net, anchor, id));
+    if (!relCache.has(id)) relCache.set(id, G.relationship(net, anchor, id, LANG));
     return relCache.get(id);
   }
   function lineageText(id) {
-    if (id === anchor) return 'Anker';
+    if (id === anchor) return t('Anchor');
     const rel = relationTo(id);
-    return rel ? `${rel.name} von ${people.get(anchor).label}` : 'nicht mit dem Anker verwandt';
+    return rel ? t('%s of %s', rel.name, people.get(anchor).label) : t('not related to the anchor');
   }
 
   const shortPlace = s => (s || '').split(',').slice(0, 2).map(x => x.trim()).join(', ');
@@ -346,7 +351,7 @@
   function meter(c) {
     return [
       h('div', { class: 'meter' }, h('i', { class: 'bg-' + confClass(c), style: `width:${(c * 100).toFixed(1)}%` })),
-      h('div', { class: 'meter-label' }, h('span', {}, 'Verlässlichkeit der Kette zum Anker'), h('span', {}, `${pct(c)} · ${confWord(c)}`)),
+      h('div', { class: 'meter-label' }, h('span', {}, t('Reliability of the chain to the anchor')), h('span', {}, `${pct(c)} · ${confWord(c)}`)),
     ];
   }
 
@@ -355,29 +360,29 @@
     const rows = [];
     const add = (k, v) => { if (v) rows.push(h('dt', {}, k), h('dd', {}, v)); };
     if (!p.private) {
-      add('geboren', eventText(p.birth, true));
-      add('gestorben', eventText(p.death, true));
-      add('Beruf', p.occupation);
+      add(t('born'), eventText(p.birth, true));
+      add(t('died'), eventText(p.death, true));
+      add(t('Occupation'), p.occupation);
     }
-    add('Verwandt', lineageText(id));
-    add('Eltern', names(rel.parents).join(' & '));
-    add('Partner', names(rel.partners).join(', '));
+    add(t('Related'), lineageText(id));
+    add(t('Parents'), names(rel.parents).join(' & '));
+    add(t('Partners'), names(rel.partners).join(', '));
     if (rel.kids.length) {
       const kn = names(rel.kids);
-      add('Kinder', kn.length > 4 ? `${kn.slice(0, 4).join(', ')} … (${kn.length})` : kn.join(', '));
+      add(t('Children'), kn.length > 4 ? `${kn.slice(0, 4).join(', ')} … (${kn.length})` : kn.join(', '));
     }
     const quay = G.bestQuay(p);
     const nSrc = (p.citations || []).length;
     return [
       h('h3', {}, p.label),
-      p.aka && p.aka.length ? h('p', { class: 'aka' }, 'auch: ' + p.aka.join(' · ')) : null,
+      p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
       h('dl', {}, ...rows),
       ...meter(c),
-      p.private ? h('p', { class: 'note' }, 'Geschützt: nur Name und Verwandtschaft werden angezeigt.') : null,
+      p.private ? h('p', { class: 'note' }, t('Protected: only the name and the relationship are shown.')) : null,
       !p.private && p.notes && p.notes[0] ? h('p', { class: 'note' }, p.notes[0].length > 170 ? p.notes[0].slice(0, 169) + '…' : p.notes[0]) : null,
       h('p', { class: 'foot' },
-        nSrc ? `${nSrc} Quelle${nSrc > 1 ? 'n' : ''}${quay >= 0 ? ' · beste QUAY ' + quay : ''} · ` : 'keine Quelle · ',
-        'Klick: wählen · Doppelklick: von hier erkunden'),
+        nSrc ? (nSrc === 1 ? t('1 source') : t('%s sources', nSrc)) + (quay >= 0 ? ' · ' + t('best QUAY %s', quay) : '') + ' · ' : t('no source') + ' · ',
+        t('Click: select · double-click: explore from here')),
     ];
   }
 
@@ -408,15 +413,15 @@
     const camFrom = { ...cam };
     const t0 = performance.now();
     const tick = now => {
-      const t = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
-      const e = 1 - Math.pow(1 - t, 3);
+      const k = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
+      const e = 1 - Math.pow(1 - k, 3);
       const camTo = cur.get(id);
       if (!camTo) return;
       cam.x = camFrom.x + (camTo.x - camFrom.x) * e;
       cam.y = camFrom.y + (camTo.y - camFrom.y) * e;
       kick();
       scheduleRender();
-      if (t < 1) anim = requestAnimationFrame(tick);
+      if (k < 1) anim = requestAnimationFrame(tick);
       else flying = null;
     };
     anim = requestAnimationFrame(tick);
@@ -551,7 +556,7 @@
   function renderAnchor() {
     const a = people.get(anchor);
     fill(anchorEl, 
-      h('span', {}, 'Anker: ', h('strong', {}, a.label)),
+      h('span', {}, t('Anchor: '), h('strong', {}, a.label)),
       anchor !== START ? h('button', { type: 'button', class: 'lupe-link', onclick: () => setAnchor(START) }, '↩ ' + people.get(START).label) : null,
     );
   }
@@ -581,10 +586,10 @@
 
   const MEDIA = RAW.media && !Array.isArray(RAW.media) ? RAW.media : {};
   const QUAY = {
-    3: { cls: 'good', label: 'Primärquelle' },
-    2: { cls: 'mid', label: 'Sekundärquelle' },
-    1: { cls: 'bad', label: 'fraglich' },
-    0: { cls: 'bad', label: 'unzuverlässig' },
+    3: { cls: 'good', label: t('primary source') },
+    2: { cls: 'mid', label: t('secondary source') },
+    1: { cls: 'bad', label: t('questionable') },
+    0: { cls: 'bad', label: t('unreliable') },
   };
   const quayPill = q => q >= 0 && QUAY[q]
     ? h('span', { class: 'tag c-' + QUAY[q].cls, title: `QUAY ${q}` }, QUAY[q].label)
@@ -595,7 +600,7 @@
   const lightbox = $('lupe-lightbox');
   function openLightbox(file) {
     fill(lightbox,
-      h('button', { type: 'button', class: 'lb-close', 'aria-label': 'Schließen', onclick: closeLightbox }, '×'),
+      h('button', { type: 'button', class: 'lb-close', 'aria-label': t('Close'), onclick: closeLightbox }, '×'),
       h('figure', {}, h('img', { src: file.full, alt: file.title }), h('figcaption', {}, file.title)));
     lightbox.hidden = false;
   }
@@ -612,7 +617,7 @@
         out.push(f.image && f.thumb
           ? h('button', { type: 'button', class: 'thumb', title: f.title, onclick: () => openLightbox(f) },
             h('img', { src: f.thumb, alt: f.title, loading: 'lazy' }), h('span', {}, f.title))
-          : h('a', { class: 'doc', href: f.full || m.url, target: '_blank', rel: 'noopener' }, h('b', {}, f.type || 'Dokument'), h('span', {}, f.title)));
+          : h('a', { class: 'doc', href: f.full || m.url, target: '_blank', rel: 'noopener' }, h('b', {}, f.type || t('Document')), h('span', {}, f.title)));
       }
     }
     return out.length ? h('div', { class: 'media-strip' }, ...out) : null;
@@ -646,7 +651,7 @@
       const f = model.families.get(fid);
       if (!f) continue;
       const partner = [f.husband, f.wife].find(x => x && x !== id);
-      const who = partner && people.get(partner) ? 'mit ' + people.get(partner).label : '';
+      const who = partner && people.get(partner) ? t('with %s', people.get(partner).label) : '';
       for (const ev of f.events || []) items.push({ ev, who });
     }
     let last = -Infinity;
@@ -675,12 +680,12 @@
   // "Großtante von Tom" and the people in between: replaces webtrees'
   // relationships chart; the way is also drawn on the map.
   function relationEl(id) {
-    if (id === anchor) return h('p', { class: 'pd-rel' }, h('strong', {}, 'Anker'), ' – Verwandtschaft wird von hier aus benannt');
+    if (id === anchor) return h('p', { class: 'pd-rel' }, h('strong', {}, t('Anchor')), ' – ' + t('relationships are named from here'));
     const rel = relationTo(id);
-    if (!rel) return h('p', { class: 'pd-rel' }, 'Nicht mit dem Anker verwandt');
+    if (!rel) return h('p', { class: 'pd-rel' }, t('Not related to the anchor'));
     return h('p', { class: 'pd-rel' },
       h('strong', {}, lineageText(id)),
-      rel.path.length > 2 ? h('span', { class: 'pd-way' }, 'über ' + rel.path.slice(1, -1).map(x => people.get(x).label).join(', ')) : null);
+      rel.path.length > 2 ? h('span', { class: 'pd-way' }, t('via %s', rel.path.slice(1, -1).map(x => people.get(x).label).join(', '))) : null);
   }
 
   // Edits made in webtrees wait until the research repo has checked them;
@@ -690,8 +695,8 @@
   function pendingEl(id) {
     if (!PENDING.has(id)) return null;
     return h('p', { class: 'pd-pending', role: 'status' },
-      h('strong', {}, MINE.has(id) ? 'Deine Änderung wird geprüft.' : 'Eine Änderung wird geprüft.'),
-      ' Hier steht nur, was belegt ist: Sobald sie belegt ist, erscheint sie.');
+      h('strong', {}, MINE.has(id) ? t('Your change is being checked.') : t('A change is being checked.')),
+      ' ' + t('Only what is sourced is shown here: once it is sourced, it appears.'));
   }
 
   function renderPerson() {
@@ -699,33 +704,33 @@
     const nothing = { color: 'var(--lupe-edge)', label: '' };
     const parentSt = statusOf(p.status);
 
-    const family = section('Familie',
-      relGroup('Eltern', rel.parents, () => ({ color: parentSt.color, label: parentSt.label })),
-      relGroup('Partner', rel.partners, () => ({ ...nothing, label: 'Ehe' })),
-      relGroup('Kinder', rel.kids, o => { const s = statusOf(people.get(o).status); return { color: s.color, label: s.label }; }));
+    const family = section(t('Family'),
+      relGroup(t('Parents'), rel.parents, () => ({ color: parentSt.color, label: parentSt.label })),
+      relGroup(t('Partners'), rel.partners, () => ({ ...nothing, label: t('marriage') })),
+      relGroup(t('Children'), rel.kids, o => { const s = statusOf(people.get(o).status); return { color: s.color, label: s.label }; }));
 
     const events = timeline(focus);
     const life = !p.private && events.length
-      ? section('Lebenslauf', h('ol', { class: 'timeline' }, ...events.map(it => eventEl(it.ev, it.who))))
+      ? section(t('Life'), h('ol', { class: 'timeline' }, ...events.map(it => eventEl(it.ev, it.who))))
       : null;
 
-    const notes = !p.private && p.notes && p.notes.length ? section('Notizen', ...p.notes.map(t => h('div', { class: 'pd-note' }, ...paragraphs(t)))) : null;
-    const media = !p.private ? section('Medien', mediaStrip(p.media || [])) : null;
+    const notes = !p.private && p.notes && p.notes.length ? section(t('Notes'), ...p.notes.map(t => h('div', { class: 'pd-note' }, ...paragraphs(t)))) : null;
+    const media = !p.private ? section(t('Pictures and documents'), mediaStrip(p.media || [])) : null;
     const cites = !p.private && p.citations && p.citations.length
-      ? section('Belege', sourceChips(p.citations)) : null;
+      ? section(t('Supporting sources'), sourceChips(p.citations)) : null;
 
     fill(personEl, 
       h('header', { class: 'pd-head' },
         h('h2', {}, p.label),
-        p.aka && p.aka.length ? h('p', { class: 'aka' }, 'auch: ' + p.aka.join(' · ')) : null,
+        p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
         h('p', { class: 'sub' }, [G.lifespan(p), p.occupation].filter(Boolean).join(' · ')),
         relationEl(focus),
         ...meter(c),
         h('div', { class: 'lupe-actions' },
-          h('button', { type: 'button', class: 'btn primary', disabled: isAnchor, onclick: () => setAnchor(focus) }, isAnchor ? 'Ist der Anker' : 'Von hier aus erkunden'),
-          p.url ? h('a', { class: 'btn', href: p.url }, 'In webtrees öffnen') : null)),
+          h('button', { type: 'button', class: 'btn primary', disabled: isAnchor, onclick: () => setAnchor(focus) }, isAnchor ? t('Is the anchor') : t('Explore from here')),
+          p.url ? h('a', { class: 'btn', href: p.url }, t('Open in webtrees')) : null)),
       pendingEl(focus),
-      p.private ? h('p', { class: 'pd-private' }, 'Geschützt: Lebende Person. Nur Name und Verwandtschaft werden angezeigt.') : null,
+      p.private ? h('p', { class: 'pd-private' }, t('Protected: a living person. Only the name and the relationship are shown.')) : null,
       family, life, notes, media, cites);
     personEl.scrollTop = 0;
   }
@@ -756,15 +761,15 @@
 
   function renderList() {
     const shown = matches ? list.filter(p => matches.has(p.id)) : list;
-    countEl.textContent = matches ? `${shown.length} von ${list.length} Personen` : `${list.length} Personen`;
+    countEl.textContent = matches ? t('%s of %s people', shown.length, list.length) : t('%s people', list.length);
     const frag = document.createDocumentFragment();
-    if (!shown.length) frag.append(h('li', { class: 'empty' }, 'Niemand passt zu diesen Filtern.'));
+    if (!shown.length) frag.append(h('li', { class: 'empty' }, t('Nobody matches these filters.')));
     let letter = '';
     for (const p of shown) {
       const l = initial(p);
       if (l !== letter) { letter = l; frag.append(h('li', { class: 'letter', 'aria-hidden': 'true' }, l)); }
       frag.append(h('li', {}, h('button', { type: 'button', 'data-id': p.id, 'aria-current': p.id === focus ? 'true' : false },
-        h('span', { class: 'dot bg-' + confClass(conf(p.id)), title: 'Verlässlichkeit ' + pct(conf(p.id)) }),
+        h('span', { class: 'dot bg-' + confClass(conf(p.id)), title: t('Reliability %s', pct(conf(p.id))) }),
         h('span', { class: 'nm' }, p.label),
         h('span', { class: 'yrs' }, G.lifespan(p)))));
     }
@@ -792,7 +797,7 @@
   (function buildSurnames() {
     const counts = new Map();
     for (const p of list) if (p.surname) counts.set(p.surname, (counts.get(p.surname) || 0) + 1);
-    const sorted = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
+    const sorted = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], LANG));
     $('f-surnames').replaceChildren(...sorted.map(([s, n]) => h('button', {
       type: 'button', 'aria-pressed': 'false',
       onclick: ev => {
@@ -814,7 +819,7 @@
   $('f-text').addEventListener('input', e => { filters.text = e.target.value; applyFilters(); });
   $('f-conf').addEventListener('input', e => {
     filters.minConf = e.target.value / 100;
-    $('f-conf-out').textContent = e.target.value + ' %';
+    $('f-conf-out').textContent = pct(e.target.value / 100);
     applyFilters();
   });
   $('f-from').addEventListener('input', e => { filters.yearFrom = num(e.target.value); applyFilters(); });
@@ -824,7 +829,7 @@
     Object.assign(filters, { text: '', minConf: 0, yearFrom: null, yearTo: null, living: '' });
     filters.lineage.clear(); filters.sources.clear(); filters.surnames.clear();
     $('f-text').value = ''; $('f-from').value = ''; $('f-to').value = ''; $('f-living').value = '';
-    $('f-conf').value = 0; $('f-conf-out').textContent = '0 %';
+    $('f-conf').value = 0; $('f-conf-out').textContent = pct(0);
     for (const c of rootEl.querySelectorAll('.lupe-toggles input')) c.checked = false;
     for (const b of $('f-surnames').children) b.setAttribute('aria-pressed', 'false');
     applyFilters();

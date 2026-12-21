@@ -10,6 +10,7 @@ use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
 use Fisharebest\Webtrees\Http\RequestHandlers\SearchQuickAction;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
@@ -26,6 +27,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Stammbaum\GraphExtractor;
+use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
 use function json_encode;
@@ -41,7 +43,9 @@ use function route;
  */
 class PersonenModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, MiddlewareInterface, RequestHandlerInterface
 {
-    use ModuleCustomTrait;
+    use ModuleCustomTrait, ModuleTranslations {
+        ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
+    }
     use ModuleMenuTrait;
 
     protected const string ROUTE_URL = '/tree/{tree}/personen';
@@ -59,12 +63,12 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
     public function title(): string
     {
-        return 'Personen';
+        return I18N::translate('People');
     }
 
     public function description(): string
     {
-        return 'Alle Personen auf einer Seite, Suche beim Tippen, Filter mit einem Klick, dazu die Bilder. Braucht das Modul Stammbaum.';
+        return I18N::translate('Everyone on one page, search while typing, filters with one click, and the pictures. Needs the Stammbaum module.');
     }
 
     public function customModuleAuthorName(): string
@@ -123,7 +127,7 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
         $stammbaum = Registry::container()->get(ModuleService::class)->findByName(self::STAMMBAUM);
         if (!$stammbaum instanceof StammbaumModule) {
-            throw new HttpNotFoundException('Personen braucht das Modul Stammbaum.');
+            throw new HttpNotFoundException(I18N::translate('The People page needs the Stammbaum module.'));
         }
 
         $data = (new GraphExtractor($tree))->extract();
@@ -132,6 +136,8 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'families' => $data['families'],
             'media'    => $data['media'],
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
+            'i18n'     => $this->scriptTranslations(),
+            'lang'     => I18N::languageTag(),
         ];
 
         return $this->viewResponse($this->name() . '::page', [

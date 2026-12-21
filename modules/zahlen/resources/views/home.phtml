@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
- * Familie auf einen Blick: the home page block. The same script as the full
+ * The family at a glance: the home page block. The same script as the full
  * page (resources/js/zahlen.js) fills whatever of its parts it finds here.
  *
  * @var string       $json      the tree as JSON, already escaped for a script element
@@ -23,19 +24,19 @@ use Fisharebest\Webtrees\View;
 
 <article class="fz fz-home" id="fz">
     <header class="fz-hero">
-        <h2 class="fz-title">Familie auf einen Blick</h2>
+        <h2 class="fz-title"><?= e(I18N::translate('The family at a glance')) ?></h2>
         <p class="fz-lead" id="fz-lead"></p>
-        <p class="fz-promise">Jede Angabe hier ist mindestens einmal belegt, nichts ist erfunden. Darum wird jede Änderung erst geprüft, bevor sie erscheint.</p>
+        <p class="fz-promise"><?= e(I18N::translate('Every detail shown here is sourced at least once; nothing is made up. Changes are suggestions: an administrator checks them regularly before they appear.')) ?></p>
     </header>
 
     <aside class="fz-mine" id="fz-mine" role="status" hidden></aside>
 
     <div class="fz-find">
-        <label class="fz-find-label" for="fz-find">Wen suchst du?</label>
+        <label class="fz-find-label" for="fz-find"><?= e(I18N::translate('Who are you looking for?')) ?></label>
         <div class="fz-find-row">
-            <input type="search" id="fz-find" list="fz-names" autocomplete="off" placeholder="Name eingeben …">
+            <input type="search" id="fz-find" list="fz-names" autocomplete="off" placeholder="<?= e(I18N::translate('Type a name …')) ?>">
             <datalist id="fz-names"></datalist>
-            <a class="fz-btn" href="<?= e($treeUrl) ?>">Stammbaum öffnen</a>
+            <a class="fz-btn" href="<?= e($treeUrl) ?>"><?= e(I18N::translate('Open the family tree')) ?></a>
         </div>
     </div>
 
@@ -43,16 +44,16 @@ use Fisharebest\Webtrees\View;
 
     <div class="fz-home-grid">
         <section class="fz-section" aria-labelledby="fz-days-h">
-            <h3 class="fz-h" id="fz-days-h">Gedenktage</h3>
-            <p class="fz-sub">Heute und in den nächsten 30 Tagen</p>
+            <h3 class="fz-h" id="fz-days-h"><?= e(I18N::translate('Anniversaries')) ?></h3>
+            <p class="fz-sub"><?= e(I18N::translate('Today and in the next 30 days')) ?></p>
             <ol class="fz-days" id="fz-days" data-days="30" data-limit="6"></ol>
         </section>
 
         <section class="fz-section" aria-labelledby="fz-when">
-            <h3 class="fz-h" id="fz-when">Wann sie geboren wurden</h3>
-            <p class="fz-sub">Geburten je Jahrzehnt</p>
+            <h3 class="fz-h" id="fz-when"><?= e(I18N::translate('When they were born')) ?></h3>
+            <p class="fz-sub"><?= e(I18N::translate('Births per decade')) ?></p>
             <div class="fz-chart" id="fz-births" data-table="no"></div>
-            <a class="fz-more" href="<?= e($zahlenUrl) ?>">Alle Zahlen ansehen</a>
+            <a class="fz-more" href="<?= e($zahlenUrl) ?>"><?= e(I18N::translate('See all the numbers')) ?></a>
         </section>
     </div>
 

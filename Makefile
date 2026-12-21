@@ -100,6 +100,16 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 # under data/buecher/<PERSON>/<timestamp>/. It runs in a throwaway node container like the tests.
 BUCH_RUN = docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js
 
+# Module translations are global in webtrees: a source text that webtrees itself also uses would
+# change webtrees' own German. Lists every such clash (needs the server running); keep it empty.
+.PHONY: i18n-check
+i18n-check: ## List module texts that clash with webtrees' own German translations
+	@$(DC) exec -T webtrees php -r '$$core = require "/var/www/webtrees/resources/lang/de/messages.php"; $$n = 0; \
+		foreach (glob("/var/www/webtrees/modules_v4/*/resources/lang/de.json") as $$f) \
+		foreach (json_decode(file_get_contents($$f), true) as $$k => $$v) \
+		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), ": \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } \
+		exit($$n > 0 ? 1 : 0);' && echo "no clashes"
+
 .PHONY: buch-import
 buch-import: ## Add a family book version: make buch-import PERSON=I26 DIR=/abs/book-folder
 	@[ -n "$(PERSON)" ] && [ -d "$(DIR)" ] || { echo "ERROR: PERSON=<xref> and DIR=<absolute folder> needed" >&2; exit 1; }

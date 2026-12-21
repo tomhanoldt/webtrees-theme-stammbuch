@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
@@ -23,11 +24,11 @@ use Fisharebest\Webtrees\View;
         <h2 class="bk-title"><?= e($title) ?></h2>
     </header>
     <?php if ($books === []) : ?>
-        <p class="bk-empty">Noch keine Familienbücher. Sie kommen aus dem research-Repo (make buch-import).</p>
+        <p class="bk-empty"><?= e(I18N::translate('No family books yet. They come from the research repository (make buch-import).')) ?></p>
     <?php else : ?>
         <table class="bk-table">
             <thead>
-                <tr><th scope="col">Person</th><th scope="col">Fassungen</th><th scope="col">Letzte Fassung</th><th scope="col">Stand</th></tr>
+                <tr><th scope="col"><?= e(I18N::translate('Person')) ?></th><th scope="col"><?= e(I18N::translate('Versions')) ?></th><th scope="col"><?= e(I18N::translate('Latest version')) ?></th><th scope="col"><?= e(I18N::translate('Research state')) ?></th></tr>
             </thead>
             <tbody>
                 <?php foreach ($books as $b) : ?>

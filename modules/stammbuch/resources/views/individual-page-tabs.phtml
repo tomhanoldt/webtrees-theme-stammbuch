@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Module\ModuleTabInterface;
 use Illuminate\Support\Collection;
@@ -15,7 +16,7 @@ use Illuminate\Support\Collection;
 ?>
 
 <div class="wt-stack" id="individual-tabs">
-    <nav class="wt-stack-nav" aria-label="Abschnitte">
+    <nav class="wt-stack-nav" aria-label="<?= e(I18N::translate('Sections')) ?>">
         <?php foreach ($tabs as $tab) : ?>
             <a class="wt-stack-link<?= $tab->isGrayedOut($record) ? ' text-muted' : '' ?>" href="#section-<?= e($tab->name()) ?>"><?= $tab->tabTitle() ?></a>
         <?php endforeach ?>

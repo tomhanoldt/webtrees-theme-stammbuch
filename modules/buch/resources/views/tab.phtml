@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
+
 /**
  * On the person page: the way to this person's family book.
  *
@@ -14,6 +16,6 @@ declare(strict_types=1);
 ?>
 
 <p class="mb-0">
-    <a class="btn btn-primary" href="<?= e($url) ?>">Familienbuch öffnen</a>
-    <span class="ms-2 text-muted"><?= e($titel) ?> · erstellt am <?= e($datum) ?><?= $count > 1 ? ' · ' . e((string) $count) . ' Fassungen' : '' ?></span>
+    <a class="btn btn-primary" href="<?= e($url) ?>"><?= e(I18N::translate('Open the family book')) ?></a>
+    <span class="ms-2 text-muted"><?= e($titel) ?> · <?= e(I18N::translate('made on %s', $datum)) ?><?= $count > 1 ? ' · ' . e(I18N::translate('%s versions', (string) $count)) : '' ?></span>
 </p>

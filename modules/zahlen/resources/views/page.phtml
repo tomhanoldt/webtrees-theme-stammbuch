@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
- * Familie in Zahlen. The page is a fixed outline; resources/js/zahlen.js fills
+ * Family in numbers. The page is a fixed outline; resources/js/zahlen.js fills
  * it from the JSON below (figures from resources/js/stats.js).
  *
  * @var string       $title
@@ -29,13 +30,13 @@ use Fisharebest\Webtrees\View;
     <dl class="fz-tiles" id="fz-tiles"></dl>
 
     <section class="fz-section" aria-labelledby="fz-when">
-        <h3 class="fz-h" id="fz-when">Wann sie geboren wurden</h3>
-        <p class="fz-sub">Geburten je Jahrzehnt</p>
+        <h3 class="fz-h" id="fz-when"><?= e(I18N::translate('When they were born')) ?></h3>
+        <p class="fz-sub"><?= e(I18N::translate('Births per decade')) ?></p>
         <div class="fz-chart" id="fz-births"></div>
     </section>
 
     <section class="fz-section" aria-labelledby="fz-age">
-        <h3 class="fz-h" id="fz-age">Wie alt sie wurden</h3>
+        <h3 class="fz-h" id="fz-age"><?= e(I18N::translate('How old they grew')) ?></h3>
         <p class="fz-sub" id="fz-age-sub"></p>
         <div class="fz-split">
             <div class="fz-chart" id="fz-ages"></div>
@@ -44,20 +45,20 @@ use Fisharebest\Webtrees\View;
     </section>
 
     <section class="fz-section" aria-labelledby="fz-who">
-        <h3 class="fz-h" id="fz-who">Wer sie waren</h3>
+        <h3 class="fz-h" id="fz-who"><?= e(I18N::translate('Who they were')) ?></h3>
         <div class="fz-sexes" id="fz-sexes"></div>
         <div class="fz-cols">
-            <div><h4 class="fz-h4">Nachnamen</h4><div id="fz-surnames"></div></div>
-            <div><h4 class="fz-h4">Vornamen der Männer</h4><div id="fz-given-m"></div></div>
-            <div><h4 class="fz-h4">Vornamen der Frauen</h4><div id="fz-given-f"></div></div>
+            <div><h4 class="fz-h4"><?= e(I18N::translate('Surnames')) ?></h4><div id="fz-surnames"></div></div>
+            <div><h4 class="fz-h4"><?= e(I18N::translate('Given names of the men')) ?></h4><div id="fz-given-m"></div></div>
+            <div><h4 class="fz-h4"><?= e(I18N::translate('Given names of the women')) ?></h4><div id="fz-given-f"></div></div>
         </div>
     </section>
 
     <section class="fz-section" aria-labelledby="fz-what">
-        <h3 class="fz-h" id="fz-what">Was sie taten und wo sie herkamen</h3>
+        <h3 class="fz-h" id="fz-what"><?= e(I18N::translate('What they did and where they came from')) ?></h3>
         <div class="fz-cols fz-cols-2">
-            <div><h4 class="fz-h4">Berufe</h4><div id="fz-jobs"></div></div>
-            <div><h4 class="fz-h4">Geburtsorte</h4><div id="fz-places"></div></div>
+            <div><h4 class="fz-h4"><?= e(I18N::translate('Occupations')) ?></h4><div id="fz-jobs"></div></div>
+            <div><h4 class="fz-h4"><?= e(I18N::translate('Places of birth')) ?></h4><div id="fz-places"></div></div>
         </div>
     </section>
 

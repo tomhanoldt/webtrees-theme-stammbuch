@@ -11,6 +11,7 @@ use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Http\Exceptions\HttpAccessDeniedException;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthLoggedIn;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
@@ -29,6 +30,7 @@ use Fisharebest\Webtrees\Webtrees;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Stammbaum\ModuleTranslations;
 use ZipArchive;
 
 use function file_get_contents;
@@ -60,7 +62,9 @@ use function view;
  */
 class BuchModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, ModuleTabInterface, RequestHandlerInterface
 {
-    use ModuleCustomTrait;
+    use ModuleCustomTrait, ModuleTranslations {
+        ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
+    }
     use ModuleMenuTrait;
     use ModuleTabTrait;
 
@@ -72,7 +76,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
     private const string XREF    = '/^[A-Za-z0-9_]+$/';
     private const string VERSION = '/^\d{8}-\d{6}$/';
     private const string PICTURE = '/^bilder\/[^\/]+\.(jpe?g|png|gif|webp|pdf)$/';
-    private const string CHAPTER = '/^\d{2}[a-z]?-[a-z0-9äöüß-]+\.md$/u';
+    private const string CHAPTER = '/^\d{2}[a-z]?-[a-z0-9\x{00e4}\x{00f6}\x{00fc}\x{00df}-]+\.md$/u';
 
     private const array MIME = [
         'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
@@ -91,12 +95,12 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
 
     public function title(): string
     {
-        return 'Familienbuch';
+        return I18N::translate('Family book');
     }
 
     public function description(): string
     {
-        return 'Das persönliche Familienbuch jedes Mitglieds, erzeugt im research-Repo und mit make buch-import eingespielt.';
+        return I18N::translate('Each member\'s own family book, made in the research repository and loaded with make buch-import.');
     }
 
     public function customModuleAuthorName(): string
@@ -171,21 +175,21 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
             return null;
         }
         $own  = $this->ownXref($tree, Auth::user());
-        $mine = $this->versions($own) !== [] ? new Menu('Mein Familienbuch', route(static::class . self::ROUTE_BOOK, ['tree' => $tree->name()]), 'menu-story') : null;
+        $mine = $this->versions($own) !== [] ? new Menu(I18N::translate('My family book'), route(static::class . self::ROUTE_BOOK, ['tree' => $tree->name()]), 'menu-story') : null;
 
         if (!Auth::isManager($tree)) {
             return $mine;
         }
 
-        return new Menu('Familienbücher', '#', 'menu-story', [], array_filter([
+        return new Menu(I18N::translate('Family books'), '#', 'menu-story', [], array_filter([
             $mine,
-            new Menu('Alle Familienbücher', route(static::class . self::ROUTE_LIST, ['tree' => $tree->name()]), 'menu-story-all'),
+            new Menu(I18N::translate('All family books'), route(static::class . self::ROUTE_LIST, ['tree' => $tree->name()]), 'menu-story-all'),
         ]));
     }
 
     public function tabTitle(): string
     {
-        return 'Familienbuch';
+        return I18N::translate('Family book');
     }
 
     public function defaultTabOrder(): int
@@ -215,7 +219,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
 
         return view($this->name() . '::tab', [
             'url'   => route(static::class . self::ROUTE_BOOK, ['tree' => $individual->tree()->name(), 'person' => $individual->xref()]),
-            'titel' => (string) ($meta['titel'] ?? 'Familienbuch'),
+            'titel' => (string) ($meta['titel'] ?? I18N::translate('Family book')),
             'datum' => (string) ($meta['erzeugt_am'] ?? ''),
             'count' => count($versions),
         ]);
@@ -242,13 +246,13 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
         $xref    = Validator::queryParams($request)->string('person', $this->ownXref($tree, Auth::user()));
         $version = Validator::queryParams($request)->string('fassung', '');
         if ($xref !== '' && !$this->maySee($tree, $xref)) {
-            throw new HttpAccessDeniedException('Dieses Familienbuch gehört jemand anderem.');
+            throw new HttpAccessDeniedException(I18N::translate('This family book belongs to someone else.'));
         }
         $versions = $this->versions($xref);
         if ($version === '') {
             $version = $versions[0] ?? '';
         } elseif (!in_array($version, $versions, true)) {
-            throw new HttpNotFoundException('Diese Fassung gibt es nicht.');
+            throw new HttpNotFoundException(I18N::translate('This version does not exist.'));
         }
 
         return [$xref, $version, $versions];
@@ -273,7 +277,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
         $geojson = $version !== '' ? json_decode((string) @file_get_contents($this->root() . $xref . '/' . $version . '/orte.geojson')) : null;
 
         return $this->viewResponse($this->name() . '::page', [
-            'title'    => $person instanceof Individual ? 'Familienbuch: ' . strip_tags($person->fullName()) : 'Mein Familienbuch',
+            'title'    => $person instanceof Individual ? I18N::translate('Family book: %s', strip_tags($person->fullName())) : I18N::translate('My family book'),
             'tree'     => $tree,
             'xref'     => $xref,
             'own'      => $xref === $this->ownXref($tree, Auth::user()),
@@ -286,6 +290,8 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
                 'refs'    => $this->refs($tree),
                 'geojson' => $geojson,
                 'leaflet' => $geojson !== null ? Registry::container()->get(LeafletJsService::class)->config() : null,
+                'i18n'    => $this->scriptTranslations(),
+                'lang'    => I18N::languageTag(),
             ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'css'      => $this->assetUrl('css/buch.css'),
             'js'       => [$this->assetUrl('js/buch-core.js'), $this->assetUrl('js/buch.js')],
@@ -333,7 +339,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
     private function listPage(Tree $tree): ResponseInterface
     {
         if (!Auth::isManager($tree)) {
-            throw new HttpAccessDeniedException('Die Liste aller Familienbücher sehen nur Verwalter.');
+            throw new HttpAccessDeniedException(I18N::translate('Only managers see the list of all family books.'));
         }
         $books = [];
         foreach (scandir($this->root()) ?: [] as $xref) {
@@ -355,7 +361,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
         }
 
         return $this->viewResponse($this->name() . '::list', [
-            'title' => 'Alle Familienbücher',
+            'title' => I18N::translate('All family books'),
             'tree'  => $tree,
             'books' => $books,
             'css'   => $this->assetUrl('css/buch.css'),
@@ -370,7 +376,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
         $dir  = realpath($this->root() . $xref . '/' . $version);
         $file = realpath($this->root() . $xref . '/' . $version . '/' . $path);
         if ($version === '' || preg_match(self::PICTURE, $path, $m) !== 1 || $dir === false || $file === false || !str_starts_with($file, $dir . '/')) {
-            throw new HttpNotFoundException('Dieses Bild gibt es nicht.');
+            throw new HttpNotFoundException(I18N::translate('This picture does not exist.'));
         }
 
         return response((string) file_get_contents($file), 200, [
@@ -385,7 +391,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
     {
         [$xref, $version] = $this->pick($request, $tree);
         if ($version === '') {
-            throw new HttpNotFoundException('Dein Buch ist noch nicht erstellt.');
+            throw new HttpNotFoundException(I18N::translate('Your book has not been made yet.'));
         }
         $dir = $this->root() . $xref . '/' . $version;
         $tmp = tempnam(sys_get_temp_dir(), 'buch');

@@ -27,7 +27,16 @@
 
   const personUrl = id => RAW.urls.person.replace('__XREF__', encodeURIComponent(id));
   const shortPlace = s => (s || '').split(',')[0].trim();
-  const num = new Intl.NumberFormat('de-DE');
+  const T = RAW.i18n || {};
+  // the module sends its texts with "%%" already turned into "%"; a text it lacks keeps its "%%"
+  const t = (s, ...a) => { let i = 0; return (s in T ? T[s] : s.replace(/%%/g, "%")).replace(/%s/g, () => a[i++]); };
+  const num = new Intl.NumberFormat(RAW.lang || undefined);
+  // "19." in German, "19th" in English
+  const ordinal = n => {
+    if (!/^en/i.test(RAW.lang || '')) return `${n}.`;
+    const s = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
+    return `${n}${s}`;
+  };
 
   // private people have no name to list; they are only counted
   const everyone = G.nameIndex(model);
@@ -47,16 +56,16 @@
     draw();
   }
   chips($('pz-living'), [
-    { label: 'Lebend', value: 'alive', none: '' },
-    { label: 'Verstorben', value: 'dead', none: '' },
+    { label: t('Living people'), value: 'alive', none: '' },
+    { label: t('Deceased'), value: 'dead', none: '' },
   ], () => state.living, v => { state.living = v; });
-  chips($('pz-century'), G.centuriesOf(model).map(c => ({ label: c.label, value: c.from, none: null, count: c.count })),
+  chips($('pz-century'), G.centuriesOf(model).map(c => ({ label: t('%s century', ordinal(c.from / 100 + 1)), value: c.from, none: null, count: c.count })),
     () => state.century, v => { state.century = v; });
 
   /* ---------- the list, by the first letter of the surname ---------- */
 
   // unknown surnames ("@N.N.", empty) go into their own group at the end
-  const NO_NAME = 'Ohne Nachnamen';
+  const NO_NAME = t('Without surname');
   const letterOf = p => {
     const first = G.normalize(p.surname || '').charAt(0);
     return /[a-z]/.test(first) ? first.toUpperCase() : NO_NAME;
@@ -69,7 +78,7 @@
         h('span', { class: `pz-sex pz-sex-${(p.sex || 'U').toLowerCase()}`, 'aria-hidden': 'true' }),
         h('span', { class: 'pz-name' }, p.label),
         sub.length ? h('span', { class: 'pz-sub' }, sub.join(' · ')) : null),
-      p.url ? h('a', { class: 'pz-file', href: p.url, title: 'Alle Angaben in webtrees' }, 'Akte') : null);
+      p.url ? h('a', { class: 'pz-file', href: p.url, title: t('Everything on record in webtrees') }, t('Full record')) : null);
   }
 
   function update() {
@@ -86,14 +95,14 @@
       groups.get(l).push(p);
     }
     $('pz-count').textContent = shown.length === people.length
-      ? `${num.format(people.length)} Personen` + (hidden ? `, dazu ${num.format(hidden)} geschützte ohne Namen` : '')
-      : `${num.format(shown.length)} von ${num.format(people.length)} Personen`;
+      ? t('%s people', num.format(people.length)) + (hidden ? t(', plus %s protected without names', num.format(hidden)) : '')
+      : t('%s of %s people', num.format(shown.length), num.format(people.length));
     const ordered = [...groups].sort((x, y) => (x[0] === NO_NAME) - (y[0] === NO_NAME));
     $('pz-list').replaceChildren(...(shown.length ? ordered.map(([letter, list]) =>
       h('section', { class: 'pz-group', 'aria-label': letter },
         h('h3', { class: 'pz-letter' }, letter),
         h('ul', { class: 'pz-cards' }, ...list.map(card))))
-      : [h('p', { class: 'pz-empty' }, 'Niemand passt zu dieser Suche. Weniger Wörter oder ein anderer Filter helfen.')]));
+      : [h('p', { class: 'pz-empty' }, t('Nobody fits this search. Fewer words or another filter will help.'))]));
     try {
       const u = new URL(location.href);
       if (state.text) u.searchParams.set('q', state.text); else u.searchParams.delete('q');
@@ -112,8 +121,8 @@
   function open(file, media) {
     box.replaceChildren(
       h('figure', {}, h('img', { src: file.full, alt: file.title }), h('figcaption', {}, file.title,
-        media.url ? h('a', { href: media.url }, 'Zum Medienobjekt') : null)),
-      h('button', { type: 'button', class: 'pz-close', onclick: () => box.close(), 'aria-label': 'Schließen' }, '×'));
+        media.url ? h('a', { href: media.url }, t('Go to the media object')) : null)),
+      h('button', { type: 'button', class: 'pz-close', onclick: () => box.close(), 'aria-label': t('Close') }, '×'));
     box.showModal();
   }
   box.addEventListener('click', e => { if (e.target === box) box.close(); });
@@ -124,8 +133,8 @@
     ? h('button', { type: 'button', class: 'pz-thumb', onclick: () => open(f, m) },
       h('img', { src: f.thumb, alt: '', loading: 'lazy' }), h('span', {}, f.title))
     : h('a', { class: 'pz-thumb pz-doc', href: f.full || m.url, target: '_blank', rel: 'noopener' },
-      h('b', {}, f.type || 'Dokument'), h('span', {}, f.title))))
-    : [h('p', { class: 'pz-empty' }, 'Noch keine Bilder.')]));
+      h('b', {}, f.type || t('Document')), h('span', {}, f.title))))
+    : [h('p', { class: 'pz-empty' }, t('No pictures yet.'))]));
 
   /* ---------- tabs (WAI-ARIA: arrow keys move between them) ---------- */
 

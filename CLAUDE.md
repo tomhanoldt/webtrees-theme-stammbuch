@@ -42,6 +42,10 @@ webtrees-theme-stammbuch/              ← this repo
 - Pages answer while you type or click: no form-and-submit. New pages get their own module with a
   top-level menu entry.
 - Everything built from person data goes through text-only DOM helpers (`h()`), never innerHTML.
+- Texts are English in the code (`I18N::translate('…')` in PHP, `t('…')` in scripts) and German in
+  each module's `resources/lang/de.json`; `make test` checks both stay in step and no German is left
+  in the code. Translations are global in webtrees: `make i18n-check` must report no clashes with
+  webtrees' own texts (pick a more specific English text when it does).
 - Commits as `Tom Hanoldt <monotom@gmail.com>` (set in the repo's git config), with a
   `Co-Authored-By:` trailer naming the exact model. No real names, places or data in code, tests
   or docs: the repo may become public.

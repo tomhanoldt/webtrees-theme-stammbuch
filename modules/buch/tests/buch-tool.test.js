@@ -43,7 +43,7 @@ test('missing pieces are named', () => {
   assert.ok(r.errors.some(e => e.includes('meta.json')));
   assert.ok(r.errors.some(e => e.includes('orte.geojson')));
   const none = T.check(folder({ 'meta.json': JSON.stringify(META), 'orte.geojson': '{}' }), 'I26');
-  assert.ok(none.errors.some(e => e.includes('Kapitel')));
+  assert.ok(none.errors.some(e => e.includes('chapters')));
 });
 
 test('meta.json must belong to the person and say everything', () => {
@@ -92,8 +92,8 @@ test('import adds a new version and keeps the older ones; list and remove work o
   assert.equal(list[0].fassungen[0].titel, META.titel);
   T.remove(out, 'I26', v1);
   assert.deepEqual(T.list(out)[0].fassungen.map(f => f.fassung), [v2]);
-  assert.throws(() => T.remove(out, 'I26', '../I26'), /Fassung/);
-  assert.throws(() => T.remove(out, 'I26', '20200101-000000'), /nicht/);
+  assert.throws(() => T.remove(out, 'I26', '../I26'), /version/);
+  assert.throws(() => T.remove(out, 'I26', '20200101-000000'), /does not exist/);
 });
 
 test('a refused book writes nothing', () => {
