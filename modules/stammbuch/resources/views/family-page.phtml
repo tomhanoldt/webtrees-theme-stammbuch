@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Fact;
+use Fisharebest\Webtrees\Family;
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Module\ModuleChartInterface;
+use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\ModuleService;
+use Illuminate\Support\Collection;
+
+/**
+ * The family page: the couple and the children as tiles (like the person
+ * page's families), a way into the Stammbaum, then the family's facts.
+ * Replaces webtrees' small pedigree chart while Stammbuch is the theme.
+ *
+ * @var bool                 $can_upload_media
+ * @var Collection<int,Fact> $clipboard_facts
+ * @var Collection<int,Fact> $facts
+ * @var Family               $record
+ */
+
+$state   = static fn (Fact $fact): string => $fact->isPendingAddition() ? 'new' : ($fact->isPendingDeletion() ? 'old' : '');
+$roles   = ['HUSB' => I18N::translate('Husband'), 'WIFE' => I18N::translate('Wife')];
+$parents = [];
+foreach ($record->facts(['HUSB', 'WIFE']) as $fact) {
+    if ($fact->target() instanceof Individual) {
+        $parents[] = view('_stammbuch_::person-tile', ['person' => $fact->target(), 'role' => e($roles[$fact->tag() === 'FAM:HUSB' ? 'HUSB' : 'WIFE']), 'self' => false, 'state' => $state($fact)]);
+    }
+}
+$children = [];
+foreach ($record->facts(['CHIL']) as $fact) {
+    $child = $fact->target();
+    if ($child instanceof Individual) {
+        $role       = match ($child->sex()) { 'M' => I18N::translate('Son'), 'F' => I18N::translate('Daughter'), default => I18N::translate('Child') };
+        $children[] = view('_stammbuch_::person-tile', ['person' => $child, 'role' => e($role), 'self' => false, 'state' => $state($fact)]);
+    }
+}
+
+// into the Stammbaum, from one of the parents
+$chart  = Registry::container()->get(ModuleService::class)->findByName('_stammbaum_');
+$anchor = $record->husband() ?? $record->wife();
+$treeUrl = $chart instanceof ModuleChartInterface && $anchor instanceof Individual ? $chart->chartUrl($anchor) : '';
+
+?>
+
+<?= view('family-page-pending', ['record' => $record]) ?>
+
+<div class="fb-family">
+    <header class="fb-family-head">
+        <h2 class="wt-page-title"><?= $record->fullName() ?></h2>
+        <?php if ($record->canEdit()) : ?>
+            <?= view('family-page-menu', ['can_upload_media' => $can_upload_media, 'clipboard_facts' => $clipboard_facts, 'record' => $record]) ?>
+        <?php endif ?>
+    </header>
+
+    <section class="card fb-family-card">
+        <div class="fb-rel">
+            <div class="fb-rel-family">
+                <?php if ($parents !== []) : ?>
+                    <ul class="fb-rel-people" aria-label="<?= e(I18N::translate('Parents')) ?>"><?= implode('', $parents) ?></ul>
+                <?php endif ?>
+                <?php if ($children !== []) : ?>
+                    <h3 class="fb-rel-sub"><?= e(I18N::translate('Children')) ?></h3>
+                    <ul class="fb-rel-people" aria-label="<?= e(I18N::translate('Children')) ?>"><?= implode('', $children) ?></ul>
+                <?php endif ?>
+                <?php if ($treeUrl !== '') : ?>
+                    <a class="fb-family-tree" href="<?= e($treeUrl) ?>"><?= e(I18N::translate('Show in the family tree')) ?></a>
+                <?php endif ?>
+            </div>
+        </div>
+    </section>
+
+    <section class="card wt-stack-section fb-family-card">
+        <h3 class="card-header wt-stack-title"><?= I18N::translate('Facts and events') ?></h3>
+        <div class="card-body p-0">
+            <table class="table wt-facts-table mb-0">
+                <?php if ($facts->isEmpty()) : ?>
+                    <tr>
+                        <td colspan="2"><?= I18N::translate('No facts exist for this family.') ?></td>
+                    </tr>
+                <?php else : ?>
+                    <?php foreach ($facts as $fact) : ?>
+                        <?= view('fact', ['fact' => $fact, 'record' => $record]) ?>
+                    <?php endforeach ?>
+                <?php endif ?>
+
+                <?php if ($record->canEdit()) : ?>
+                    <?= view('fact-add-new', ['record' => $record]) ?>
+                <?php endif ?>
+            </table>
+        </div>
+    </section>
+</div>
+
+<?= view('modals/ajax') ?>

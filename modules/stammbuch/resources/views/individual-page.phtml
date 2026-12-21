@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fisharebest\Webtrees\Fact;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddNewFact;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Media;
@@ -35,7 +36,16 @@ use Illuminate\Support\Collection;
 
 <header class="fb-person fb-person-<?= strtolower($record->sex()) ?>">
     <div class="fb-person-portrait">
-        <?= view('individual-page-images', ['can_upload_media' => $can_upload_media, 'individual_media' => $individual_media, 'record' => $record, 'tree' => $tree]) ?>
+        <?php if ($individual_media->isNotEmpty()) : ?>
+            <?= view('individual-page-images', ['can_upload_media' => $can_upload_media, 'individual_media' => $individual_media, 'record' => $record, 'tree' => $tree]) ?>
+        <?php else : ?>
+            <?php // no picture yet: the initials, not a grey silhouette ?>
+            <?php $words = preg_split('/\s+/u', trim(strip_tags($record->fullName()))) ?: []; ?>
+            <div class="fb-person-initials" aria-hidden="true"><?= e(mb_strtoupper(mb_substr($words[0] ?? '', 0, 1) . (count($words) > 1 ? mb_substr(end($words), 0, 1) : ''))) ?></div>
+            <?php if ($can_upload_media) : ?>
+                <a href="<?= e(route(AddNewFact::class, ['tree' => $tree->name(), 'xref' => $record->xref(), 'fact' => 'OBJE'])) ?>"><?= I18N::translate('Add a photo') ?></a>
+            <?php endif ?>
+        <?php endif ?>
     </div>
 
     <div class="fb-person-main">

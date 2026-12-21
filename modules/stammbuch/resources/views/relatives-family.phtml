@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Family;
+use Fisharebest\Webtrees\Gedcom;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddChildToFamilyPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddNewFact;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddSpouseToFamilyPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\ReorderChildrenPage;
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Services\RelationshipService;
+
+/**
+ * One family on the person page: heading (linked to the family), the
+ * marriage in one line, the parents, then the children, each a tile with
+ * role, name and life dates. The person themselves is marked, not linked.
+ * Replaces modules/relatives/family while Stammbuch is the theme.
+ *
+ * @var Family              $family
+ * @var int                 $fam_access_level
+ * @var Individual          $individual
+ * @var string              $label
+ * @var RelationshipService $relationship_service
+ * @var string              $type   FAMC: a family the person is a child in, FAMS: their own
+ */
+
+$tile = static fn (Individual $person, string $state): string => view('_stammbuch_::person-tile', [
+    'person' => $person,
+    'role'   => $relationship_service->getCloseRelationshipName($individual, $person),
+    'self'   => $person === $individual,
+    'state'  => $state,
+]);
+$state = static fn ($fact): string => $fact->isPendingAddition() ? 'new' : ($fact->isPendingDeletion() ? 'old' : '');
+
+$parents = [];
+foreach ($family->facts(['HUSB', 'WIFE'], false, $fam_access_level) as $fact) {
+    if ($fact->target() instanceof Individual) {
+        $parents[] = $tile($fact->target(), $state($fact));
+    }
+}
+$children = [];
+foreach ($family->facts(['CHIL'], false, $fam_access_level) as $fact) {
+    if ($fact->target() instanceof Individual) {
+        $children[] = $tile($fact->target(), $state($fact));
+    }
+}
+$events = [];
+foreach ($family->facts([...Gedcom::MARRIAGE_EVENTS, ...Gedcom::DIVORCE_EVENTS], true) as $fact) {
+    if (!$fact->isPendingDeletion()) {
+        $events[] = implode(' · ', array_filter([e($fact->label()), strip_tags($fact->date()->display()), strip_tags($fact->place()->placeName())]));
+    }
+}
+
+$tree  = $family->tree()->name();
+$back  = $individual->url();
+$own   = $type === 'FAMS';
+$links = [];
+if ($family->canEdit()) {
+    if ($family->husband() === null) {
+        $links[] = [route(AddSpouseToFamilyPage::class, ['tree' => $tree, 'xref' => $family->xref(), 'sex' => 'M', 'url' => $back]), I18N::translate('Add a husband')];
+    }
+    if ($family->wife() === null) {
+        $links[] = [route(AddSpouseToFamilyPage::class, ['tree' => $tree, 'xref' => $family->xref(), 'sex' => 'F', 'url' => $back]), I18N::translate('Add a wife')];
+    }
+    if ($events === []) {
+        $links[] = [route(AddNewFact::class, ['tree' => $tree, 'xref' => $family->xref(), 'fact' => 'MARR']), I18N::translate('Add marriage details')];
+    }
+    $links[] = [route(AddChildToFamilyPage::class, ['tree' => $tree, 'xref' => $family->xref(), 'sex' => 'M', 'url' => $back]), $own ? I18N::translate('Add a son') : I18N::translate('Add a brother')];
+    $links[] = [route(AddChildToFamilyPage::class, ['tree' => $tree, 'xref' => $family->xref(), 'sex' => 'F', 'url' => $back]), $own ? I18N::translate('Add a daughter') : I18N::translate('Add a sister')];
+    $links[] = [route(AddChildToFamilyPage::class, ['tree' => $tree, 'xref' => $family->xref(), 'sex' => 'U', 'url' => $back]), $own ? I18N::translate('Add a child') : I18N::translate('Add a sibling')];
+    if ($family->children()->count() > 1) {
+        $links[] = [route(ReorderChildrenPage::class, ['tree' => $tree, 'xref' => $family->xref(), 'url' => $back]), I18N::translate('Re-order children')];
+    }
+}
+
+?>
+
+<section class="fb-rel-family">
+    <header class="fb-rel-head">
+        <h4 class="fb-rel-title"><a href="<?= e($family->url()) ?>"><?= $label ?></a></h4>
+        <?php foreach ($events as $event) : ?>
+            <p class="fb-rel-event"><?= $event ?></p>
+        <?php endforeach ?>
+    </header>
+
+    <?php if ($parents !== []) : ?>
+        <ul class="fb-rel-people" aria-label="<?= e(I18N::translate('Parents')) ?>"><?= implode('', $parents) ?></ul>
+    <?php endif ?>
+
+    <?php if ($children !== []) : ?>
+        <h5 class="fb-rel-sub"><?= $own ? e(I18N::translate('Children')) : e(I18N::translate('Siblings')) ?></h5>
+        <ul class="fb-rel-people" aria-label="<?= $own ? e(I18N::translate('Children')) : e(I18N::translate('Siblings')) ?>"><?= implode('', $children) ?></ul>
+    <?php endif ?>
+
+    <?php if ($links !== []) : ?>
+        <details class="fb-rel-add">
+            <summary><?= e(I18N::translate('Add to this family')) ?></summary>
+            <ul>
+                <?php foreach ($links as [$url, $text]) : ?>
+                    <li><a href="<?= e($url) ?>"><?= e($text) ?></a></li>
+                <?php endforeach ?>
+            </ul>
+        </details>
+    <?php endif ?>
+</section>

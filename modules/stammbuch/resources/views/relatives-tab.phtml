@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\Family;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddChildToIndividualPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddParentToIndividualPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\AddSpouseToIndividualPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\LinkChildToFamilyPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\LinkSpouseToIndividualPage;
+use Fisharebest\Webtrees\Http\RequestHandlers\ReorderFamiliesPage;
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Services\RelationshipService;
+use Illuminate\Support\Collection;
+
+/**
+ * The person page's "Families": each family the person belongs to, its people
+ * as quiet tiles, and the ways to add someone folded into one "Add" per
+ * family and one for the person (webtrees' own lists them all, always open).
+ * Replaces modules/relatives/tab while Stammbuch is the theme.
+ *
+ * @var bool                   $can_edit
+ * @var int                    $fam_access_level
+ * @var Individual             $individual
+ * @var Collection<int,Family> $parent_families
+ * @var RelationshipService    $relationship_service
+ * @var Collection<int,Family> $spouse_families
+ * @var Collection<int,Family> $step_child_families
+ * @var Collection<int,Family> $step_parent_families
+ */
+
+$tree     = $individual->tree()->name();
+$xref     = $individual->xref();
+$families = [];
+foreach ($parent_families as $family) {
+    $families[] = [$family, 'FAMC', $individual->getChildFamilyLabel($family)];
+}
+foreach ($step_parent_families as $family) {
+    $families[] = [$family, 'FAMC', $individual->getStepFamilyLabel($family)];
+}
+foreach ($spouse_families as $family) {
+    $families[] = [$family, 'FAMS', $individual->getSpouseFamilyLabel($family)];
+}
+foreach ($step_child_families as $family) {
+    $families[] = [$family, 'FAMS', $family->fullName()];
+}
+
+$links = [];
+if ($can_edit) {
+    if ($spouse_families->count() > 1) {
+        $links[] = [route(ReorderFamiliesPage::class, ['tree' => $tree, 'xref' => $xref]), I18N::translate('Re-order families')];
+    }
+    if ($parent_families->isEmpty()) {
+        $links[] = [route(AddParentToIndividualPage::class, ['tree' => $tree, 'xref' => $xref, 'sex' => 'M', 'url' => $individual->url()]), I18N::translate('Add a father')];
+        $links[] = [route(AddParentToIndividualPage::class, ['tree' => $tree, 'xref' => $xref, 'sex' => 'F', 'url' => $individual->url()]), I18N::translate('Add a mother')];
+    }
+    $female  = $individual->sex() === 'F';
+    $links[] = [route(AddSpouseToIndividualPage::class, ['tree' => $tree, 'xref' => $xref, 'url' => $individual->url()]), $female ? I18N::translate('Add a husband') : I18N::translate('Add a wife')];
+    $links[] = [route(LinkSpouseToIndividualPage::class, ['tree' => $tree, 'xref' => $xref]), $female ? I18N::translate('Add a husband using an existing individual') : I18N::translate('Add a wife using an existing individual')];
+    $links[] = [route(AddChildToIndividualPage::class, ['tree' => $tree, 'xref' => $xref, 'sex' => 'U']), I18N::translate('Add a child to create a one-parent family')];
+    $links[] = [route(LinkChildToFamilyPage::class, ['tree' => $tree, 'xref' => $xref]), I18N::translate('Link this individual to an existing family as a child')];
+}
+
+?>
+
+<div class="wt-tab-relatives fb-rel">
+    <?php foreach ($families as [$family, $type, $label]) : ?>
+        <?= view('modules/relatives/family', [
+            'individual'           => $individual,
+            'family'               => $family,
+            'type'                 => $type,
+            'label'                => $label,
+            'fam_access_level'     => $fam_access_level,
+            'relationship_service' => $relationship_service,
+        ]) ?>
+    <?php endforeach ?>
+
+    <?php if ($families === []) : ?>
+        <p class="fb-rel-empty"><?= I18N::translate('No family is known yet.') ?></p>
+    <?php endif ?>
+
+    <?php if ($links !== []) : ?>
+        <details class="fb-rel-add fb-rel-add-person">
+            <summary><?= I18N::translate('Add family members') ?></summary>
+            <ul>
+                <?php foreach ($links as [$url, $text]) : ?>
+                    <li><a href="<?= e($url) ?>"><?= e($text) ?></a></li>
+                <?php endforeach ?>
+            </ul>
+        </details>
+    <?php endif ?>
+</div>
