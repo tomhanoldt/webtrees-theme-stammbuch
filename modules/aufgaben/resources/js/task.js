@@ -14,6 +14,10 @@
   const current = () => RAW.tasks.find(x => x.id === RAW.task);
   const say = text => { $('au-status').textContent = text; };
 
+  // a text with the research repo's references ("@I12@") as links to the people
+  const rich = (text, cls = 'au-pre') => h('p', { class: cls }, ...R.refs(text).map(part => (part.text !== undefined ? part.text
+    : V.names(part.xref) ? h('a', { href: V.personUrl(part.xref) }, V.names(part.xref)) : `@${part.xref}@`)));
+
   /* ---------- header and status ---------- */
 
   function drawHead(task) {
@@ -93,6 +97,7 @@
     if (mail) actions.push(button(t('Open e-mail'), () => { location.href = R.mailto(way); }, true));
     return h('section', { class: 'au-card au-way' },
       h('h2', { class: 'au-h' }, title.replace(/: $/, '')),
+      way.intro ? rich(way.intro, 'au-pre au-way-intro') : null,
       way.to ? h('div', { class: 'au-field' }, h('h3', {}, t('To')), h('p', { class: 'au-pre' }, way.to)) : null,
       way.subject ? h('div', { class: 'au-field' }, h('h3', {}, t('Subject')), h('p', {}, way.subject)) : null,
       way.text ? h('div', { class: 'au-field' }, h('h3', {}, t('Letter')), h('div', { class: 'au-letter' }, way.text)) : null,
@@ -119,10 +124,10 @@
     const files = task.media.map(x => RAW.media[x]).filter(Boolean).flatMap(m => m.files.map(f => ({ ...f, title: f.title || m.title })));
     // replaceChildren would write "null" for a missing part: only the parts there are
     $('au-body').replaceChildren(...[
-      s.intro ? h('section', { class: 'au-card' }, h('p', { class: 'au-pre' }, s.intro)) : null,
-      s.why ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Why it matters')), h('p', { class: 'au-pre' }, s.why)) : null,
+      s.intro ? h('section', { class: 'au-card' }, rich(s.intro)) : null,
+      s.why ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Why it matters')), rich(s.why)) : null,
       ...s.ways.filter((w, i) => i === 0 ? (w.to || w.subject || w.text || w.enclose) : true).map((w, i, all) => wayCard(w, s.ways.indexOf(w), all)),
-      s.after ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Afterwards')), h('p', { class: 'au-pre' }, s.after)) : null,
+      s.after ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Afterwards')), rich(s.after)) : null,
       files.length ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Documents')),
         h('ul', { class: 'au-files' }, ...files.map(f => h('li', {}, h('a', { href: f.full, download: '' }, f.title))))) : null,
     ].filter(Boolean));

@@ -23,13 +23,14 @@
   // data format the research repo writes (in German, like its letters).
   const HEADINGS = { 'Warum': 'why', 'An': 'to', 'Betreff': 'subject', 'Text': 'text', 'Beilegen': 'enclose', 'Danach': 'after', 'Alternativ': 'alternative' };
   const HEADING = new RegExp(`^(${Object.keys(HEADINGS).join('|')}):[ \\t]?(.*)$`);
-  const way = name => ({ name, to: '', subject: '', text: '', enclose: '' });
+  const way = name => ({ name, intro: '', to: '', subject: '', text: '', enclose: '' });
   const tidy = s => s.replace(/^\s*\n/, '').replace(/\s+$/, '');
 
   /**
    * The note in its parts: why, after (for the whole task) and the ways to
    * do it, the main one first, then each "Alternativ: <name>" with its own
-   * address, subject, text and enclosures. Text before any heading: intro.
+   * introduction (text right under that line), address, subject, text and
+   * enclosures. Text before any heading: intro.
    */
   function sections(note) {
     const out = { intro: '', why: '', after: '', ways: [way('')] };
@@ -46,11 +47,26 @@
       flush();
       const key = HEADINGS[m[1]];
       const current = out.ways[out.ways.length - 1];
-      if (key === 'alternative') { out.ways.push(way(m[2].trim())); target = null; buffer = []; continue; }
+      // text right under "Alternativ: <name>" introduces that way (not the task: that would
+      // overwrite the task's introduction)
+      if (key === 'alternative') { out.ways.push(way(m[2].trim())); target = [out.ways[out.ways.length - 1], 'intro']; continue; }
       target = key === 'why' || key === 'after' ? [out, key] : [current, key];
       buffer.push(m[2]);
     }
     flush();
+    return out;
+  }
+
+  // "@I12@" (person), "@F3@" (family), "@S2@" (source) in a text: the research repo's references
+  function refs(text) {
+    const out = [];
+    let at = 0;
+    for (const m of String(text || '').matchAll(/@([A-Z]+\d+)@/g)) {
+      if (m.index > at) out.push({ text: text.slice(at, m.index) });
+      out.push({ xref: m[1] });
+      at = m.index + m[0].length;
+    }
+    if (at < String(text || '').length) out.push({ text: text.slice(at) });
     return out;
   }
 
@@ -168,5 +184,5 @@
     return true;
   }
 
-  return { KINDS, kindOf, sections, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, lines, lineOf, matches };
+  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, lines, lineOf, matches };
 });

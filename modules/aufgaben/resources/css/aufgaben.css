@@ -155,6 +155,8 @@
 .au-field + .au-field { margin-top: 14px; }
 .au-field p { margin: 0; }
 .au-pre { white-space: pre-line; margin: 0; }
+.au-pre a { color: var(--au-accent); }
+.au-way-intro { margin: -4px 0 12px; color: var(--au-muted); }
 .au-letter {
   padding: 16px 18px; white-space: pre-wrap; line-height: 1.6;
   background: var(--au-surface-2); border-radius: var(--au-radius-sm);

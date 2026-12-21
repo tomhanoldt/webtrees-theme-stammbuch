@@ -196,7 +196,10 @@ e-mail address), `Betreff:`, `Text:` (the finished letter, line breaks kept, may
 languages), `Beilegen:` (what to enclose), `Danach:` (what happens with the answer). Text before
 the first heading is shown as an introduction. Alternatives: each `Alternativ: <name>` line starts
 another way to the same information, with its own `An:`, `Betreff:`, `Text:`, `Beilegen:` (the
-parts until the next `Alternativ:`); `Warum:` and `Danach:` always belong to the whole task. Use
+parts until the next `Alternativ:`; text right under the `Alternativ:` line introduces that way);
+`Warum:` and `Danach:` always belong to the whole task. References like `@I12@` in the texts
+become links to the person (keep them out of the letters: those go to archives). Notes for the
+research itself (file paths, working notes) do not belong in the NOTE: the family reads it. Use
 CONT for line breaks (CONC only splits long lines). Example with the demo family:
 
 ```
