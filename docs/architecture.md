@@ -73,6 +73,10 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   of the world fits under it. Person column and list can be hidden (remembered in localStorage),
   and the whole chart can go full screen.
 
+With the siblings off, the "Umfeld" switch keeps the rest of the family on the map, faint (people
+and their lines), around the strong direct line: one sees how the family goes on around the
+anchor, also in later generations. Both switches are remembered per browser.
+
 A time ruler above the map, in the gap under the page's menu (`#lupe-ruler`, inside the map
 under the toolbar in full screen), moves with both views: a tick every ten years, the fifties
 bigger, the centuries labelled with a faint line down the map. The columns are generations, so

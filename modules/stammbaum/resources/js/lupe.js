@@ -74,7 +74,17 @@
   // The siblings switch: off, the map shows only the anchor's direct line
   // with partners (G.directLine); `net` is the part of the family on the map.
   let siblings = store.get('lupe.siblings') !== '0';
-  const netFor = id => siblings ? model : G.restrict(model, G.directLine(model, id));
+  // The surroundings switch (only with siblings off): the rest of the family
+  // stays on the map, faint, so the anchor's line is clear and one still
+  // sees how the family goes on around it (AROUND: the faint ones).
+  let surround = store.get('lupe.surround') === '1';
+  const netFor = id => siblings || surround ? model : G.restrict(model, G.directLine(model, id));
+  const aroundFor = id => {
+    if (siblings || !surround) return new Set();
+    const line = G.directLine(model, id);
+    return new Set([...model.people.keys()].filter(x => !line.has(x)));
+  };
+  let AROUND = aroundFor(anchor);
   let net = netFor(anchor);
   let A = G.analyse(net, anchor);
   // Rest positions: the layout around the anchor, computed once per anchor.
@@ -274,7 +284,8 @@
     const outP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x + CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
     const inP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x - CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
     const active = id => id === focus || id === hover;
-    const dimmed = id => matches !== null && !matches.has(id);
+    const dimmed = id => (matches !== null && !matches.has(id)) || AROUND.has(id);
+    const faint = (...ids) => ids.some(i => AROUND.has(i));
     const reach = Math.min(w, hgt) * 0.6; // edges much longer than this fade out
 
     const cold = sv('g'), hot = sv('g'), dots = sv('g');
@@ -291,7 +302,7 @@
         ? `M${a.x},${a.y} V${b.y - sy * r} Q${a.x},${b.y} ${a.x + sx * r},${b.y} H${b.x}`
         : `M${a.x},${a.y} H${b.x - sx * r} Q${b.x},${a.y} ${b.x},${a.y + sy * r} V${b.y}`;
     };
-    const link = (a, b, st, isHot, width, shape) => {
+    const link = (a, b, st, isHot, width, shape, quiet = false) => {
       const near = mode === 'tree' ? clamp(zoom, 0.6, 1.2) : Math.min(Math.max(a.k, b.k), 1.2);
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       const fade = isHot ? 1 : 1 / (1 + (len / reach) ** 2);
@@ -301,7 +312,7 @@
         class: 'edge', d,
         stroke: st.color, 'stroke-dasharray': st.dash || false,
         'stroke-width': ((isHot ? 2.4 : 1.4) * near * width).toFixed(2),
-        'stroke-opacity': (isHot ? 0.95 : 0.42 * near * fade).toFixed(3),
+        'stroke-opacity': ((isHot ? 0.95 : 0.42 * near * fade) * (quiet ? 0.35 : 1)).toFixed(3),
       }));
     };
 
@@ -337,7 +348,7 @@
 
       if (!f.kids.length) {
         if (vp.length === 2 && onPath(vp[0], vp[1])) link(outP(vp[0]), outP(vp[1]), PATH, true, 1.4);
-        else if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8);
+        else if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8, undefined, faint(...vp));
         else if (vp.length === 1 && hp.length) stub(outP(vp[0]), towards(hp, outP(vp[0]), 0.1), P.get(vp[0]).k);
         continue;
       }
@@ -371,13 +382,13 @@
       const line = (pid, cid) => G.onLine(A.lineage, pid, cid);
       for (const pid of vp) {
         if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4, 'toHub');
-        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8, 'toHub');
+        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8, 'toHub', faint(pid) || f.kids.every(c => AROUND.has(c)));
       }
       for (const cid of vk) {
         const child = people.get(cid);
         const st = statusOf(child.famc === f.id ? child.status : '');
         if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4, 'fromHub');
-        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1, 'fromHub');
+        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1, 'fromHub', faint(cid));
       }
       if (hk.length) stub(hub, towards(hk, hub, 80), k);
       if (hp.length) stub(hub, towards(hp, hub, -80), k);
@@ -651,6 +662,7 @@
   // Everything measured from the anchor, after it or the siblings switch changed.
   function rebuild() {
     net = netFor(anchor);
+    AROUND = aroundFor(anchor);
     relCache.clear();
     A = G.analyse(net, anchor);
     YEARS = G.columnYears(net, A.gen, { step: 1 });
@@ -1095,12 +1107,22 @@
   $('lupe-zoom-in').addEventListener('click', () => zoomBy(1 / 1.4));
   $('lupe-zoom-out').addEventListener('click', () => zoomBy(1.4));
 
-  const siblingsBtn = $('lupe-siblings');
+  const siblingsBtn = $('lupe-siblings'), aroundBtn = $('lupe-around');
+  // the surroundings only mean something while the siblings are off
+  const syncAround = () => { aroundBtn.hidden = siblings; aroundBtn.setAttribute('aria-pressed', String(surround)); };
   siblingsBtn.setAttribute('aria-pressed', String(siblings));
+  syncAround();
   siblingsBtn.addEventListener('click', () => {
     siblings = !siblings;
     siblingsBtn.setAttribute('aria-pressed', String(siblings));
     store.set('lupe.siblings', siblings ? '1' : '0');
+    syncAround();
+    rebuild();
+  });
+  aroundBtn.addEventListener('click', () => {
+    surround = !surround;
+    store.set('lupe.surround', surround ? '1' : '0');
+    syncAround();
     rebuild();
   });
 
