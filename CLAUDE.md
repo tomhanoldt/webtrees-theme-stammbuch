@@ -42,7 +42,9 @@ webtrees-theme-m/              ← this repo
 - Pages answer while you type or click: no form-and-submit. New pages get their own module with a
   top-level menu entry.
 - Everything built from person data goes through text-only DOM helpers (`h()`), never innerHTML.
-- Every commit: `Co-Authored-By:` trailer naming the exact model.
+- Commits as `Tom Hanoldt <monotom@gmail.com>` (set in the repo's git config), with a
+  `Co-Authored-By:` trailer naming the exact model. No real names, places or data in code, tests
+  or docs: the repo may become public.
 
 ## Design
 
