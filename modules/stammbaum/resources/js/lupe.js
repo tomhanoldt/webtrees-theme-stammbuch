@@ -1104,6 +1104,66 @@
     rebuild();
   });
 
+  /* ---------- save the view as a picture ---------- */
+
+  // the look that comes from lupe.css, written onto a copy of each element,
+  // so the picture looks like the screen without the page's style sheets
+  const LOOK = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap',
+    'stroke-linejoin', 'opacity', 'font-family', 'font-size', 'font-weight', 'letter-spacing', 'paint-order', 'display', 'visibility'];
+  function standalone(svgEl, width, height) {
+    const copy = svgEl.cloneNode(true);
+    const from = [svgEl, ...svgEl.querySelectorAll('*')], to = [copy, ...copy.querySelectorAll('*')];
+    from.forEach((el, i) => {
+      const css = getComputedStyle(el);
+      to[i].setAttribute('style', LOOK.map(p => `${p}:${css.getPropertyValue(p)}`).join(';'));
+    });
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('width', width);
+    copy.setAttribute('height', height);
+    copy.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    return new XMLSerializer().serializeToString(copy);
+  }
+  const loadImage = svgText => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+  });
+
+  // the map as it is now, the time ruler above it, twice the screen's resolution
+  async function savePicture() {
+    const w = svg.clientWidth, hgt = svg.clientHeight, scale = 2;
+    const rulerBox = rulerSvg.getBoundingClientRect();
+    const rulerH = rulerSvg.classList.contains('is-inside') ? 0 : rulerBox.height;
+    const shift = stage.getBoundingClientRect().left - rulerBox.left;
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = (hgt + rulerH) * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.fillStyle = getComputedStyle(rootEl).getPropertyValue('--lupe-bg').trim() || '#f3f4f6';
+    ctx.fillRect(0, 0, w, hgt + rulerH);
+    if (rulerH) ctx.drawImage(await loadImage(standalone(rulerSvg, rulerBox.width, rulerH)), -shift, 0);
+    ctx.drawImage(await loadImage(standalone(svg, w, hgt)), 0, rulerH);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const link = h('a', { href: URL.createObjectURL(blob), download: G.pictureName(net.people.get(focus)?.label || '', mode, new Date()) });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  // a short note in the map, read out by screen readers too
+  let noteTimer = 0;
+  function note(text) {
+    const el = $('lupe-note');
+    el.textContent = text;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+  $('lupe-picture').addEventListener('click', () => {
+    savePicture().then(() => note(t('Picture saved.')), () => note(t('The picture could not be made.')));
+  });
+
   const full = $('lupe-fullscreen');
   if (!rootEl.requestFullscreen) full.hidden = true;
   full.addEventListener('click', () => {

@@ -54,44 +54,52 @@ use Fisharebest\Webtrees\View;
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg>
             <span class="visually-hidden"><?= e(I18N::translate('Back to the anchor')) ?></span>
         </button>
-        <?php /* Two views of the same map; lupe.js switches without reloading. */ ?>
-        <fieldset class="lupe-views">
-            <legend class="visually-hidden"><?= e(I18N::translate('View')) ?></legend>
-            <label title="<?= e(I18N::translate('Cards on a plane, zoom and move freely')) ?>">
-                <input type="radio" name="lupe-view" value="tree">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="6" height="4" rx="1"/><rect x="11.5" y="13" width="6" height="4" rx="1"/><rect x="11.5" y="3" width="6" height="4" rx="1"/><path d="M8.5 5h3M10 5v10h1.5"/></svg>
-                <span><?= e(I18N::translate('Tree')) ?></span>
-            </label>
-            <label title="<?= e(I18N::translate('The person in the middle large, the family around them')) ?>">
-                <input type="radio" name="lupe-view" value="lens">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l5 5"/></svg>
-                <span><?= e(I18N::translate('Lens')) ?></span>
-            </label>
-        </fieldset>
         <div class="lupe-hint" id="lupe-hint" aria-hidden="true"
             data-tree="<?= e(I18N::translate('drag · click · double-click = anchor · pinch or Ctrl+wheel = zoom')) ?>"
             data-lens="<?= e(I18N::translate('drag · click · double-click = anchor · pinch = zoom')) ?>"></div>
-        <div class="lupe-tools" role="toolbar" aria-label="<?= e(I18N::translate('View')) ?>">
-            <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="true" title="<?= e(I18N::translate('Show or hide the siblings of the direct line')) ?>">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="13.5" cy="7.5" r="2"/><path d="M2.5 16c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5M12 11.6c.5-.1 1-.1 1.5-.1 2.2 0 4 1.7 4 4"/></svg>
-                <span><?= e(I18N::translate('Siblings')) ?></span>
-            </button>
-            <span class="lupe-tools-sep" aria-hidden="true"></span>
-            <button type="button" class="lupe-tool" id="lupe-zoom-out" title="<?= e(I18N::translate('Show more people (zoom out)')) ?>">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
-                <span class="visually-hidden"><?= e(I18N::translate('Reduce')) ?></span>
-            </button>
-            <button type="button" class="lupe-tool" id="lupe-zoom-in" title="<?= e(I18N::translate('Closer (zoom in)')) ?>">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg>
-                <span class="visually-hidden"><?= e(I18N::translate('Enlarge')) ?></span>
-            </button>
-            <span class="lupe-tools-sep" aria-hidden="true"></span>
-            <button type="button" class="lupe-tool" id="lupe-fullscreen" aria-pressed="false" title="<?= e(I18N::translate('Full screen')) ?>">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
-                <span class="visually-hidden"><?= e(I18N::translate('Full screen')) ?></span>
-            </button>
+        <?php /* the view switch and the tools in one row, so they never overlap */ ?>
+        <div class="lupe-bar">
+            <?php /* Two views of the same map; lupe.js switches without reloading. */ ?>
+            <fieldset class="lupe-views">
+                <legend class="visually-hidden"><?= e(I18N::translate('View')) ?></legend>
+                <label title="<?= e(I18N::translate('Cards on a plane, zoom and move freely')) ?>">
+                    <input type="radio" name="lupe-view" value="tree">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="6" height="4" rx="1"/><rect x="11.5" y="13" width="6" height="4" rx="1"/><rect x="11.5" y="3" width="6" height="4" rx="1"/><path d="M8.5 5h3M10 5v10h1.5"/></svg>
+                    <span><?= e(I18N::translate('Tree')) ?></span>
+                </label>
+                <label title="<?= e(I18N::translate('The person in the middle large, the family around them')) ?>">
+                    <input type="radio" name="lupe-view" value="lens">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l5 5"/></svg>
+                    <span><?= e(I18N::translate('Lens')) ?></span>
+                </label>
+            </fieldset>
+            <div class="lupe-tools" role="toolbar" aria-label="<?= e(I18N::translate('View')) ?>">
+                <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="true" title="<?= e(I18N::translate('Show or hide the siblings of the direct line')) ?>">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="13.5" cy="7.5" r="2"/><path d="M2.5 16c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5M12 11.6c.5-.1 1-.1 1.5-.1 2.2 0 4 1.7 4 4"/></svg>
+                    <span><?= e(I18N::translate('Siblings')) ?></span>
+                </button>
+                <span class="lupe-tools-sep" aria-hidden="true"></span>
+                <button type="button" class="lupe-tool" id="lupe-zoom-out" title="<?= e(I18N::translate('Show more people (zoom out)')) ?>">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
+                    <span class="visually-hidden"><?= e(I18N::translate('Reduce')) ?></span>
+                </button>
+                <button type="button" class="lupe-tool" id="lupe-zoom-in" title="<?= e(I18N::translate('Closer (zoom in)')) ?>">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10"/></svg>
+                    <span class="visually-hidden"><?= e(I18N::translate('Enlarge')) ?></span>
+                </button>
+                <span class="lupe-tools-sep" aria-hidden="true"></span>
+                <button type="button" class="lupe-tool" id="lupe-picture" title="<?= e(I18N::translate('Save as picture')) ?>">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h3l1.5-2h5L14 6.5h3v9H3z"/><circle cx="10" cy="11" r="3"/></svg>
+                    <span class="visually-hidden"><?= e(I18N::translate('Save as picture')) ?></span>
+                </button>
+                <button type="button" class="lupe-tool" id="lupe-fullscreen" aria-pressed="false" title="<?= e(I18N::translate('Full screen')) ?>">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+                    <span class="visually-hidden"><?= e(I18N::translate('Full screen')) ?></span>
+                </button>
+            </div>
         </div>
         <div class="lupe-pop" id="lupe-pop" role="tooltip" hidden></div>
+        <p class="lupe-note" id="lupe-note" role="status" aria-live="polite"></p>
     </div>
 
     <aside class="lupe-side" id="lupe-side" aria-label="<?= e(I18N::translate('People and filters')) ?>">

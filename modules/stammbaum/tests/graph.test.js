@@ -838,3 +838,12 @@ test('timeRuler: crowded decades are left out, fifties and centuries stay; years
   assert.deepEqual(G.timeRuler([]), []);
   assert.deepEqual(G.timeRuler([{ x: 0, year: 1900 }]), []);
 });
+
+test('pictureName: the view, the person and the day, safe for any file system', () => {
+  const day = new Date(2026, 11, 21);
+  assert.equal(G.pictureName('Anna Müller-Beispiel', 'tree', day), 'stammbaum-anna-mueller-beispiel-2026-12-21.png');
+  assert.equal(G.pictureName('Jean-Luc O’Brien', 'lens', day), 'lupe-jean-luc-obrien-2026-12-21.png');
+  assert.equal(G.pictureName('Ærø Straße', 'tree', day), 'stammbaum-aero-strasse-2026-12-21.png');
+  assert.equal(G.pictureName('', 'tree', day), 'stammbaum-2026-12-21.png');
+  assert.equal(G.pictureName('… / ?', 'lens', day), 'lupe-2026-12-21.png');
+});

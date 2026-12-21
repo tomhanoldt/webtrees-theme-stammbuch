@@ -1026,9 +1026,27 @@
     return ticks;
   }
 
+  /**
+   * The file name of a saved picture of the map: the view (stammbaum or
+   * lupe), the person in the middle, the day; ASCII only, so it is safe on
+   * every system ("Anna Mueller" for Anna Müller).
+   */
+  function pictureName(label, view, day) {
+    const slug = String(label || '')
+      .replace(/\u00e4/g, 'ae').replace(/\u00f6/g, 'oe').replace(/\u00fc/g, 'ue')
+      .replace(/\u00c4/g, 'Ae').replace(/\u00d6/g, 'Oe').replace(/\u00dc/g, 'Ue')
+      .replace(/\u00df/g, 'ss').replace(/\u00e6/g, 'ae').replace(/\u00c6/g, 'Ae').replace(/\u00f8/g, 'o').replace(/\u00d8/g, 'O')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/['\u2019]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const pad = n => String(n).padStart(2, '0');
+    const date = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+    return [view === 'lens' ? 'lupe' : 'stammbaum', slug, date].filter(Boolean).join('-') + '.png';
+  }
+
   /* ---------- filter & list ---------- */
 
-  const normalize = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u00df/g, 'ss').toLowerCase();
+  const normalize = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00df/g, 'ss').toLowerCase();
 
   const sourceClass = p => {
     switch (bestQuay(p)) {
@@ -1103,7 +1121,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });

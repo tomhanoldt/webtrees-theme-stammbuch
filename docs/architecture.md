@@ -100,8 +100,7 @@ pictures; the header search lands here too, as module middleware on webtrees' Se
 an XREF still opens its record, and suggests people while typing: `header-search.js`, added to
 every page through `ModuleGlobalInterface::bodyContent()`, loads the names once from
 `getNamesAction()` (through GraphExtractor) and ranks them with `suggest.js`, which forgives
-umlauts written out, unfinished words and small typos) · Gedenktage (`modules/gedenktage/`: anniversaries a year ahead, from `stats.js`
-`anniversaries()`) · Aufgaben (`modules/aufgaben/`, below) · Statistik · Familienbücher. The person panel of the Stammbaum names how someone is
+umlauts written out, unfinished words and small typos; its tabs People, Pictures and Anniversaries: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`; its old address leads there, it has no menu entry of its own) · Aufgaben (`modules/aufgaben/`, below) · Statistik · Familienbücher. The person panel of the Stammbaum names how someone is
 related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
 the map, in place of webtrees' relationships chart.
 
