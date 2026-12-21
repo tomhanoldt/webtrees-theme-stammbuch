@@ -124,7 +124,12 @@ Stores and shows the books the research repo makes (interface and rules: `docs/o
 picture, ZIP), all behind login, and decides who may read which book (`maySee`: own linked person
 or manager). Chapters are rendered server-side with webtrees' markdown renderer (raw HTML escaped,
 @XREF@ linked); `resources/js/buch-core.js` (tested) turns K<n>/METHODIK into note links and gives
-headings anchors, `buch.js` builds the contents and the map with webtrees' Leaflet.
+headings anchors; it also reads `orte.geojson` (points with chapter number, bundled by place, the
+legend, the points of one chapter) and knows the two lines the book format marks. `buch.js` builds
+the contents, the map of the book with numbered markers and a legend, a small map per chapter
+(drawn when it comes near the window), the chapter openings, captions and "read on" links, all
+with webtrees' Leaflet and text-only DOM. `tests/demo-buch/` is a book in the current format with
+a made-up family.
 
 ## Aufgaben (`modules/aufgaben/`)
 

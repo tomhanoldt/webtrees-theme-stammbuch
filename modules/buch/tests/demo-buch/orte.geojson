@@ -1,0 +1,117 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.31,
+     52.02
+    ]
+   },
+   "properties": {
+    "nummer": 2,
+    "name": "2 · Rosenau 1871",
+    "kapitel": "02-rosenau.md",
+    "text": "Anna Vogel wird als Tochter des Schmieds getauft."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.74,
+     51.93
+    ]
+   },
+   "properties": {
+    "nummer": 3,
+    "name": "3 · Eichental 1902",
+    "kapitel": "03-eichental.md",
+    "text": "Paul Becker übernimmt die Mühle am Bach."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.42,
+     52.21
+    ]
+   },
+   "properties": {
+    "nummer": 3,
+    "name": "3 · Lindenberg 1910",
+    "kapitel": "03-eichental.md",
+    "text": "Die Familie zieht um, als das Wasser nicht mehr reicht."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.98,
+     51.71
+    ]
+   },
+   "properties": {
+    "nummer": 4,
+    "name": "4 · Mühlbach 1919",
+    "kapitel": "04-muehlbach.md",
+    "text": "Karl Becker baut das Wehr neu."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.74,
+     51.93
+    ]
+   },
+   "properties": {
+    "nummer": 5,
+    "name": "5 · Eichental 1946",
+    "kapitel": "05-heimkehr.md",
+    "text": "Karl Becker kehrt in das Haus seines Vaters zurück."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.74,
+     51.93
+    ]
+   },
+   "properties": {
+    "nummer": 7,
+    "name": "7 · Eichental heute",
+    "kapitel": "07-unterwegs.md",
+    "text": "Die Mühle steht noch, heute ein Wohnhaus."
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.31,
+     52.02
+    ]
+   },
+   "properties": {
+    "nummer": 7,
+    "name": "7 · Rosenau heute",
+    "kapitel": "07-unterwegs.md",
+    "text": "Die Kirche ist tagsüber offen."
+   }
+  }
+ ]
+}

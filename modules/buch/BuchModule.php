@@ -297,7 +297,7 @@ class BuchModule extends AbstractModule implements ModuleCustomInterface, Module
             foreach (scandir($dir) ?: [] as $file) {
                 // 00-personenkreis.md is the research repo's working list, not part of the book
                 if (preg_match(self::CHAPTER, $file) === 1 && !str_starts_with($file, '00')) {
-                    $chapters[] = $this->chapter($tree, $xref, $version, (string) file_get_contents($dir . $file), count($chapters) + 1);
+                    $chapters[] = ['file' => $file, 'html' => $this->chapter($tree, $xref, $version, (string) file_get_contents($dir . $file), count($chapters) + 1)];
                 }
             }
         }
