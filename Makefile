@@ -32,7 +32,17 @@ setup: ## Create .env from .env.example (if missing) and the data directory
 .PHONY: up
 up: setup ## Start webtrees (port from .env, 8082)
 	$(DC) up -d --remove-orphans
+	@$(MAKE) --no-print-directory mounts-check
 	@echo "Theme dev: http://localhost:$$(grep '^WEBTREES_PORT=' .env 2>/dev/null | cut -d= -f2 || echo 8081)"
+
+# Docker Desktop sometimes mounts a module folder empty (after a restart, or after another container
+# used the same folder); webtrees then silently runs without that module. Fix: make down && make up.
+.PHONY: mounts-check
+mounts-check: ## Check that every module folder is mounted with its files
+	@for m in modules/*/; do m=$$(basename "$$m"); \
+		n=$$($(DC) exec -T webtrees sh -c "ls /var/www/webtrees/modules_v4/$$m 2>/dev/null | wc -l" | tr -d ' '); \
+		[ "$$n" -gt 0 ] || { echo "ERROR: modules/$$m is mounted empty; run make down && make up" >&2; exit 1; }; \
+	done
 
 .PHONY: down
 down: ## Stop the dev server

@@ -368,11 +368,11 @@
       if (n.private) g.append(sv('circle', { r: r * 0.34, fill: 'var(--lupe-muted)', 'fill-opacity': 0.75 }));
 
       if (p.k > K_LABEL && !dim) {
-        g.append(sv('text', { class: 'n-name', x: r + 9, y: 4 * p.k, 'font-size': (14 * p.k).toFixed(1), 'fill-opacity': op.toFixed(3) }, n.label));
+        g.append(sv('text', { class: 'n-name n-halo', x: r + 9, y: 4 * p.k, 'font-size': (14 * p.k).toFixed(1), 'fill-opacity': op.toFixed(3) }, n.label));
         if (p.k > K_SUB) {
           const sub = [G.lifespan(n), n.occupation ? n.occupation.split(';')[0] : ''].filter(Boolean).join(' · ');
-          if (sub) g.append(sv('text', { class: 'n-sub', x: r + 9, y: 19 * p.k, 'font-size': (10.5 * p.k).toFixed(1), 'fill-opacity': (op * 0.9).toFixed(3) }, sub.length > 42 ? sub.slice(0, 41) + '…' : sub));
-          g.append(sv('text', { class: 'n-conf', x: r + 9, y: -9 * p.k, 'font-size': (9.5 * p.k).toFixed(1), fill: confVar(c), 'fill-opacity': 0.85 }, pct(c)));
+          if (sub) g.append(sv('text', { class: 'n-sub n-halo', x: r + 9, y: 19 * p.k, 'font-size': (10.5 * p.k).toFixed(1), 'fill-opacity': (op * 0.9).toFixed(3) }, sub.length > 42 ? sub.slice(0, 41) + '…' : sub));
+          g.append(sv('text', { class: 'n-conf n-halo', x: r + 9, y: -9 * p.k, 'font-size': (9.5 * p.k).toFixed(1), fill: confVar(c), 'fill-opacity': 0.85 }, pct(c)));
         }
       }
       nodes.append(g);

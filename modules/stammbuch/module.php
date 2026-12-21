@@ -6,6 +6,8 @@ namespace Stammbuch;
 
 use Aufgaben\AufgabenModule;
 use Fisharebest\Webtrees\Auth;
+use Aura\Router\Route;
+use Fisharebest\Webtrees\Http\RequestHandlers\HomePage;
 use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Menu;
@@ -18,8 +20,14 @@ use Fisharebest\Webtrees\Module\ModuleThemeInterface;
 use Fisharebest\Webtrees\Module\ModuleThemeTrait;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Services\ModuleService;
+use Fisharebest\Webtrees\Services\TreeService;
+use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\View;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 use function array_filter;
 use function array_values;
@@ -28,6 +36,7 @@ use function file_get_contents;
 use function is_array;
 use function is_file;
 use function json_decode;
+use function redirect;
 use function route;
 use function strtolower;
 use function substr;
@@ -37,7 +46,7 @@ use function substr;
  * menu entry, "Start" (the tree's home page); the other entries come from the
  * Stammbaum, Personen, Gedenktage and Familie in Zahlen modules.
  */
-class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface
+class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface, MiddlewareInterface
 {
     use ModuleCustomTrait;
     use ModuleThemeTrait;
@@ -55,7 +64,8 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
 
     /**
      * The header's right side: the languages and one "Account" menu with the
-     * user's tasks, pending changes (moderators), pages and signing out
+     * user's tasks, pending changes (moderators), their person, account,
+     * the control panel (administrators) and signing out
      * (webtrees: "My pages" and "Sign out" side by side, and a theme switcher,
      * which this site does not offer). Signed out: languages and signing in.
      *
@@ -67,13 +77,37 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
             return array_values(array_filter([$this->menuLanguages(), $this->menuLogin()]));
         }
 
-        $pages   = $tree instanceof Tree ? $this->menuMyPages($tree)?->getSubmenus() ?? [] : [$this->menuMyAccount($tree)];
+        // the user's person, account and (for administrators) the control panel; not webtrees'
+        // "My page" with its own blocks: everyone starts on the tree's home page (process())
+        $pages   = $tree instanceof Tree
+            ? [$this->menuMyIndividualRecord($tree), $this->menuMyAccount($tree), $this->menuControlPanel($tree)]
+            : [$this->menuMyAccount($tree)];
         // the user's research tasks first, when the Aufgaben module is there (modules/aufgaben)
         $tasks   = Registry::container()->get(ModuleService::class)->findByName('_aufgaben_');
         $mine    = $tree instanceof Tree && $tasks instanceof AufgabenModule ? $tasks->accountMenu($tree) : null;
         $account = new Menu(I18N::translate('Your account'), '#', 'menu-mymenu', [], array_values(array_filter([$mine, $this->menuPendingChanges($tree), ...$pages, $this->menuLogout()])));
 
         return array_values(array_filter([$this->menuLanguages(), $account]));
+    }
+
+    /**
+     * Signed in, webtrees sends everyone from the site's address (and after
+     * signing in) to "My page" with its own blocks. Here everyone starts on the
+     * tree's home page instead: the tasks and the family at a glance.
+     */
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $route = $request->getAttribute('route');
+        if ($route instanceof Route && $route->name === HomePage::class && Auth::check()) {
+            // the same tree webtrees would pick
+            $trees = Registry::container()->get(TreeService::class)->all();
+            $tree  = $trees->get(Site::getPreference('DEFAULT_GEDCOM')) ?? $trees->first();
+            if ($tree instanceof Tree) {
+                return redirect(route(TreePage::class, ['tree' => $tree->name()]));
+            }
+        }
+
+        return $handler->handle($request);
     }
 
     /**
@@ -86,6 +120,11 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
         foreach (['individual-page', 'individual-page-tabs', 'individual-page-sidebars'] as $view) {
             View::registerCustomView('::' . $view, $this->name() . '::' . $view);
         }
+        // the person page's "Families"
+        View::registerCustomView('::modules/relatives/tab', $this->name() . '::relatives-tab');
+        View::registerCustomView('::modules/relatives/family', $this->name() . '::relatives-family');
+        // the family page: tiles instead of the small pedigree chart
+        View::registerCustomView('::family-page', $this->name() . '::family-page');
     }
 
     public function title(): string

@@ -35,8 +35,8 @@ use Fisharebest\Webtrees\View;
                     <tr>
                         <th scope="row"><a href="<?= e($b['url']) ?>"><?= e($b['name']) ?></a> <span class="bk-xref"><?= e($b['xref']) ?></span></th>
                         <td><?= e((string) $b['count']) ?></td>
-                        <td><?= e($b['datum']) ?> <span class="bk-xref"><?= e($b['latest']) ?></span></td>
-                        <td><code><?= e($b['stand']) ?></code></td>
+                        <td><?= e($b['datum']) ?></td>
+                        <td><span class="bk-stand"><?= e($b['stand']) ?></span></td>
                     </tr>
                 <?php endforeach ?>
             </tbody>

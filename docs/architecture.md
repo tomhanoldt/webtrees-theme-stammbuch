@@ -14,7 +14,14 @@ The search is a magnifier whose field slides out to the left over the menu (`hea
 open, the magnifier searches and an × closes and clears it, Escape or leaving the field closes it.
 `userMenu()` puts the user's pages and "Sign out" into one "Account" menu (English text
 "Your account"), next to the languages; there is no theme switcher. The person page's section
-links scroll smoothly; a section without data is greyed out but stays open, to add something.
+links scroll smoothly (unless the system asks for reduced motion) and wrap instead of scrolling
+out of sight; a section without data is greyed out but stays open, to add something. Its
+"Families" (`views/relatives-tab.phtml`, `relatives-family.phtml`) and the family page
+(`views/family-page.phtml`) show people as tiles (`views/person-tile.phtml`: role, name, life
+dates, colour by sex, the person themselves marked); the ways to add someone are folded into one
+"add" per family. Without a picture the header shows the initials. Signed in, the site's address
+leads to the tree's home page, not webtrees' "My page" (`process()`, a middleware); the account
+menu has no "My page" or block editing.
 
 ## Stammbaum (`modules/stammbaum/`)
 

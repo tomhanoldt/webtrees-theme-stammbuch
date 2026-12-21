@@ -19,6 +19,10 @@ about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/archit
   `data/places/` and runs webtrees' own place import (the one behind Verwaltung → Ortsdaten →
   Importieren, "add and update") as an administrator (`tools/orte-import.php`); it prints
   "locations updated: n, locations added: m" and can be repeated.
+- Docker Desktop sometimes mounts a module folder empty (after a restart, or after another
+  container used the same folder): webtrees then runs without that module (menu entry gone,
+  its pages redirect home). `make up` checks this (`make mounts-check`); the fix is
+  `make down && make up`.
 - Settings live in `data/webtrees.sqlite`, not in git. Prefer webtrees' CLI:
   `docker compose exec -T -u www-data webtrees php index.php <command>` (`site-setting`,
   `tree-setting`, `user`, `user-setting`, `user-tree-setting`, `list` for all). Module on/off has no
@@ -35,6 +39,7 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests) |
 | Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _buch_ _aufgaben_` |
 | Home page | `wt_block` (gedcom_id 1) | main column: `_aufgaben_` (order 0, "Was du für die Familie tun kannst"), `_zahlen_` (order 1) |
+| Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |

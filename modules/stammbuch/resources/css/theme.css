@@ -1056,21 +1056,24 @@ table.dataTable > tfoot > tr > * {
     }
 }
 
+/* every section in view: the links wrap instead of scrolling out of sight;
+ * they stay at the top while reading from tablets up (on phones the rows
+ * would take too much of the screen) */
 .wt-stack-nav {
-    position: sticky;
-    top: 0;
-    z-index: 5;
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.6rem 0;
     margin-bottom: 1rem;
     background: var(--fb-bg);
-    overflow-x: auto;
-    scrollbar-width: none;
 }
 
-.wt-stack-nav::-webkit-scrollbar {
-    display: none;
+@media (min-width: 768px) {
+    .wt-stack-nav {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+    }
 }
 
 .wt-stack-link {
@@ -1165,6 +1168,28 @@ table.dataTable > tfoot > tr > * {
     border-radius: var(--fb-radius);
     background: var(--fb-surface-2);
     box-shadow: var(--fb-shadow-1);
+}
+
+.fb-person-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 96px;
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--fb-primary);
+    background: var(--fb-primary-soft);
+    border-radius: 999px;
+}
+
+.fb-person-m .fb-person-initials {
+    color: var(--fb-male);
+}
+
+.fb-person-f .fb-person-initials {
+    color: var(--fb-female);
 }
 
 .fb-person-portrait a:not(.gallery) {
@@ -1272,14 +1297,7 @@ table.dataTable > tfoot > tr > * {
     }
 }
 
-/* Without a portrait the header text takes the whole width. */
-.fb-person:not(:has(.fb-person-portrait img, .fb-person-portrait .img-thumbnail)) {
-    grid-template-columns: 1fr;
-}
-
-.fb-person:not(:has(.fb-person-portrait img, .fb-person-portrait .img-thumbnail)) .fb-person-portrait {
-    display: none;
-}
+/* Without a picture: the initials in the same column (views/individual-page.phtml). */
 
 /* ------------------------------------ individual page: content and sidebars */
 
@@ -1372,4 +1390,260 @@ table.dataTable > tfoot > tr > * {
     .wt-chart-box {
         box-shadow: none !important;
     }
+}
+
+/* ------------------------------------------- person page: families (tiles)
+ * views/relatives-tab.phtml and relatives-family.phtml */
+
+.fb-rel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.fb-rel-family + .fb-rel-family {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--fb-outline);
+}
+
+.fb-rel-head {
+    margin-bottom: 0.75rem;
+}
+
+[dir] .fb-rel-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.fb-rel-title a {
+    color: var(--fb-text);
+    text-decoration: none;
+}
+
+.fb-rel-title a:hover {
+    color: var(--fb-primary);
+    text-decoration: underline;
+}
+
+.fb-rel-event {
+    margin: 0.2rem 0 0;
+    font-size: 0.875rem;
+    color: var(--fb-muted);
+}
+
+[dir] .fb-rel-sub {
+    margin: 1rem 0 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--fb-muted);
+}
+
+[dir] .fb-rel-people,
+[dir] .fb-rel-add ul {
+    padding-left: 0;
+}
+
+.fb-rel-people {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.fb-rel-person {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: var(--fb-tap);
+    padding: 0.6rem 0.85rem 0.65rem 1rem;
+    color: var(--fb-text);
+    text-decoration: none;
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-left: 4px solid var(--fb-neutral);
+    border-radius: var(--fb-radius-sm);
+    transition: border-color var(--fb-ease), background-color var(--fb-ease);
+}
+
+.fb-rel-m { border-left-color: var(--fb-male); }
+.fb-rel-f { border-left-color: var(--fb-female); }
+
+a.fb-rel-person:hover {
+    color: var(--fb-text);
+    text-decoration: none;
+    background: var(--fb-surface-2);
+    border-color: var(--fb-outline-strong);
+}
+
+a.fb-rel-person:focus-visible {
+    outline: 2px solid var(--fb-primary);
+    outline-offset: 2px;
+}
+
+.fb-rel-self {
+    background: var(--fb-primary-soft);
+}
+
+.fb-rel-role {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--fb-muted);
+}
+
+.fb-rel-name {
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.fb-rel-life {
+    font-size: 0.85rem;
+    color: var(--fb-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.fb-rel-life:empty {
+    display: none;
+}
+
+.fb-rel-state {
+    align-self: flex-start;
+    margin-top: 0.3rem;
+    padding: 0 0.5rem;
+    font-size: 0.75rem;
+    color: var(--fb-muted);
+    border: 1px dashed var(--fb-outline-strong);
+    border-radius: 999px;
+}
+
+.fb-rel-old {
+    opacity: 0.55;
+    text-decoration: line-through;
+}
+
+.fb-rel-empty {
+    margin: 0;
+    color: var(--fb-muted);
+}
+
+/* the ways to add someone, folded away */
+.fb-rel-add {
+    margin-top: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.fb-rel-add > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: var(--fb-tap);
+    color: var(--fb-primary);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.fb-rel-add > summary::-webkit-details-marker {
+    display: none;
+}
+
+.fb-rel-add > summary::before {
+    content: "+";
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 1rem;
+    line-height: 1;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+
+.fb-rel-add[open] > summary::before {
+    content: "–";
+}
+
+.fb-rel-add > summary:focus-visible {
+    outline: 2px solid var(--fb-primary);
+    outline-offset: 2px;
+    border-radius: var(--fb-radius-sm);
+}
+
+.fb-rel-add ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin: 0.25rem 0 0 1.8rem;
+    list-style: none;
+}
+
+.fb-rel-add li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+}
+
+.fb-rel-add-person {
+    margin-top: 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--fb-outline);
+}
+
+/* ---------------------------------------------- person page: facts, calmer
+ * Parents' ages at a birth and the edit links are there, but quiet: the
+ * links show on hover or keyboard focus where there is a mouse. */
+
+.wt-fact-date-age .age {
+    font-size: 0.85rem;
+    color: var(--fb-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .wt-facts-table .wt-fact-edit-links {
+        opacity: 0;
+        transition: opacity var(--fb-ease);
+    }
+
+    .wt-facts-table tr:hover .wt-fact-edit-links,
+    .wt-facts-table tr:focus-within .wt-fact-edit-links {
+        opacity: 1;
+    }
+}
+
+/* ------------------------------------------------------------- family page
+ * views/family-page.phtml: the person page's tiles, then the facts */
+
+.fb-family-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+[dir] .fb-family-head .wt-page-title {
+    margin: 0;
+}
+
+.fb-family-card {
+    margin-bottom: 1.5rem;
+}
+
+.fb-family-tree {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--fb-tap);
+    margin-top: 0.75rem;
+    font-weight: 600;
+}
+
+.fb-family-tree::after {
+    content: "›";
+    margin-left: 0.4rem;
+    font-size: 1.2rem;
+    line-height: 1;
 }

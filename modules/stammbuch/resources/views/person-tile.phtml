@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Individual;
+
+/**
+ * One person as a tile: role, name, life dates (when known), a colour stripe
+ * by sex. The person a page is about is marked and not linked; a pending
+ * addition says so. Used on the person page (Families) and the family page.
+ *
+ * @var Individual $person
+ * @var string     $role  already HTML (webtrees' relationship names are)
+ * @var bool       $self
+ * @var string     $state '' | 'new' | 'old'
+ */
+
+$class = 'fb-rel-person fb-rel-' . strtolower($person->sex()) . ($self ? ' fb-rel-self' : '') . ($state !== '' ? ' fb-rel-' . $state : '');
+
+?>
+<li>
+    <<?= $self ? 'div aria-current="page"' : 'a href="' . e($person->url()) . '"' ?> class="<?= $class ?>">
+        <?php if ($role !== '') : ?>
+            <span class="fb-rel-role"><?= $role ?></span>
+        <?php endif ?>
+        <span class="fb-rel-name"><?= $person->fullName() ?></span>
+        <?php if ($person->getBirthDate()->isOK() || $person->getDeathDate()->isOK()) : ?>
+            <span class="fb-rel-life"><?= strip_tags($person->lifespan()) ?></span>
+        <?php endif ?>
+        <?php if ($state === 'new') : ?>
+            <span class="fb-rel-state"><?= e(I18N::translate('Being checked')) ?></span>
+        <?php endif ?>
+    </<?= $self ? 'div' : 'a' ?>>
+</li>
