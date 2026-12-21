@@ -83,6 +83,14 @@ test('every problem names record, line and level', () => {
   assert.equal(C.format(p), 'I9, line 3: error: _CAT "archiv" is not one of archive, certificate, photo, ask, visit, read');
 });
 
+test('_FOR: the people a task is meant for, each one an existing person', () => {
+  const ok = `0 @I1@ INDI\n1 NAME A /B/\n0 @I2@ INDI\n1 NAME C /D/\n1 _TODO Titel\n2 _CAT ask\n2 _FOR @I1@\n2 _FOR @I2@\n2 NOTE Warum: x\n0 TRLR\n`;
+  assert.deepEqual(C.check(ok), []);
+  assert.deepEqual(C.tasks(ok)[0].for, ['I1', 'I2']);
+  assert.deepEqual(problems('1 _TODO Titel\n2 _CAT ask\n2 _FOR Erika\n2 NOTE Warum: x'), ['_FOR "Erika" is not a person like @I12@']);
+  assert.deepEqual(problems('1 _TODO Titel\n2 _CAT ask\n2 _FOR @I77@\n2 NOTE Warum: x'), ['_FOR @I77@ is no person in this file']);
+});
+
 test('tasks the family has worked on stay fine', () => {
   assert.deepEqual(problems('1 _TODO Titel\n2 _CAT photo\n2 NOTE Warum: x\n2 _WT_USER erika\n2 STAT completed\n2 _SENT 1 DEC 2026\n2 _CDATE 21 DEC 2026\n2 DATA Gefunden.\n3 CONT Mehr.\n2 _WAY 1\n2 _FAIL\n2 OBJE @M1@\n2 _COST 10 EUR'), []);
 });

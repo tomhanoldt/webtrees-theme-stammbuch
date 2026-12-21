@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * Dokumente as a page of its own (only without the Aufgaben module, which
+ * shows the same as a tab): the title and the panel.
+ *
+ * @var string       $title
+ * @var string       $panel views/panel.phtml, rendered
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="dk-page">
+    <h2 class="dk-title"><?= e($title) ?></h2>
+    <?= $panel ?>
+</article>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

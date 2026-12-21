@@ -29,4 +29,5 @@ services:
       - ./modules/gedenktage:/var/www/webtrees/modules_v4/gedenktage
       - ./modules/buch:/var/www/webtrees/modules_v4/buch
       - ./modules/aufgaben:/var/www/webtrees/modules_v4/aufgaben
+      - ./modules/dokumente:/var/www/webtrees/modules_v4/dokumente
       - ./tools:/opt/familienbuch:ro

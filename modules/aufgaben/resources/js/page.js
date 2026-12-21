@@ -54,8 +54,22 @@
 
   const say = text => { $('au-status').textContent = text; };
 
+  // "For you": the member's own suggestions, above the full list everyone sees
+  function drawForYou() {
+    const mine = V.suggestions();
+    const body = RAW.myself || mine.length
+      ? (mine.length ? h('ol', { class: 'au-list' }, ...mine.map(s => V.row(s.task, { action: takeButton(s.task), why: V.whyForYou(s) })))
+        : h('p', { class: 'au-empty' }, t('Nothing from your lines right now. All tasks are open to everyone.')))
+      : h('p', { class: 'au-empty' }, t('Link your account with your person in the family tree, and you see the tasks from your own lines here.'));
+    const box = h('details', { class: 'au-group au-foryou', id: 'fuer-dich', open: open.has('fuer-dich') || !location.hash },
+      h('summary', {}, h('span', {}, t('For you')), h('span', { class: 'au-count' }, String(mine.length))), body);
+    box.addEventListener('toggle', () => { if (box.open) open.add('fuer-dich'); else open.delete('fuer-dich'); });
+    $('au-foryou').replaceChildren(box);
+  }
+
   function update() {
     drawFilters();
+    drawForYou();
     const shown = RAW.tasks.filter(task => R.matches(task, state, ctx));
     const groups = R.groups(shown, RAW.me);
     const all = R.groups(RAW.tasks, RAW.me);
@@ -81,6 +95,31 @@
   }
 
   $('au-search').addEventListener('input', e => { state.text = e.target.value; update(); });
+
+  /* ---------- tabs: tasks and documents (WAI-ARIA: arrow keys move between them) ---------- */
+
+  // the address keeps the tab: #dokumente (also #dokumente=XREF:id, uploading for a task)
+  const tabs = [$('au-tab-tasks'), $('au-tab-docs')].filter(Boolean);
+  function selectTab(tab, remember = true) {
+    for (const tb of tabs) {
+      const on = tb === tab;
+      tb.setAttribute('aria-selected', String(on));
+      tb.tabIndex = on ? 0 : -1;
+      $(tb.getAttribute('aria-controls')).hidden = !on;
+    }
+    if (remember) history.replaceState(null, '', location.pathname + location.search + (tab.id === 'au-tab-docs' ? '#dokumente' : ''));
+  }
+  tabs.forEach((tb, i) => {
+    tb.addEventListener('click', () => selectTab(tb));
+    tb.addEventListener('keydown', e => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      selectTab(next);
+      next.focus();
+    });
+  });
+  if (tabs.length > 1 && location.hash.startsWith('#dokumente')) selectTab(tabs[1], false);
   update();
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
 })();

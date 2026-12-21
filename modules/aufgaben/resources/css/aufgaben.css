@@ -47,6 +47,16 @@
 .au-task#au { max-width: 48rem; }
 
 .au-head { margin-bottom: 20px; }
+.au-head-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.au-tabs { display: flex; gap: 2px; padding: 3px; background: var(--au-surface); border: 1px solid var(--au-line); border-radius: 999px; }
+.au .au-tabs button {
+  min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none;
+  font: inherit; font-weight: 600; color: var(--au-muted); cursor: pointer;
+}
+.au .au-tabs button[aria-selected="true"] { color: var(--au-accent); background: var(--au-soft); }
+.au-tabs button:focus-visible { outline: 2px solid var(--au-accent); outline-offset: -2px; }
+#au-tasks > .au-lead { margin: 0; }
+#au-tasks > .au-intro { margin-bottom: 20px; }
 .au .au-title {
   margin: 0; font-family: inherit; font-size: var(--fb-title-size, 2rem);
   font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--au-text);
@@ -117,6 +127,10 @@
   color: var(--au-muted); background: var(--au-surface-2); border-radius: 999px;
 }
 .au-badge-high { color: var(--au-accent); background: var(--au-soft); }
+.au-badge-why { color: var(--au-text); background: var(--au-surface-2); font-weight: 500; }
+.au-why { margin: 8px 0 0; font-weight: 600; color: var(--au-accent); }
+.au-why:empty { display: none; }
+.au-foryou { margin-bottom: 24px; }
 .au-badge-pending { color: var(--au-muted); background: transparent; border: 1px dashed var(--au-line); font-weight: 500; }
 .au-empty { margin: 8px 4px; color: var(--au-muted); }
 @media (max-width: 575.98px) {

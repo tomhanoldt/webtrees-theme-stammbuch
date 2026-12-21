@@ -227,3 +227,82 @@ test('kinds: the fixed values, unknown ones as "other"', () => {
   assert.equal(T.kindOf(task('a', { cat: 'Something else' })), 'other');
   assert.equal(T.kindOf(task('a', { cat: '' })), 'other');
 });
+
+/* ---------- personal suggestions ---------- */
+
+// The made-up family again, with more around it:
+//   HG (a helper person, REFN HILFSPERSON) -> GM;  ME=PA -> KI;  TA's link to her parents is DISPROVEN;
+//   NE: a niece (child of SI, ME's sister) - not in ME's lines
+function bigFamily() {
+  const p = (id, label, extra = {}) => ({ id, label, surname: label.split(' ').pop(), sex: 'U', private: false, famc: '', fams: [], aka: [], refn: [], status: '', ...extra });
+  const people = [
+    p('HG', 'Hilfs Berg', { refn: ['HILFSPERSON'] }), p('UV', 'Urs Alt', { sex: 'M' }), p('GV', 'Gustav Alt', { sex: 'M' }), p('GM', 'Gerda Berg', { sex: 'F' }),
+    p('MV', 'Max Clausen', { sex: 'M' }), p('MM', 'Maria Dorn', { sex: 'F' }), p('VA', 'Vater Alt', { sex: 'M' }), p('MU', 'Mutter Clausen', { sex: 'F' }),
+    p('ME', 'Ich Alt', { sex: 'M' }), p('SI', 'Schwester Alt', { sex: 'F' }), p('NE', 'Nichte Alt', { sex: 'F' }),
+    p('TA', 'Tante Alt', { sex: 'F', status: 'DISPROVEN' }), p('ON', 'Onkel Clausen', { sex: 'M' }),
+    p('PA', 'Partner Neu', { sex: 'F' }), p('KI', 'Kind Alt', { sex: 'M' }), p('XX', 'Fremd Zett'),
+  ];
+  const families = [
+    { id: 'F0', husband: 'UV', wife: '', children: ['GV'] },
+    { id: 'F9', husband: 'HG', wife: '', children: ['GM'] },
+    { id: 'F1', husband: 'GV', wife: 'GM', children: ['VA', 'TA'] },
+    { id: 'F2', husband: 'MV', wife: 'MM', children: ['MU', 'ON'] },
+    { id: 'F3', husband: 'VA', wife: 'MU', children: ['ME', 'SI'] },
+    { id: 'F4', husband: 'ME', wife: 'PA', children: ['KI'] },
+    { id: 'F5', husband: '', wife: 'SI', children: ['NE'] },
+  ];
+  const byId = new Map(people.map(x => [x.id, x]));
+  for (const f of families) {
+    for (const s of [f.husband, f.wife]) if (s) byId.get(s).fams.push(f.id);
+    for (const c of f.children) byId.get(c).famc = f.id;
+  }
+  return G.buildModel({ people, families });
+}
+
+test('lineOfMine: ancestors, siblings of ancestors and descendants, along FAMC only', () => {
+  const m = bigFamily();
+  const mine = T.linesOfMine(m, 'ME');
+  for (const id of ['ME', 'VA', 'MU', 'GV', 'GM', 'UV', 'MV', 'MM', 'ON', 'KI']) assert.ok(mine.has(id), id);
+  assert.ok(!mine.has('SI'), 'my own sister is no sibling of an ancestor');
+  assert.ok(!mine.has('NE'), 'nor is her daughter');
+  assert.ok(!mine.has('PA'), 'a partner is not a line');
+  assert.ok(!mine.has('XX'));
+  assert.ok(!mine.has('TA'), 'a disproven child link does not count');
+  assert.ok(!mine.has('HG'), 'a helper person does not count');
+  assert.equal(mine.size, 10);
+  assert.equal(T.linesOfMine(m, '').size, 0);
+});
+
+test('personal: taken by me first, then meant for me, then my lines; important first in each', () => {
+  const m = bigFamily();
+  const tasks = [
+    task('l1', { people: ['UV'], priority: 6 }),
+    task('l2', { people: ['ON'], priority: 1 }),
+    task('f1', { people: ['XX'], for: ['ME'], priority: 5 }),
+    task('f2', { people: ['GV'], for: ['SI'] }),
+    task('t1', { people: ['XX'], user: 'erika' }),
+    task('t2', { people: ['XX'], user: 'erika', stat: 'completed', data: 'ok' }),
+    task('x1', { people: ['NE'] }),
+    task('d1', { people: ['KI'], stat: 'completed', data: 'ok' }),
+    task('h1', { people: ['HG'] }),
+  ];
+  const mine = T.personal(tasks, { model: m, me: 'ME', user: 'erika' });
+  assert.deepEqual(mine.map(s => s.task.id), ['t1', 'f1', 'l2', 'l1']);
+  assert.deepEqual(mine.map(s => s.reason), ['taken', 'for', 'line', 'line']);
+  assert.equal(mine.find(s => s.task.id === 'l1').person, 'UV', 'the person the task is about, for "why for you"');
+  // f2 is meant for SI only: not suggested to ME, although GV is ME's grandfather
+  assert.ok(!mine.some(s => s.task.id === 'f2'));
+});
+
+test('personal: two accounts, two different suggestions', () => {
+  const m = bigFamily();
+  const tasks = [task('a', { people: ['NE'] }), task('b', { people: ['KI'] }), task('c', { people: ['GV'], for: ['SI'] })];
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'ME', user: 'erika' }).map(s => s.task.id), ['b']);
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'SI', user: 'hans' }).map(s => s.task.id), ['c', 'a']);
+});
+
+test('personal: without a linked person only what one has taken over', () => {
+  const m = bigFamily();
+  const tasks = [task('a', { people: ['ME'] }), task('b', { people: ['XX'], user: 'erika' })];
+  assert.deepEqual(T.personal(tasks, { model: m, me: '', user: 'erika' }).map(s => s.task.id), ['b']);
+});

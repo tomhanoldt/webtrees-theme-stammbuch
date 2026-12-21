@@ -40,6 +40,7 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _buch_ _aufgaben_` |
 | Home page | `wt_block` (gedcom_id 1) | main column: `_aufgaben_` (order 0, "Was du für die Familie tun kannst"), `_zahlen_` (order 1) |
 | Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
+| Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
@@ -165,6 +166,8 @@ are language-neutral; the pages translate them.
 2 _COST <amount and currency>    optional, if known
 2 NOTE <the text, sections below>
 2 OBJE @O…@                      optional: templates or scans to enclose
+2 _FOR @I…@                      optional, repeatable: the people the task is meant for
+                                 (only they can do it, e.g. "ask your aunt"); see below
 written by the family (through the module):
 2 _WT_USER <user name>           who has the task (webtrees)
 2 STAT open | completed          (GEDCOM-L)
@@ -225,6 +228,28 @@ CONT for line breaks (CONC only splits long lines). Example with the demo family
 3 CONT Text: Guten Tag, …
 ```
 
+### Suggestions for each member
+
+The home page ("Was du für die Familie tun kannst") and the top of the Aufgaben page ("Für dich")
+show only the tasks that fit the signed-in member; the full list stays visible to everyone. The
+member is the person their account is linked to (user-tree setting `gedcomid`); without that
+link there are no personal suggestions, only a hint to link the account. In this order, each
+group important first (`_PRTY`), then by deadline:
+
+1. **Taken over by them** (`_WT_USER`), whatever else applies.
+2. **Meant for them:** the task has `2 _FOR @I…@` naming their person (one line per person, as
+   many as needed). A task with `_FOR` is suggested **only** to those people; rule 3 does not
+   apply to it. Use it for tasks only certain people can do (their own memories, their own
+   papers, a relative only they know).
+3. **Their lines:** the task is at a person (or a family with a parent) who is the member, an
+   ancestor, a brother or sister of an ancestor, or a descendant of theirs. Descent only along
+   child links (FAMC), not along `STAT DISPROVEN`, and people with `REFN WIDERLEGT` or
+   `REFN HILFSPERSON` do not count (nor does anyone reached only through them).
+
+The task view says why: "Warum für dich: deine Urgroßmutter" (the Stammbaum's kinship name) or
+"An dich gerichtet". Logic: `linesOfMine()` and `personal()` in
+`modules/aufgaben/resources/js/tasks.js` (tested with two accounts of the demo family).
+
 ### Checking before the import
 
 ```sh
@@ -235,7 +260,7 @@ lists every problem with record and line (`I12, line 3456: error: _CAT "archiv" 
 and exits with 1 on errors. `make tree-import` runs it first and stops on errors, before anything
 is copied. Errors: no title, `_CAT` missing or not one of the six kinds, `_PRTY` not 0–8, `STAT`
 not `open`/`completed`, no `NOTE` or a `NOTE @N@` that does not exist, a letter (`Text:`) without an
-address (`An:`), an `Alternativ:` without a name. Warnings: no `Warum:`, a `DATE` that is no GEDCOM
+address (`An:`), an `Alternativ:` without a name, a `_FOR` that is not `@I…@` or names no person in the file. Warnings: no `Warum:`, a `DATE` that is no GEDCOM
 date, a title over 120 characters, an unknown tag (`_RESULT`: the result belongs in `DATA`).
 The check: `modules/aufgaben/tools/check.js` (tested).
 
@@ -248,6 +273,63 @@ are. The result (`DATA`) and uploaded answers are statements and get checked lik
 `data/media/aufgaben/` (named by date and random letters, no family data); `tree-import` keeps
 them (`rsync` without delete). The tests: `modules/aufgaben/tests/` (JS: reading, status, groups,
 lines, filters, letters; PHP: the GEDCOM each action writes).
+
+## Dokumente: uploads from the family
+
+Members upload certificates, photos and letters in the tab "Dokumente" of the Aufgaben page
+(menu "Aufgaben"; also from a task with `_CAT photo` or `certificate`: its "Hochladen" opens the
+tab for that task, `…/aufgaben#dokumente=<XREF>:<task id>`; the old address `/dokumente` leads
+to the tab). Several files
+at once, by drag and drop or, on a phone, from the gallery or the camera; files marked together
+become one document (front and back). Per document, optional: people (picked by name, the
+member's own lines first) and a few words "Was ist das?". Pictures are turned upright and shrunk
+to 3000 px on the long side, a phone's HEIC becomes JPEG; PDFs stay as they are; at most 48 MB
+per file. Everything is an ordinary webtrees change, so a pending one (a suggestion); the module
+refuses accounts with `auto_accept`.
+
+### Format (as the module writes it; the research repo reads it from `make pending`)
+
+```
+0 @X12@ OBJE                       one media object per document
+1 FILE uploads/20261221-ab12cd34-1.jpg    one FILE per page or side, in data/media/uploads/
+2 FORM jpg                          jpg | png | webp | gif | pdf
+3 TYPE document
+2 TITL <the member's words, or else the file's original name>
+2 _SHA <sha-256 of the stored file>
+1 FILE uploads/20261221-ab12cd34-2.jpg
+...
+1 _UPL 20261221-ab12cd34            the upload's key: day and random letters, also the files' names
+2 _WT_USER <user name>              who uploaded it
+2 DATE 21 DEC 2026                  when
+2 _STAT unassigned                  only when the member chose nobody (see below)
+```
+
+Linked, each as its own pending change:
+- to every person chosen: `1 OBJE @X12@` at that person;
+- to the task it was uploaded for: `2 OBJE @X12@` under that `_TODO`;
+- with neither: to the member's own person (`gedcomid`), and the media object carries
+  `2 _STAT unassigned` under `_UPL`: "sort this, I could not".
+
+The files lie in `data/media/uploads/` (no family data in the names); `tree-import` keeps them
+(`rsync` without delete). The research repo takes the media objects and their links into its
+GEDCOM: **keep the `1 _UPL` block** (key, user, date) and the FILE path, so "Meine Dokumente"
+finds each upload after the import; move or rename a file only if necessary (then the `_SHA`
+still finds it). Drop `_STAT unassigned` once the document is at the right people.
+
+### What the member sees ("Meine Dokumente")
+
+Each upload with a thumbnail and its state:
+
+| State | When |
+|---|---|
+| Eingegangen (received) | still a pending change, or after the import not yet at a person or source, or still `_STAT unassigned` |
+| Eingetragen (entered) | after an import: linked from a person (INDI) or a source (SOUR), not unassigned |
+| Rückfrage (question back) | an open task with `_FOR` the member's person and `2 OBJE @X12@` (this upload): the research asks something; the state links to the task |
+
+Each account remembers its uploads (keys and checksums) in the user setting
+`dokumente_uploads`, which an import does not touch; the page finds the media objects by key
+(the `_UPL` record or the file name) and, for uploads not found that way, by checksum. Code:
+`modules/dokumente/` (`UploadGedcom.php` and `Picture.php` tested in PHP, `uploads.js` in node).
 
 ## Open points
 

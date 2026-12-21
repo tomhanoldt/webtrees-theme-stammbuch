@@ -167,6 +167,71 @@
     return lns.filter(l => up.has(l.id) || ancestors(model, l.id).has(id)).map(l => l.id);
   }
 
+  /* ---------- personal suggestions ---------- */
+
+  // People who do not count for anyone's lines (REFN in the research repo's data)
+  const NOT_A_PERSON = new Set(['WIDERLEGT', 'HILFSPERSON']);
+  const counts = (model, id) => {
+    const p = model.people.get(id);
+    return Boolean(p) && !(p.refn || []).some(r => NOT_A_PERSON.has(String(r).toUpperCase()));
+  };
+  // the parents along FAMC, unless that link is disproven
+  const parentsAlongFamc = (model, id) => {
+    const p = model.people.get(id);
+    if (!p || String(p.status || '').toUpperCase() === 'DISPROVEN') return [];
+    const f = model.families.get(p.famc);
+    return f ? [f.husband, f.wife].filter(x => x && counts(model, x)) : [];
+  };
+  const childrenAlongFamc = (model, id) => (model.people.get(id)?.fams || [])
+    .flatMap(fid => model.families.get(fid)?.children || [])
+    .filter(c => counts(model, c) && model.people.get(c).famc && parentsAlongFamc(model, c).includes(id));
+
+  /**
+   * "My lines": the person themselves, their ancestors, the brothers and
+   * sisters of their ancestors, and their descendants. Only along child
+   * links (FAMC), not along disproven ones, and without people marked
+   * WIDERLEGT or HILFSPERSON (the same idea of descent as the Stammbaum).
+   */
+  function linesOfMine(model, me) {
+    const out = new Set();
+    if (!me || !counts(model, me)) return out;
+    out.add(me);
+    const ancestors = [];
+    for (let todo = [me]; todo.length;) {
+      for (const p of parentsAlongFamc(model, todo.pop())) if (!out.has(p)) { out.add(p); ancestors.push(p); todo.push(p); }
+    }
+    for (const a of ancestors) {
+      for (const parent of parentsAlongFamc(model, a)) for (const sib of childrenAlongFamc(model, parent)) out.add(sib);
+    }
+    for (let todo = [me]; todo.length;) {
+      for (const c of childrenAlongFamc(model, todo.pop())) if (!out.has(c)) { out.add(c); todo.push(c); }
+    }
+    return out;
+  }
+
+  /**
+   * The tasks for the signed-in member, open ones only: taken over by them
+   * first, then meant for them (_FOR), then about someone in their lines
+   * (tasks with a _FOR go only to those people); each group important
+   * first. {task, reason: 'taken' | 'for' | 'line', person} - `person` is
+   * whom a 'line' task is about, for "why for you".
+   */
+  function personal(tasks, { model, me, user }) {
+    const lines = linesOfMine(model, me);
+    const open = tasks.filter(t => !['done', 'failed'].includes(status(t)));
+    const out = { taken: [], for: [], line: [] };
+    for (const t of open) {
+      if (user && t.user === user) out.taken.push({ task: t, reason: 'taken' });
+      else if ((t.for || []).length) { if (me && t.for.includes(me)) out.for.push({ task: t, reason: 'for' }); }
+      else {
+        const person = t.people.find(id => lines.has(id));
+        if (person) out.line.push({ task: t, reason: 'line', person });
+      }
+    }
+    const order = (a, b) => byUrgency(a.task, b.task);
+    return [...out.taken.sort(order), ...out.for.sort(order), ...out.line.sort(order)];
+  }
+
   /* ---------- filter ---------- */
 
   const normalize = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u00df/g, 'ss');
@@ -184,5 +249,5 @@
     return true;
   }
 
-  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, lines, lineOf, matches };
+  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, lines, lineOf, matches, linesOfMine, personal };
 });

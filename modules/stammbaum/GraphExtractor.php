@@ -17,6 +17,7 @@ use Fisharebest\Webtrees\Services\UserService;
 use Fisharebest\Webtrees\Tree;
 
 use function array_filter;
+use function array_unique;
 use function array_values;
 use function ctype_digit;
 use function html_entity_decode;
@@ -175,6 +176,8 @@ final class GraphExtractor
             'way'      => ctype_digit($fact->attribute('_WAY')) ? (int) $fact->attribute('_WAY') : null,
             'note'     => $this->noteRef(trim(GedcomText::read($fact->gedcom(), '2 NOTE'))),
             'media'    => $media,
+            // _FOR: the people the task is meant for (docs/operations.md, "Aufgaben")
+            'for'      => preg_match_all('/\n2 _FOR @([^@]+)@/', $fact->gedcom(), $for) > 0 ? array_values(array_unique($for[1])) : [],
             'pending'  => $fact->isPendingAddition(),
         ];
     }
@@ -213,6 +216,8 @@ final class GraphExtractor
             'status'     => '',
             'fams'       => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all(),
             'url'        => $individual->url(),
+            // the research repo's markers (e.g. WIDERLEGT, HILFSPERSON: not a person of the lines)
+            'refn'       => $individual->facts(['REFN'])->map(static fn (Fact $f): string => trim($f->value()))->values()->all(),
         ];
 
         foreach ($individual->facts(['FAMC']) as $fact) {
@@ -444,6 +449,16 @@ final class GraphExtractor
         $this->knowMedia($media);
 
         return $xref;
+    }
+
+    /**
+     * A media record's title and files (thumbnails, full size), once it is known.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function mediaInfo(string $xref): array|null
+    {
+        return $this->media[$xref] ?? null;
     }
 
     /**

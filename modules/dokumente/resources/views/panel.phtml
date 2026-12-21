@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+
+/**
+ * Uploading and "My documents" as a part of a page: the Aufgaben page's
+ * tab, or the module's own page. resources/js/page.js fills it from the JSON.
+ *
+ * @var string $json already escaped for a script element
+ */
+
+?>
+
+<div class="dk" id="dk">
+    <p class="dk-lead"><?= e(I18N::translate('Certificates, photos, letters: upload them as they are. Naming people and a few words help, but nothing is required; the research sorts everything.')) ?></p>
+
+    <p class="dk-task" id="dk-task" hidden></p>
+
+    <section class="dk-upload" aria-labelledby="dk-upload-h">
+        <h3 class="dk-h" id="dk-upload-h"><?= e(I18N::translate('Upload')) ?></h3>
+        <div class="dk-drop" id="dk-drop">
+            <p class="dk-drop-text"><?= e(I18N::translate('Drop files here, or:')) ?></p>
+            <div class="dk-pick">
+                <label class="dk-btn">
+                    <input type="file" id="dk-files" multiple accept="image/*,.heic,.heif,application/pdf,.pdf">
+                    <?= e(I18N::translate('Choose photos or files')) ?>
+                </label>
+                <label class="dk-btn dk-btn-quiet">
+                    <input type="file" id="dk-camera" accept="image/*" capture="environment">
+                    <?= e(I18N::translate('Take a photo now')) ?>
+                </label>
+            </div>
+            <p class="dk-hint"><?= e(I18N::translate('Pictures and PDF, at most %s MB each. Big pictures are made smaller.', I18N::number(48))) ?></p>
+        </div>
+
+        <div class="dk-bar" id="dk-bar" hidden>
+            <button type="button" class="dk-btn dk-btn-quiet" id="dk-merge" disabled><?= e(I18N::translate('Make the chosen ones one document')) ?></button>
+            <button type="button" class="dk-btn" id="dk-send"><?= e(I18N::translate('Upload all')) ?></button>
+        </div>
+        <ol class="dk-docs" id="dk-docs"></ol>
+    </section>
+
+    <p class="visually-hidden" role="status" aria-live="polite" id="dk-status"></p>
+
+    <section class="dk-mine" aria-labelledby="dk-mine-h">
+        <h3 class="dk-h" id="dk-mine-h"><?= e(I18N::translate('My documents')) ?></h3>
+        <div id="dk-mine-list"></div>
+    </section>
+</div>
+
+<script id="dk-data" type="application/json"><?= $json ?></script>

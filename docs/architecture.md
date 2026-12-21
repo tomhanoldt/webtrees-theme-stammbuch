@@ -133,7 +133,9 @@ groups (mine, free, with others, waiting, finished), filter chips by kind, impor
 user's four grandparent lines (`lines()`/`lineOf()`), search while typing; a task view with the
 note's sections, one card per way (first way and alternatives) to copy, print (`#au-print`, a
 letter with the sender from the account) or open as e-mail (mailto built on click); actions
-take, sent, done (result, which way, files), not possible, release, open again. Also the home-page
+take, sent, done (result, which way, files), not possible, release, open again. Personal
+suggestions ("Für dich" on the page and the home-page block): `personal()` in tasks.js (taken
+over, `_FOR`, the member's lines; rules in docs/operations.md). Also the home-page
 block "Was du für die Familie tun kannst", the person-page section "Offene Aufgaben" and
 `accountMenu()` for the theme ("Meine Aufgaben (n)").
 
@@ -146,6 +148,22 @@ block "Was du für die Familie tun kannst", the person-page section "Offene Aufg
 - `resources/js/tasks.js`: note sections, status, importance, groups, family lines, filter,
   mailto, letter (tested); `view.js` shared rows and the action call, `page.js`, `task.js`,
   `embed.js` (block and person page).
+
+## Dokumente (`modules/dokumente/`)
+
+Uploads from the family (format and states: docs/operations.md, "Dokumente"), shown as the
+second tab of the Aufgaben page: `panel()` renders it with its data for that page (like the
+anniversaries in the People page); its own page is only used without the Aufgaben module, and
+there is no menu entry of its own. The panel: drop
+zone, file and camera buttons, one card per document (thumbnails, merge and split, a people
+picker with the member's lines first via the Aufgaben module's `linesOfMine()` and the header
+search's `suggest()`, "Was ist das?"), one request per document with a progress bar; below,
+"Meine Dokumente" with the state of each upload. `UploadGedcom.php` writes and reads the GEDCOM
+and matches uploads to media objects (key first, checksum as fallback), `Picture.php` checks
+files by their contents and makes pictures fit (Imagick: upright, 3000 px, HEIC to JPEG); both
+tested in PHP. `resources/js/uploads.js`: grouping, the people list, the state (tested).
+Translations are global in webtrees: `translations.test.js` also checks that the same English
+text means the same German in every module.
 
 ## Languages
 
