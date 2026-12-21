@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+
+/**
+ * Home page: two tasks the member could take on, as a quiet part of the page
+ * (inside the "family at a glance" block, or as the Aufgaben block). The page
+ * loads the styles and scripts.
+ *
+ * @var string $all  the tasks page
+ * @var string $json already escaped for a script element
+ */
+
+?>
+
+<div class="au au-home">
+    <section class="au-embed" data-kind="block" data-limit="2" data-actions="no" aria-labelledby="au-home-h">
+        <h3 class="au-home-h" id="au-home-h"><?= e(I18N::translate('Tasks you could take on')) ?></h3>
+        <p class="au-home-sub"><?= e(I18N::translate('A letter, a photo, a question to a relative: everything is written out for you.')) ?></p>
+        <div class="au-embed-list"></div>
+        <p class="visually-hidden au-live" role="status" aria-live="polite"></p>
+        <a class="au-more" href="<?= e($all) ?>"><?= e(I18N::translate('All tasks')) ?></a>
+    </section>
+    <script class="au-embed-data" type="application/json"><?= $json ?></script>
+</div>

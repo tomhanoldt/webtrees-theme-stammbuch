@@ -59,7 +59,6 @@
   font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--fz-text);
 }
 .fz-lead { margin: 6px 0 0; max-width: 60ch; font-size: 1.125rem; color: var(--fz-muted); }
-.fz-promise { margin: 12px 0 0; max-width: 60ch; font-size: .9rem; color: var(--fz-muted); }
 
 /* ---------- tiles ---------- */
 /* (lists and dl reset under .fz: webtrees styles [dir] ol/ul more specifically than one class) */
@@ -152,14 +151,15 @@
 .fz-avg dt { font-size: .8rem; color: var(--fz-muted); font-weight: 500; }
 .fz-avg dd { margin: 2px 0 0; font-size: 1.2rem; font-weight: 600; }
 
-/* ---------- home page block: Familie auf einen Blick ---------- */
+/* ---------- home page block ---------- */
 
 .fz-home { padding-bottom: 8px; }
-.fz-home .fz-hero { padding: 24px 0 20px; }
-
-.fz-find { margin: 0 0 24px; }
-.fz-find-label { display: block; margin: 0 0 6px; font-size: .9rem; font-weight: 600; }
-.fz-find-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.fz-home .fz-hero { padding: 24px 0 24px; }
+/* the greeting is the label of the search: it asks, the field below answers */
+.fz-home .fz-title label { display: block; margin: 0; cursor: text; }
+.fz-find-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+/* in line with the text in the field above it */
+.fz .fz-promise { margin: 12px 0 0; padding: 0 17px; font-size: .875rem; font-style: italic; color: var(--fz-muted); text-wrap: pretty; }
 .fz-find input {
   flex: 1 1 18rem; min-height: 48px; padding: 0 16px;
   font: inherit; font-size: 1.05rem; color: var(--fz-text); background: var(--fz-surface);
@@ -174,8 +174,9 @@
 .fz-btn:hover { color: var(--fb-on-primary, #fff); background: var(--fb-primary-hover, #164656); }
 .fz-btn:focus-visible { outline: 2px solid var(--fz-series); outline-offset: 2px; }
 
-.fz-home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; }
+.fz-home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
 .fz-home-grid .fz-section { margin: 0; }
+.fz-home-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 @media (max-width: 760px) { .fz-home-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .fz .fz-days { margin: 0; padding: 0; list-style: none; }

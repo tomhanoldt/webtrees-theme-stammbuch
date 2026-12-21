@@ -1,7 +1,8 @@
 /*
- * Aufgaben on other pages: the home-page block ("What you can do for the
- * family": your own tasks and at most three free ones) and the section on the
- * person page (the person's open tasks). Each comes with its own JSON.
+ * Aufgaben on other pages: the home page ("Tasks you could take on": the
+ * member's first suggestions, as many as data-limit says, as plain links when
+ * data-actions is "no") and the section on the person page (the person's open
+ * tasks). Each comes with its own JSON.
  */
 (function () {
   'use strict';
@@ -28,10 +29,11 @@
     function draw() {
       const target = box.querySelector('.au-embed-list');
       if (box.dataset.kind === 'block') {
-        const mine = V.suggestions().slice(0, 6);
+        const mine = V.suggestions().slice(0, Number(box.dataset.limit) || 6);
+        const act = box.dataset.actions !== 'no';
         const hint = RAW.myself ? null : h('p', { class: 'au-empty' }, t('Link your account with your person in the family tree, and you see the tasks from your own lines here.'));
         target.replaceChildren(...[
-          mine.length ? h('ol', { class: 'au-list' }, ...mine.map(s => V.row(s.task, { action: takeButton(s.task), why: V.whyForYou(s) }))) : null,
+          mine.length ? h('ol', { class: 'au-list' }, ...mine.map(s => V.row(s.task, { action: act ? takeButton(s.task) : null, why: V.whyForYou(s) }))) : null,
           hint,
           !mine.length && RAW.myself ? h('p', { class: 'au-empty' }, t('Nothing from your lines right now. All tasks are open to everyone.')) : null,
         ].filter(Boolean));

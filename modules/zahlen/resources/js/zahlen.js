@@ -70,6 +70,9 @@
       families: [t('Families'), n(S.families)],
       span: S.span ? [t('Time span'), `${S.span.from}–${S.span.to}`] : null,
       places: [t('Places'), n(S.places)],
+      // what the tree rests on, rather than an average that says little
+      proofs: S.proofs.citations ? [t('Proofs'), n(S.proofs.citations)] : null,
+      media: S.media ? [t('Photos and documents'), n(S.media)] : null,
       age: S.ages.average != null ? [t('Average age'), years(S.ages.average)] : null,
       children: S.children.average != null ? [t('Children per family'), n(S.children.average)] : null,
     };

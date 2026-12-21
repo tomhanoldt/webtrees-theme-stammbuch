@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Zahlen;
 
+use Aufgaben\AufgabenModule;
 use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\Contracts\UserInterface;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
 use Fisharebest\Webtrees\I18N;
@@ -32,15 +34,21 @@ use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
+use function array_filter;
+use function array_unique;
+use function array_values;
 use function json_encode;
 use function redirect;
 use function route;
+use function str_starts_with;
+use function strtok;
+use function trim;
 use function view;
 
 /**
  * Familie in Zahlen: the family's statistics as one page to read, a
  * replacement for webtrees' statistics chart, and a short version of it as the
- * block for the home page ("Familie auf einen Blick": headline, tiles, the
+ * block for the home page (a greeting with the person search, tiles, the
  * coming anniversaries, a person search that opens the Stammbaum). The
  * figures are computed in the browser (resources/js/stats.js) from the same
  * privacy-filtered data the Stammbaum reads, so this module needs the
@@ -184,11 +192,41 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
         $stammbaum = $this->stammbaum();
+        $extract   = (new GraphExtractor($tree))->extract();
+        $assets    = $this->assets($stammbaum, $tree, $extract);
+        // the latest news from the member's own tree (modules/personen, when it is there)
+        $news      = $this->personen()?->homePanel($tree, $extract, 'fz-data') ?? ['html' => '', 'css' => '', 'js' => []];
+        // two tasks the member could take on, among the sections (modules/aufgaben, when it is there)
+        $aufgaben  = Registry::container()->get(ModuleService::class)->findByName('_aufgaben_');
+        $tasks     = $aufgaben instanceof AufgabenModule ? $aufgaben->homePanel($tree) : ['html' => '', 'css' => '', 'js' => []];
 
         return view($this->name() . '::home', [
             'zahlenUrl' => $this->pageUrl($tree),
             'treeUrl'   => $stammbaum->chartUrl($tree->significantIndividual(Auth::user())),
-        ] + $this->assets($stammbaum, $tree));
+            'tasks'     => $tasks['html'],
+            'news'      => $news['html'],
+            'firstName' => $this->firstName($tree),
+            'json'      => $assets['json'],
+            'css'       => array_values(array_unique(array_filter([$assets['css'], $tasks['css'], $news['css']]))),
+            'js'        => array_values(array_unique([...$assets['js'], ...$tasks['js'], ...$news['js']])),
+        ]);
+    }
+
+    /**
+     * "Hallo Tom, …": the given name of the person the member's account is
+     * linked to, else the first word of the account's name; '' for a visitor.
+     */
+    private function firstName(Tree $tree): string
+    {
+        if (!Auth::check()) {
+            return '';
+        }
+        $user   = Auth::user();
+        $person = Registry::individualFactory()->make($tree->getUserPreference($user, UserInterface::PREF_TREE_ACCOUNT_XREF), $tree);
+        $names  = $person instanceof Individual && $person->canShowName() ? $person->getAllNames() : [];
+        $given  = (string) ($names[$person?->getPrimaryName() ?? 0]['givn'] ?? '');
+
+        return (string) strtok(trim($given !== '' && !str_starts_with($given, '@') ? $given : $user->realName()), ' ');
     }
 
     private function stammbaum(): StammbaumModule

@@ -134,3 +134,18 @@ test('a 29 February is remembered on 1 March in other years', () => {
   const list = S.anniversaries(calendar(), { year: 2027, month: 3, day: 1 }, 0);
   assert.deepEqual(list.map(a => a.ids[0]), ['L']);
 });
+
+test('proofs and pictures: every source citation at an event counts, every picture or document once', () => {
+  const ev = (sources, media = []) => ({ tag: 'BIRT', sources: sources.map(source => ({ source, quay: 3 })), media });
+  const people = [
+    person('A', 'Karl', 'Alt', { events: [ev(['S1', 'S2'], ['M1']), ev(['S1'])], media: ['M1', 'M2'] }),
+    person('B', 'Anna', 'Berg', { events: [ev([])] }),
+    person('P', 'Vertraulich', '', { private: true, events: [ev(['S9'], ['M9'])], media: ['M8'] }),
+  ];
+  const fam = { ...family('F1', 'A', 'B', []), events: [ev(['S3'], ['M3'])] };
+  const s = S.familyStats(raw(people, [fam], 'A'));
+  assert.deepEqual(s.proofs, { citations: 4, sources: 3 });
+  assert.equal(s.media, 3, 'M1 once, M2, M3; nothing of the private person');
+  assert.deepEqual(S.familyStats(village()).proofs, { citations: 0, sources: 0 });
+  assert.equal(S.familyStats(village()).media, 0);
+});

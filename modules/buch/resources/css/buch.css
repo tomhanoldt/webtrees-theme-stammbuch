@@ -56,9 +56,9 @@
 @media (max-width: 900px) { .bk-body { grid-template-columns: minmax(0, 1fr); } }
 
 .bk-toc {
-  position: sticky; top: 16px; font-size: .9rem;
+  position: sticky; top: calc(var(--fb-header-h, 0px) + 16px); font-size: .9rem;
   /* a long book has a long contents: it scrolls on its own, inside the window */
-  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px;
+  max-height: calc(100vh - 32px - var(--fb-header-h, 0px)); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px;
 }
 @media (max-width: 900px) { .bk-toc { position: static; max-height: none; overflow: visible; } }
 .bk-toc h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }

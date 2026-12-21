@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+
+/**
+ * Home page: the three latest news from the member's own tree, as a quiet part
+ * of the page. resources/js/news.js fills it; the page loads styles and scripts.
+ *
+ * @var string $all      the People page's news tab
+ * @var string $treeData the id of the element with the tree as JSON (people, families) on this page
+ * @var string $json     already escaped for a script element
+ */
+
+?>
+
+<div class="pz pz-home" data-tree="<?= e($treeData) ?>">
+    <h3 class="pz-home-h"></h3>
+    <ol class="pz-news"></ol>
+    <a class="pz-more" href="<?= e($all) ?>"><?= e(I18N::translate('Everything new')) ?></a>
+    <script class="pz-news-data" type="application/json"><?= $json ?></script>
+</div>

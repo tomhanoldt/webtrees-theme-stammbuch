@@ -40,7 +40,7 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Default theme | site setting `THEME_DIR` | `_stammbuch_` |
 | Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests) |
 | Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _buch_ _aufgaben_` |
-| Home page | `wt_block` (gedcom_id 1) | main column: `_aufgaben_` (order 0, "Was du für die Familie tun kannst"), `_zahlen_` (order 1) |
+| Home page | `wt_block` (gedcom_id 1) | main column: `_zahlen_` only. The `_aufgaben_` block was removed on 2026-12-21 (`delete from wt_block where block_id = 32`): it pushed the page down; the Statistik block now shows two tasks itself |
 | Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
 | Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
@@ -103,6 +103,18 @@ nothing is marked when the mail fails. Meant for cron on the server machine, e.g
 `*/30 * * * * cd <repo> && make vorschlaege-melden >> backups/vorschlaege.log 2>&1`.
 Needs: SMTP set in Verwaltung → Website → E-Mail (the user enters the credentials; the container has
 no sendmail) and a real e-mail address on the admin account (today `admin@example.com`).
+
+## What is new ("Neu")
+
+webtrees replaces the whole tree on every import and keeps no trace of what changed. So
+`make tree-import` first compares the GEDCOM of the last import (`data/familie-import.ged`) with
+the one coming in (`modules/personen/tools/updates.js`, tested) and notes per person and family
+whether it is new or which facts were added or changed (not: tasks, change dates, a new child
+alone). The notes pile up in `data/updates.json`, newest first, at most 2000; the file is part of
+`make backup`. The People page shows them in the tab "Neu" (`…/personen#neu`), the home page the
+three latest from the member's own tree (ancestors, everyone who descends from them, partner);
+a member without a linked person sees the whole family's. People a member may not see are left
+out. The first notes were made on 2026-12-21 from the GEDCOMs in `backups/`.
 
 ## Familienbücher
 

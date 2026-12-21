@@ -369,19 +369,35 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
+        $panel = $this->homePanel($tree);
+
+        return $panel['html'] === '' ? '' : view($this->name() . '::block', ['panel' => $panel['html'], 'css' => $panel['css'], 'js' => $panel['js']]);
+    }
+
+    /**
+     * Two tasks the member could take on, as a part of the home page: the
+     * "family at a glance" block (modules/zahlen) shows it among its
+     * sections; getBlock() is the same as a block of its own. The page puts
+     * `html` where it belongs and loads `css` and `js`. Nothing for visitors.
+     *
+     * @return array{html: string, css: string, js: list<string>}
+     */
+    public function homePanel(Tree $tree): array
+    {
         if (!Auth::isMember($tree)) {
-            return '';
+            return ['html' => '', 'css' => '', 'js' => []];
         }
         $this->stammbaum();
 
-        return view($this->name() . '::block', [
-            'title' => I18N::translate('What you can do for the family'),
-            'all'   => route(static::class, ['tree' => $tree->name()]),
-            // the whole tree: the suggestions follow the member's own lines
-            'json'  => $this->json($this->pageData($tree)),
-            'css'   => $this->assetUrl('css/aufgaben.css'),
-            'js'    => $this->scripts(['js/embed.js']),
-        ]);
+        return [
+            'html' => view($this->name() . '::home', [
+                'all'  => route(static::class, ['tree' => $tree->name()]),
+                // the whole tree: the suggestions follow the member's own lines
+                'json' => $this->json($this->pageData($tree)),
+            ]),
+            'css'  => $this->assetUrl('css/aufgaben.css'),
+            'js'   => $this->scripts(['js/embed.js']),
+        ];
     }
 
     public function tabTitle(): string

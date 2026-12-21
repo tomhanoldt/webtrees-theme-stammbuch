@@ -39,6 +39,9 @@
     --fb-title-size: clamp(1.75rem, 1.4rem + 1vw, 2.125rem);
     --fb-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
     --fb-tap: 44px;
+    /* The height of the header while it stays at the top of the window (wide screens, see
+     * "header"); 0 where it scrolls away. What sticks below it starts from here. */
+    --fb-header-h: 0px;
 
     /* Bootstrap and webtrees "minimal" read these. */
     --bs-body-font-family: var(--fb-font);
@@ -146,8 +149,19 @@ a:focus-visible,
     border-bottom: 1px solid var(--fb-outline);
 }
 
+/* The same bar on every page: the window's full width, whatever column the page below uses
+ * (the Stammbaum fills the window, a book reads in a narrow column), so it never jumps when
+ * one goes from page to page. */
 [dir] .wt-header-container {
+    max-width: none;
     margin-top: 0;
+    padding-left: clamp(12px, 2vw, 32px);
+    padding-right: clamp(12px, 2vw, 32px);
+}
+
+/* links into a page (#kap-…, #finished) stop below the bar */
+html {
+    scroll-padding-top: calc(var(--fb-header-h) + 12px);
 }
 
 .wt-header-content {
@@ -506,28 +520,54 @@ a:focus-visible,
 /* wide screens: title, menu, magnifier and account in one row (below 1200px
  * the seven menu entries do not fit next to the title) */
 @media (min-width: 1200px) {
+    /* one row is low enough to stay: the bar is always at the top of the window. Below this
+     * width it has two rows and scrolls away, or it would take too much of a small screen. */
+    :root {
+        --fb-header-h: 53px;
+    }
+
+    .wt-header-wrapper {
+        position: sticky;
+        top: 0;
+        z-index: 1030;
+    }
+
     .wt-header-content {
         flex-wrap: nowrap;
+        min-height: 52px;
         padding: 4px 0;
     }
 
-    .wt-site-title {
+    /* the menu in the middle of the bar. Left of it the title, right of it the magnifier and
+     * the account at the window's edge. Title and magnifier share the free room equally; the
+     * account has a fixed width, and the title's side gets the same (plus one gap) as a margin,
+     * so both sides weigh the same and the menu stands in the middle of the window. */
+    [dir] .wt-header-content .wt-site-title {
         order: 1;
-        flex: 0 1 auto;
+        flex: 1 1 0;
+        margin-right: calc(6.5rem + 1.5rem);
     }
 
     .wt-primary-navigation {
         order: 2;
-        flex: 1 1 auto;
+        flex: 0 1 auto;
         min-width: 0;
     }
 
     .wt-header-search.wt-header-search--compact {
         order: 3;
+        flex: 1 1 0;
+        display: flex;
+        justify-content: flex-end;
     }
 
     .wt-secondary-navigation {
         order: 4;
+        flex: 0 0 6.5rem;
+    }
+
+    .wt-secondary-navigation .wt-user-menu {
+        justify-content: flex-end;
     }
 
     /* without the script: a plain field in the row */
@@ -1119,7 +1159,7 @@ table.dataTable > tfoot > tr > * {
 @media (min-width: 768px) {
     .wt-stack-nav {
         position: sticky;
-        top: 0;
+        top: var(--fb-header-h);
         z-index: 5;
     }
 }
@@ -1147,7 +1187,7 @@ table.dataTable > tfoot > tr > * {
 }
 
 .wt-stack-section {
-    scroll-margin-top: 72px;
+    scroll-margin-top: 60px;
 }
 
 /* no data yet: greyed out, but still a link and a section to add it in */
@@ -1367,8 +1407,8 @@ table.dataTable > tfoot > tr > * {
 
     .fb-person-aside {
         position: sticky;
-        top: 1rem;
-        max-height: calc(100vh - 2rem);
+        top: calc(var(--fb-header-h) + 1rem);
+        max-height: calc(100vh - 2rem - var(--fb-header-h));
         overflow-y: auto;
         scrollbar-width: thin;
     }

@@ -212,17 +212,16 @@
 }
 .au-dialog .au-btn-quiet { color: var(--fb-primary, #1f5e74); background: transparent; border-color: var(--fb-outline, #e2e5ea); }
 
-/* home page block and person page.
- * The block: in the same column as the other blocks, a soft card that invites */
+/* home page: two tasks as a quiet part of the page, not a call that pushes the rest down */
 .au-block-wrap { max-width: 72rem; margin: 24px auto 0; padding: 0 16px; }
-.au-block {
-  padding: 24px; background: var(--au-soft); border: 1px solid var(--au-line); border-radius: var(--au-radius);
-}
-.au-block .au-list { background: var(--au-surface); }
+.au .au-home-h { margin: 0; font-family: inherit; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; color: var(--au-text); }
+.au-home-sub { margin: 4px 0 8px; font-size: .875rem; color: var(--au-muted); }
+.au-home .au-list { margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.au-home .au-row { padding: 10px 0; }
+.au-home .au-row-title { font-size: .9375rem; }
+.au-home .au-row-meta { font-size: .8125rem; }
+.au-home .au-empty { margin: 0; font-size: .9rem; }
 .au-filters[hidden] { display: none; }
-.au .au-block-title { margin: 0; font-family: inherit; font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; color: var(--au-text); }
-.au-block-lead { max-width: 60ch; margin: 6px 0 12px; color: var(--au-text); }
-.au-block .au-empty { margin: 0; }
 .au-more { display: inline-flex; align-items: center; min-height: var(--au-tap); margin-top: 6px; color: var(--au-accent); font-weight: 600; text-decoration: none; }
 .au-more::after { content: "›"; margin-left: 6px; font-size: 1.2rem; line-height: 1; }
 .au-more:hover { text-decoration: underline; }

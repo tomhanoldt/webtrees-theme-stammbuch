@@ -74,11 +74,11 @@ use Fisharebest\Webtrees\View;
                 </label>
             </fieldset>
             <div class="lupe-tools" role="toolbar" aria-label="<?= e(I18N::translate('View')) ?>">
-                <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="true" title="<?= e(I18N::translate('Show or hide the siblings of the direct line')) ?>">
+                <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="false" title="<?= e(I18N::translate('Show or hide the siblings of the direct line')) ?>">
                     <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="13.5" cy="7.5" r="2"/><path d="M2.5 16c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5M12 11.6c.5-.1 1-.1 1.5-.1 2.2 0 4 1.7 4 4"/></svg>
                     <span><?= e(I18N::translate('Siblings')) ?></span>
                 </button>
-                <button type="button" class="lupe-tool lupe-tool-text" id="lupe-around" aria-pressed="false" hidden title="<?= e(I18N::translate('Show the rest of the family faintly around the direct line')) ?>">
+                <button type="button" class="lupe-tool lupe-tool-text" id="lupe-around" aria-pressed="false" title="<?= e(I18N::translate('Show the rest of the family faintly around the direct line')) ?>">
                     <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.5"/><circle cx="10" cy="10" r="7" stroke-dasharray="2 3"/></svg>
                     <span><?= e(I18N::translate('Surroundings')) ?></span>
                 </button>

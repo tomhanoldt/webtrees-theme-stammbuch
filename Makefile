@@ -102,6 +102,11 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 	fi
 	@[ -z "$(MEDIA)" ] || [ -d "$(MEDIA)" ] || { echo "ERROR: MEDIA=$(MEDIA) is no directory" >&2; exit 1; }
 	@$(MAKE) --no-print-directory aufgaben-check GED="$(GED)"
+	@# what this import changes, for "Neu" on the People page and the home page (modules/personen/tools/updates.js):
+	@# compared with the GEDCOM of the last import, noted in data/updates.json
+	@if [ -f data/familie-import.ged ]; then \
+		docker run --rm -v "$(CURDIR)/modules/personen/tools:/tool:ro" -v "$(CURDIR)/data:/data" -v "$(GED):/in.ged:ro" $(NODE_IMAGE) \
+			node /tool/updates.js add /data/familie-import.ged /in.ged /data/updates.json; fi
 	cp "$(GED)" data/familie-import.ged
 	@if [ -n "$(MEDIA)" ]; then rsync -a "$(MEDIA)/" data/media/; fi
 	@# webtrees' CLI runs without a user and cannot see a tree that requires login; the import
