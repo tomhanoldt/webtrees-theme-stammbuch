@@ -44,6 +44,7 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
 | Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
+| Default language | tree setting `LANGUAGE` | `de` (2026-12-21, was `en-US`): `php index.php tree-setting familie LANGUAGE de`. It is what a visitor gets whose browser asks for none of the active languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All 36 language modules stay enabled |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
 
@@ -121,7 +122,10 @@ make -C ../webtrees-theme-stammbuch buch-entfernen PERSON=I26 FASSUNG=20261221-1
   `stand` (git commit of the research repo), `modell`;
 - the chapters `NN-name.md` (`NN` two digits, optional letter: `02a-musterfeld.md`; lower case; the
   file names give the order). `00-…` is the research repo's working list and is not shown;
-- `orte.geojson` (a FeatureCollection; points get the feature's `name` as tooltip);
+- `orte.geojson` (a FeatureCollection of points). Each point has `nummer` (the chapter number, a
+  whole number), `name` (`"3 · Eichental 1902"`), `kapitel` (the chapter's file name,
+  `"03-eichental.md"`) and `text` (one sentence). Older books have only `name`: their points show as
+  plain dots with the name as tooltip;
 - `bilder/` with `jpg jpeg png gif webp pdf`, no subfolders. Links in the chapters are relative to
   `DIR` (`![…](bilder/kb-1.jpg)`); every linked picture must exist.
 Anything else (other files, symlinks, links leading out of `DIR`) makes the import stop with a
@@ -139,9 +143,34 @@ Who sees what (signed-in members only):
   others is an open point.
 
 In the book: `@I..@` and `@S..@` link to the person and source (webtrees' markdown renderer),
-`K<n>` and `METHODIK` to the shared note with that REFN, pictures come from `bilder/`, the
-places from `orte.geojson` on a map. `data/buecher/` is part of `make backup`; `tree-import` does
-not touch it.
+`K<n>` and `METHODIK` to the shared note with that REFN, pictures come from `bilder/`.
+`data/buecher/` is part of `make backup`; `tree-import` does not touch it.
+
+What the page makes of a chapter (the format: research repo, BUCH-PROMPT.md, steps 3 and 4):
+
+```
+# The miller of Eichental                        title: the chapter's entry in the contents
+Eichental and Lindenberg, 1902–1910              where and when, set small under the title
+Auf der Karte: Nr. 3 – Eichental, Lindenberg     becomes a link to the chapter's own map
+…
+![Caption in one sentence.](bilder/brief.png)    a picture alone in its paragraph: figure with caption
+…
+*Woher wir das wissen: K23, @S7@*                small and quiet at the end; the links stay
+```
+
+- "Karte" is the first entry of the book: every point as a marker with its chapter number,
+  points at the same place as one marker with all their numbers (`2 · 7`); the popup has `name`,
+  `text` and a link to the chapter; below the map a legend (number, chapter title, places). The
+  map shows all points at once.
+- Each chapter whose file name is the `kapitel` of at least one point gets a small map with just
+  those points under its opening; a chapter without points gets none.
+- The two marked lines are found by their first words (`Auf der Karte:`, `Woher wir das wissen`);
+  place and map line may be one paragraph or two. Without them a chapter simply reads as text.
+- Each chapter ends with "Weiterlesen: <next chapter>". Text runs about 65 characters a line.
+
+`modules/buch/tests/demo-buch/` is a small book in this format with a made-up family: the tests
+check it, and it is the book to look at the page with (`make buch-import PERSON=<xref>
+DIR=$PWD/modules/buch/tests/demo-buch` on a test instance, never on the family's server).
 
 ## Aufgaben: research tasks for the family
 
@@ -149,7 +178,9 @@ The research repo writes tasks the family can do (letters to archives, certifica
 questions, visits, reading) into its GEDCOM; `make tree-import` brings them here, the module
 `_aufgaben_` (menu "Aufgaben", home-page block, section "Offene Aufgaben" on the person page,
 "Meine Aufgaben" in the account menu) shows them. Members take a task over, write the letter, report
-the result. Every action is an ordinary webtrees edit, so a pending change (a suggestion) like
+the result. A finished task shows the first line of its result (or of the reason it was not
+possible) and the day it was done in the list, newest first; the line above the list counts the
+open, free and done tasks. Every action is an ordinary webtrees edit, so a pending change (a suggestion) like
 any other: `make pending` lists it, the research repo builds it into its GEDCOM. The module never
 writes past that way, and refuses to act for an account with `auto_accept` (that would accept the
 change at once). The server sends nothing: people send letters and e-mails themselves.

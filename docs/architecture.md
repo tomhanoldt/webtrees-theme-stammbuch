@@ -104,7 +104,7 @@ pictures; the header search lands here too, as module middleware on webtrees' Se
 an XREF still opens its record, and suggests people while typing: `header-search.js`, added to
 every page through `ModuleGlobalInterface::bodyContent()`, loads the names once from
 `getNamesAction()` (through GraphExtractor) and ranks them with `suggest.js`, which forgives
-umlauts written out, unfinished words and small typos; its tabs People, Pictures and Anniversaries: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`; its old address leads there, it has no menu entry of its own) · Aufgaben (`modules/aufgaben/`, below) · Statistik · Familienbücher. The person panel of the Stammbaum names how someone is
+umlauts written out, unfinished words and small typos; its tabs People, Pictures, Anniversaries and Statistics: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`, the Zahlen module its statistics as the fourth tab the same way; their old addresses lead there (`#gedenktage`, `#statistik`), they have no menu entries of their own) · Aufgaben (`modules/aufgaben/`, below) · Familienbücher. The header's right side is one Account menu (theme, `userMenu()`): tasks, person, account, "Sprache: …" (leads to the account page, where the language is chosen), control panel, sign out; signed out, webtrees' language menu and "Anmelden". The person panel of the Stammbaum names how someone is
 related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
 the map, in place of webtrees' relationships chart.
 
@@ -124,7 +124,12 @@ Stores and shows the books the research repo makes (interface and rules: `docs/o
 picture, ZIP), all behind login, and decides who may read which book (`maySee`: own linked person
 or manager). Chapters are rendered server-side with webtrees' markdown renderer (raw HTML escaped,
 @XREF@ linked); `resources/js/buch-core.js` (tested) turns K<n>/METHODIK into note links and gives
-headings anchors, `buch.js` builds the contents and the map with webtrees' Leaflet.
+headings anchors; it also reads `orte.geojson` (points with chapter number, bundled by place, the
+legend, the points of one chapter) and knows the two lines the book format marks. `buch.js` builds
+the contents, the map of the book with numbered markers and a legend, a small map per chapter
+(drawn when it comes near the window), the chapter openings, captions and "read on" links, all
+with webtrees' Leaflet and text-only DOM. `tests/demo-buch/` is a book in the current format with
+a made-up family.
 
 ## Aufgaben (`modules/aufgaben/`)
 

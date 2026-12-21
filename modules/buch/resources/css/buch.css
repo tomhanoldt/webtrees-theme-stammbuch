@@ -1,6 +1,7 @@
 /*
  * Familienbuch. Tokens follow the Stammbuch theme (--fb-*) and fall back
- * to its values. The chapters read like a book: one comfortable column.
+ * to its values. The chapters read like a book in the evening: one column of
+ * about 65 characters, generous line height, quiet chapter openings.
  */
 .bk {
   --bk-surface: var(--fb-surface, #fff);
@@ -8,6 +9,8 @@
   --bk-muted: var(--fb-muted, #5c6675);
   --bk-line: var(--fb-outline, #e2e5ea);
   --bk-accent: var(--fb-primary, #1f5e74);
+  --bk-on-accent: var(--fb-on-primary, #fff);
+  --bk-soft: var(--fb-primary-soft, #e3eef1);
   --bk-radius: var(--fb-radius, 12px);
 
   max-width: 72rem;
@@ -24,6 +27,8 @@
     --bk-muted: var(--fb-muted, #9aa1ad);
     --bk-line: var(--fb-outline, #2e333b);
     --bk-accent: var(--fb-primary, #7cc3d6);
+    --bk-on-accent: var(--fb-on-primary, #0f1a1e);
+    --bk-soft: var(--fb-primary-soft, #18323a);
   }
 }
 
@@ -62,16 +67,46 @@
 .bk-toc a { display: block; padding: 3px 0; color: var(--bk-muted); text-decoration: none; }
 .bk-toc a:hover { color: var(--bk-accent); }
 
-.bk-text { max-width: 44rem; font-size: 1.0625rem; line-height: 1.65; }
+/* 35rem of text at 18px is about 65 characters a line; pictures, maps and tables use the same width */
+.bk-text { max-width: 40rem; font-size: 1.125rem; line-height: 1.7; }
 .bk-chapter {
-  margin-bottom: 24px; padding: 28px 32px;
+  margin-bottom: 24px; padding: 40px 40px 32px;
   background: var(--bk-surface); border: 1px solid var(--bk-line); border-radius: var(--bk-radius);
+  scroll-margin-top: 16px;
 }
-@media (max-width: 600px) { .bk-chapter { padding: 20px 18px; } }
-.bk-chapter h1 { margin: 0 0 16px; font-size: 1.5rem; font-weight: 700; letter-spacing: -.015em; scroll-margin-top: 16px; }
-.bk-chapter h2 { margin: 28px 0 10px; font-size: 1.2rem; font-weight: 600; scroll-margin-top: 16px; }
-.bk-chapter h3 { margin: 22px 0 8px; font-size: 1.05rem; font-weight: 600; }
+@media (max-width: 600px) {
+  .bk-text { font-size: 1.0625rem; line-height: 1.65; }
+  .bk-chapter { padding: 24px 18px 20px; }
+}
+.bk-chapter p { margin: 0 0 1.1em; hyphens: auto; overflow-wrap: break-word; }
+.bk-chapter h1 { margin: 0 0 12px; font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; scroll-margin-top: 16px; }
+.bk-chapter h2 { margin: 36px 0 10px; font-size: 1.25rem; font-weight: 600; line-height: 1.3; scroll-margin-top: 16px; }
+.bk-chapter h3 { margin: 28px 0 8px; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+/* a chapter opens quietly: title, where and when, where it is on the map, then the text after a breath */
+.bk-chapter .bk-where { margin: 0 0 4px; font-size: 1rem; line-height: 1.4; color: var(--bk-muted); }
+.bk-chapter .bk-onmap { margin: 0; font-size: .875rem; line-height: 1.4; color: var(--bk-muted); }
+.bk-chapter .bk-onmap a { display: inline-block; padding: 6px 0; color: inherit; text-decoration: underline; text-decoration-color: var(--bk-line); text-underline-offset: 3px; }
+.bk-chapter .bk-onmap a:hover { color: var(--bk-accent); text-decoration-color: currentColor; }
+.bk-chapter .bk-where + p:not(.bk-onmap), .bk-chapter .bk-onmap + p { margin-top: 28px; }
+.bk-chapter .bk-minimap + p { margin-top: 24px; }
+/* how we know: small and quiet at the chapter's end, the links stay */
+.bk-chapter .bk-sources {
+  margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--bk-line);
+  font-size: .8125rem; line-height: 1.5; color: var(--bk-muted); hyphens: manual;
+}
+.bk-chapter .bk-sources em { font-style: normal; }
+.bk-chapter .bk-sources a { color: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: var(--bk-line); text-underline-offset: 2px; border: 0; }
+.bk-chapter .bk-sources a:hover { color: var(--bk-accent); }
+.bk-chapter .bk-next { margin: 28px 0 0; font-size: 1rem; }
+.bk-chapter .bk-next a {
+  display: flex; align-items: center; min-height: var(--fb-tap, 44px); padding: 8px 16px; font-weight: 600; line-height: 1.35;
+  color: var(--bk-accent); background: var(--bk-soft); border-radius: var(--bk-radius); text-decoration: none;
+}
+.bk-chapter .bk-next a:hover { text-decoration: underline; }
 .bk-chapter img { display: block; max-width: 100%; height: auto; margin: 16px 0 6px; border-radius: 8px; }
+.bk-chapter .bk-figure { margin: 28px 0; }
+.bk-chapter .bk-figure img { margin: 0 auto; }
+.bk-chapter .bk-figure figcaption { margin-top: 8px; font-size: .875rem; line-height: 1.45; color: var(--bk-muted); text-align: center; text-wrap: balance; }
 .bk-chapter table { width: 100%; font-size: .95rem; border-collapse: collapse; }
 .bk-chapter th, .bk-chapter td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--bk-line); }
 .bk-chapter blockquote { margin: 16px 0; padding: 4px 16px; color: var(--bk-muted); border-left: 3px solid var(--bk-line); }
@@ -88,7 +123,38 @@
 .bk-chapter .footnote-backref { margin-left: 4px; color: var(--bk-muted); text-decoration: none; }
 .bk-chapter :target { scroll-margin-top: 16px; background: color-mix(in srgb, var(--bk-accent) 12%, transparent); border-radius: 4px; }
 .bk-ref { font-weight: 600; color: var(--bk-accent); text-decoration: none; border-bottom: 1px dotted currentColor; }
-.bk-map { height: 420px; border-radius: 8px; }
+
+/* the maps: the book's with numbered markers and a legend, a small one in each chapter */
+.bk-map { height: 440px; border-radius: 8px; }
+.bk-minimap { height: 220px; margin: 16px 0 0; border-radius: 8px; scroll-margin-top: 16px; }
+@media (max-width: 600px) { .bk-map { height: 340px; } .bk-minimap { height: 190px; } }
+.bk-map, .bk-minimap { z-index: 0; font: inherit; font-size: .875rem; }
+/* a small map only needs to zoom: no full screen, reset or layer choice */
+.bk-minimap .leaflet-control-custom, .bk-minimap .leaflet-control-layers { display: none; }
+.bk-minimap .leaflet-control-attribution { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk .bk-pin-icon { overflow: visible; }
+.bk-pin {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 7px;
+  font-size: .8125rem; font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: var(--bk-on-accent); background: var(--bk-accent); border: 2px solid var(--bk-surface); border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(16, 24, 40, .35);
+}
+.bk-pin-dot { min-width: 14px; width: 14px; height: 14px; padding: 0; }
+.bk-pin-static { position: static; transform: none; flex: none; box-shadow: none; border-color: transparent; }
+.bk .leaflet-popup-content-wrapper, .bk .leaflet-popup-tip { color: var(--bk-text); background: var(--bk-surface); }
+.bk .leaflet-popup-content { margin: 12px 16px; font-size: .875rem; line-height: 1.45; }
+.bk-pop-item + .bk-pop-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--bk-line); }
+.bk-pop strong { display: block; }
+.bk .bk-pop p { margin: 2px 0 0; hyphens: manual; }
+.bk .bk-pop a { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--bk-accent); }
+.bk .bk-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 4px 20px; margin: 20px 0 0; padding: 0; list-style: none; font-size: .9375rem; line-height: 1.4; }
+.bk-legend[hidden] { display: none; }
+.bk-legend li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.bk-legend-text { min-width: 0; padding-top: 2px; }
+.bk-legend a { display: block; font-weight: 600; color: var(--bk-text); text-decoration: none; }
+.bk-legend a:hover { color: var(--bk-accent); text-decoration: underline; }
+.bk-legend-places { display: block; font-size: .8125rem; color: var(--bk-muted); }
 
 .bk-table { width: 100%; border-collapse: collapse; background: var(--bk-surface); border: 1px solid var(--bk-line); border-radius: var(--bk-radius); }
 .bk-table th, .bk-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--bk-line); }
@@ -96,7 +162,7 @@
 .bk-xref { font-size: .8rem; color: var(--bk-muted); font-variant-numeric: tabular-nums; }
 
 @media print {
-  .bk-toc, .bk-actions { display: none; }
+  .bk-toc, .bk-actions, .bk-next, .bk-minimap { display: none; }
   .bk-body { display: block; }
   .bk-chapter { border: 0; padding: 0; break-before: page; }
 }

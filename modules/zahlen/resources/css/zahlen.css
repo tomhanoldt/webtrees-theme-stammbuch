@@ -50,6 +50,10 @@
 
 /* Page title as on every Familienbuch page, the figures in one quiet sentence below. */
 .fz-hero { padding: 24px 0 24px; }
+/* as a tab of the People page: that page has the width, the padding and the title */
+.fz.fz-embedded { max-width: none; margin: 0; padding: 0; }
+.fz-embedded .fz-hero { padding: 0 0 20px; }
+.fz-embedded .fz-lead { margin: 0; }
 .fz .fz-title {
   margin: 0; font-family: var(--fz-font); font-size: var(--fb-title-size, 2rem);
   font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--fz-text);

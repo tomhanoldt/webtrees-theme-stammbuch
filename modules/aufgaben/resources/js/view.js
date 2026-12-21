@@ -72,13 +72,15 @@
         h('span', {}, kindLabel(task)),
         ...task.people.filter(names).map(id => h('a', { href: personUrl(id) }, names(id))),
         task.due && status !== 'done' && status !== 'failed' ? h('span', {}, t('by %s', task.due.text)) : null,
-        status === 'free' || why === t('Taken by you') ? null : h('span', {}, statusLabel(task)),
+        status === 'free' || why === t('Taken by you') ? null : h('span', {}, status === 'done' && task.cdate ? t('Done on %s', task.cdate) : statusLabel(task)),
         task.pending ? h('span', { class: 'au-badge au-badge-pending' }, t('Being checked')) : null,
       ].filter(Boolean);
       return h('li', { class: `au-row au-row-${status}` },
         h('div', { class: 'au-row-main' },
           h('a', { class: 'au-row-title', href: taskUrl(task) }, task.title),
-          h('div', { class: 'au-row-meta' }, ...meta.flatMap((m, i) => (i ? [h('span', { class: 'au-dot', 'aria-hidden': 'true' }, '·'), m] : [m])))),
+          h('div', { class: 'au-row-meta' }, ...meta.flatMap((m, i) => (i ? [h('span', { class: 'au-dot', 'aria-hidden': 'true' }, '·'), m] : [m]))),
+          // a finished task says what became of it
+          R.outcome(task) ? h('p', { class: 'au-row-result' }, R.outcome(task)) : null),
         action || null);
     }
 

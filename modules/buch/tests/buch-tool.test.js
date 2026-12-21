@@ -103,3 +103,15 @@ test('a refused book writes nothing', () => {
   assert.throws(() => T.importBook(folder(files), 'I26', out, new Date()), /orte.geojson/);
   assert.deepEqual(fs.readdirSync(out), []);
 });
+
+// tests/demo-buch is a small book in the format the research repo writes today (numbered places,
+// "Auf der Karte", "Woher wir das wissen"), with the made-up family; it is also what the page is
+// looked at with.
+test('the demo book passes the import check, and each of its places names one of its chapters', () => {
+  const dir = path.join(__dirname, 'demo-buch');
+  const r = T.check(dir, 'I1');
+  assert.deepEqual(r.errors, []);
+  const places = JSON.parse(fs.readFileSync(path.join(dir, 'orte.geojson'), 'utf8')).features.map(f => f.properties);
+  assert.deepEqual(places.filter(p => !r.chapters.includes(p.kapitel) || !Number.isInteger(p.nummer)), []);
+  for (const file of new Set(places.map(p => p.kapitel))) assert.match(fs.readFileSync(path.join(dir, file), 'utf8'), /^Auf der Karte: Nr\. \d+ /m);
+});

@@ -72,10 +72,13 @@
     drawForYou();
     const shown = RAW.tasks.filter(task => R.matches(task, state, ctx));
     const groups = R.groups(shown, RAW.me);
-    const all = R.groups(RAW.tasks, RAW.me);
-    const openCount = RAW.tasks.length - all.finished.length;
-    $('au-lead').textContent = !RAW.tasks.length ? '' : openCount === 0 ? t('No open task at the moment.')
-      : t('%s open tasks, %s of them free.', openCount, all.free.length);
+    const n = R.tally(RAW.tasks);
+    // the small statistic: what is open, and a way to what is done
+    $('au-lead').replaceChildren(...(!RAW.tasks.length ? [] : [
+      n.open === 0 ? t('No open task at the moment.') : t('%s open tasks, %s of them free.', n.open, n.free),
+      n.done ? ' ' : null,
+      n.done ? h('a', { href: '#finished', onclick: () => { open.add('finished'); update(); } }, t('%s done', n.done)) : null,
+    ].filter(Boolean)));
     // nothing to filter without tasks
     document.querySelector('.au-filters').hidden = !RAW.tasks.length;
 

@@ -1,4 +1,5 @@
 {
+  "%s done": "%s erledigt",
   "%s is waiting for an answer": "%s wartet auf Antwort",
   "%s line": "Linie %s",
   "%s open tasks, %s of them free.": "%s offene Aufgaben, %s davon frei.",
@@ -19,6 +20,7 @@
   "Costs: %s": "Kosten: %s",
   "Documents": "Unterlagen",
   "Done": "Erledigt",
+  "Done on %s": "Erledigt am %s",
   "Done this way: %s": "Erledigt über: %s",
   "Done …": "Erledigt …",
   "Done: what came of it?": "Erledigt: Was ist herausgekommen?",

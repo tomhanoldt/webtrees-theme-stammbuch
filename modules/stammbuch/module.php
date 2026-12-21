@@ -7,6 +7,7 @@ namespace Stammbuch;
 use Aufgaben\AufgabenModule;
 use Fisharebest\Webtrees\Auth;
 use Aura\Router\Route;
+use Fisharebest\Webtrees\Http\RequestHandlers\AccountEdit;
 use Fisharebest\Webtrees\Http\RequestHandlers\HomePage;
 use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
 use Fisharebest\Webtrees\I18N;
@@ -63,11 +64,14 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
     }
 
     /**
-     * The header's right side: the languages and one "Account" menu with the
-     * user's tasks, pending changes (moderators), their person, account,
-     * the control panel (administrators) and signing out
-     * (webtrees: "My pages" and "Sign out" side by side, and a theme switcher,
-     * which this site does not offer). Signed out: languages and signing in.
+     * The header's right side: one "Account" menu with the user's tasks,
+     * pending changes (moderators), their person, account, the language, the
+     * control panel (administrators) and signing out (webtrees: a language
+     * menu, "My pages" and "Sign out" side by side, and a theme switcher,
+     * which this site does not offer). The language is one entry that leads
+     * to the account page, where it is chosen: nearly everyone reads German,
+     * so the list of all languages need not sit in the header.
+     * Signed out there is no account yet: languages and signing in.
      *
      * @return array<Menu>
      */
@@ -80,14 +84,20 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
         // the user's person, account and (for administrators) the control panel; not webtrees'
         // "My page" with its own blocks: everyone starts on the tree's home page (process())
         $pages   = $tree instanceof Tree
-            ? [$this->menuMyIndividualRecord($tree), $this->menuMyAccount($tree), $this->menuControlPanel($tree)]
-            : [$this->menuMyAccount($tree)];
+            ? [$this->menuMyIndividualRecord($tree), $this->menuMyAccount($tree), $this->menuLanguage($tree), $this->menuControlPanel($tree)]
+            : [$this->menuMyAccount($tree), $this->menuLanguage($tree)];
         // the user's research tasks first, when the Aufgaben module is there (modules/aufgaben)
         $tasks   = Registry::container()->get(ModuleService::class)->findByName('_aufgaben_');
         $mine    = $tree instanceof Tree && $tasks instanceof AufgabenModule ? $tasks->accountMenu($tree) : null;
         $account = new Menu(I18N::translate('Your account'), '#', 'menu-mymenu', [], array_values(array_filter([$mine, $this->menuPendingChanges($tree), ...$pages, $this->menuLogout()])));
 
-        return array_values(array_filter([$this->menuLanguages(), $account]));
+        return [$account];
+    }
+
+    /** "Language: Deutsch": the language in use; it is changed on the account page. */
+    private function menuLanguage(Tree|null $tree): Menu
+    {
+        return new Menu(I18N::translate('Language: %s', I18N::locale()->endonym()), route(AccountEdit::class, ['tree' => $tree?->name()]) . '#language', 'menu-mylanguage');
     }
 
     /**

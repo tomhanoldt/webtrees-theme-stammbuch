@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
 
 /**
- * Family in numbers. The page is a fixed outline; resources/js/zahlen.js fills
- * it from the JSON below (figures from resources/js/stats.js).
+ * The statistics as a page of their own (only without the People page, which
+ * shows them as a tab): the outline of panel.phtml with its title.
  *
  * @var string       $title
- * @var string       $json the tree as JSON, already escaped for a script element
+ * @var string       $panel the view of the outline (panel.phtml)
+ * @var string       $json  the tree as JSON, already escaped for a script element
  * @var string       $css
  * @var list<string> $js
  */
@@ -21,53 +21,7 @@ use Fisharebest\Webtrees\View;
 <link rel="stylesheet" href="<?= e($css) ?>">
 <?php View::endpush() ?>
 
-<article class="fz" id="fz">
-    <header class="fz-hero">
-        <h2 class="fz-title"><?= e($title) ?></h2>
-        <p class="fz-lead" id="fz-lead"></p>
-    </header>
-
-    <dl class="fz-tiles" id="fz-tiles"></dl>
-
-    <section class="fz-section" aria-labelledby="fz-when">
-        <h3 class="fz-h" id="fz-when"><?= e(I18N::translate('When they were born')) ?></h3>
-        <p class="fz-sub"><?= e(I18N::translate('Births per decade')) ?></p>
-        <div class="fz-chart" id="fz-births"></div>
-    </section>
-
-    <section class="fz-section" aria-labelledby="fz-age">
-        <h3 class="fz-h" id="fz-age"><?= e(I18N::translate('How old they grew')) ?></h3>
-        <p class="fz-sub" id="fz-age-sub"></p>
-        <div class="fz-split">
-            <div class="fz-chart" id="fz-ages"></div>
-            <aside class="fz-aside" id="fz-oldest"></aside>
-        </div>
-    </section>
-
-    <section class="fz-section" aria-labelledby="fz-who">
-        <h3 class="fz-h" id="fz-who"><?= e(I18N::translate('Who they were')) ?></h3>
-        <div class="fz-sexes" id="fz-sexes"></div>
-        <div class="fz-cols">
-            <div><h4 class="fz-h4"><?= e(I18N::translate('Surnames')) ?></h4><div id="fz-surnames"></div></div>
-            <div><h4 class="fz-h4"><?= e(I18N::translate('Given names of the men')) ?></h4><div id="fz-given-m"></div></div>
-            <div><h4 class="fz-h4"><?= e(I18N::translate('Given names of the women')) ?></h4><div id="fz-given-f"></div></div>
-        </div>
-    </section>
-
-    <section class="fz-section" aria-labelledby="fz-what">
-        <h3 class="fz-h" id="fz-what"><?= e(I18N::translate('What they did and where they came from')) ?></h3>
-        <div class="fz-cols fz-cols-2">
-            <div><h4 class="fz-h4"><?= e(I18N::translate('Occupations')) ?></h4><div id="fz-jobs"></div></div>
-            <div><h4 class="fz-h4"><?= e(I18N::translate('Places of birth')) ?></h4><div id="fz-places"></div></div>
-        </div>
-    </section>
-
-    <p class="fz-foot" id="fz-foot"></p>
-
-    <div class="fz-tip" id="fz-tip" role="tooltip" hidden></div>
-</article>
-
-<script id="fz-data" type="application/json"><?= $json ?></script>
+<?= view($panel, ['title' => $title, 'json' => $json]) ?>
 
 <?php View::push('javascript') ?>
 <?php foreach ($js as $src) : ?>
