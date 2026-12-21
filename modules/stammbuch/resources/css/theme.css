@@ -1018,10 +1018,58 @@ table.dataTable > tfoot > tr > * {
     font-weight: 600;
 }
 
+/* Tabs on the record pages (source, media object, note, repository): pills like
+ * the person page's section links, the content in one card below. */
 .nav-tabs {
-    --bs-nav-tabs-border-color: var(--fb-outline);
-    --bs-nav-tabs-link-active-bg: var(--fb-surface);
-    --bs-nav-tabs-link-active-border-color: var(--fb-outline) var(--fb-outline) var(--fb-surface);
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    border-bottom: 0;
+}
+
+[dir] .nav-tabs .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: var(--fb-tap);
+    margin: 0;
+    padding: 0 1rem;
+    color: var(--fb-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-radius: 999px;
+}
+
+[dir] .nav-tabs .nav-link:hover,
+[dir] .nav-tabs .nav-link:focus-visible {
+    color: var(--fb-primary);
+    border-color: var(--fb-primary);
+}
+
+[dir] .nav-tabs .nav-link.active {
+    color: var(--fb-primary);
+    background: var(--fb-primary-soft);
+    border-color: var(--fb-primary);
+}
+
+.nav-tabs .nav-link .badge {
+    color: var(--fb-muted);
+    background: var(--fb-surface-2) !important;
+    font-size: 0.75rem;
+}
+
+.nav-tabs + .tab-content {
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-radius: var(--fb-radius);
+    box-shadow: var(--fb-shadow-1);
+    overflow: hidden;
+}
+
+.nav-tabs + .tab-content .wt-facts-table {
+    margin-bottom: 0;
 }
 
 .wt-ajax-load {
@@ -1646,4 +1694,37 @@ a.fb-rel-person:focus-visible {
     margin-left: 0.4rem;
     font-size: 1.2rem;
     line-height: 1;
+}
+
+/* ----------------------------------------------- record pages, place pages
+ * Titles left like on every other page (webtrees centres some), the place
+ * hierarchy with a real page title and its path as breadcrumbs. */
+
+[dir] .wt-main-container .wt-page-title.mx-auto {
+    margin-left: 0 !important;
+}
+
+[dir] .wt-route-PlaceHierarchyListModule .container > h4 {
+    margin: 0 0 0.25rem;
+    font-size: var(--fb-title-size);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    text-align: start;
+}
+
+[dir] .wt-route-PlaceHierarchyListModule .container > h5 {
+    margin: 0 0 1rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--fb-muted);
+    text-align: start !important;
+}
+
+.wt-route-PlaceHierarchyListModule .wt-place-hierarchy-wrapper {
+    margin-bottom: 1rem;
+}
+
+.wt-route-PlaceHierarchyListModule .leaflet-container {
+    border-radius: var(--fb-radius);
 }
