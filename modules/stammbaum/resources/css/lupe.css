@@ -2,6 +2,13 @@
  * Stammbaum-Lupe. Tokens follow the Stammbuch theme (--fb-*) and fall back
  * to their values, so the chart also looks right under another theme.
  */
+/* The tree needs all the width there is. On this page webtrees' page column is not held to its
+ * usual maximum, only kept off the window's edge, in line with the header (which is that wide on
+ * every page). */
+.wt-main-container:has(> #lupe) {
+  max-width: none; padding-left: clamp(12px, 2vw, 32px); padding-right: clamp(12px, 2vw, 32px);
+}
+
 .lupe {
   --lupe-bg: var(--fb-bg, #f1f3f4);
   --lupe-surface: var(--fb-surface, #fff);

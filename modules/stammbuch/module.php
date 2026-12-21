@@ -15,6 +15,8 @@ use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
 use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleGlobalInterface;
+use Fisharebest\Webtrees\Module\ModuleGlobalTrait;
 use Fisharebest\Webtrees\Module\ModuleMenuInterface;
 use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Module\ModuleThemeInterface;
@@ -33,6 +35,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use function array_filter;
 use function array_values;
 use function asset;
+use function e;
 use function file_get_contents;
 use function is_array;
 use function is_file;
@@ -47,15 +50,29 @@ use function substr;
  * menu entry, "Start" (the tree's home page); the other entries come from the
  * Stammbaum, Personen, Gedenktage and Familie in Zahlen modules.
  */
-class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface, MiddlewareInterface
+class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface, ModuleGlobalInterface, MiddlewareInterface
 {
     use ModuleCustomTrait;
+    use ModuleGlobalTrait;
     use ModuleThemeTrait;
     use ModuleMenuTrait;
 
     public function defaultMenuOrder(): int
     {
         return 1;
+    }
+
+    /**
+     * The site's own icon for the browser tab and the phone's home screen: a
+     * person and the two lines they come from, in the theme's colour
+     * (resources/icons). Declared after webtrees' own icons, so it is the one
+     * browsers take; the SVG follows the browser's light or dark scheme.
+     */
+    public function headContent(): string
+    {
+        return '<link rel="apple-touch-icon" sizes="180x180" href="' . e($this->assetUrl('icons/apple-touch-icon.png')) . '">'
+            . '<link rel="icon" type="image/png" sizes="32x32" href="' . e($this->assetUrl('icons/favicon-32.png')) . '">'
+            . '<link rel="icon" type="image/svg+xml" sizes="any" href="' . e($this->assetUrl('icons/favicon.svg')) . '">';
     }
 
     public function getMenu(Tree $tree): Menu|null
