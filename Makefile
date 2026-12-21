@@ -47,6 +47,14 @@ DB ?= data/webtrees.sqlite
 PENDING_SQL := select c.change_id, c.change_time, c.xref, u.user_name, u.real_name, c.old_gedcom, c.new_gedcom \
 	from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id
 
+# Place data for webtrees' place hierarchy: lands in data/places/, where Verwaltung →
+# Ortsdaten → Importieren ("Eine Datei auf dem Server") picks it up.
+.PHONY: orte-import
+orte-import: ## Hand over place data: make orte-import GEOJSON=/abs/familie-orte.geojson
+	@case "$(GEOJSON)" in *.geojson) ;; *) echo "ERROR: GEOJSON=<file>.geojson needed" >&2; exit 1;; esac
+	@[ -f "$(GEOJSON)" ] || { echo "ERROR: $(GEOJSON) not found" >&2; exit 1; }
+	@mkdir -p data/places && cp "$(GEOJSON)" data/places/ && echo "$$(basename "$(GEOJSON)") in data/places/; import it in Verwaltung → Ortsdaten → Importieren."
+
 .PHONY: pending
 pending: ## Print the family's pending changes as JSON (for the research repo)
 	@out=$$(sqlite3 -json $(DB) "$(PENDING_SQL)"); echo "$${out:-[]}"
@@ -82,7 +90,9 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 	@[ -z "$(MEDIA)" ] || [ -d "$(MEDIA)" ] || { echo "ERROR: MEDIA=$(MEDIA) is no directory" >&2; exit 1; }
 	cp "$(GED)" data/familie-import.ged
 	@if [ -n "$(MEDIA)" ]; then rsync -a "$(MEDIA)/" data/media/; fi
-	$(DC) exec -T -u www-data webtrees php /var/www/webtrees/index.php tree-import familie /var/www/webtrees/data/familie-import.ged
+	@# webtrees' CLI runs without a user and cannot see a tree that requires login; the import
+	@# runs webtrees' own tree-import as an administrator instead (tools/tree-import.php).
+	$(DC) exec -T -u www-data webtrees php /opt/familienbuch/tree-import.php familie /var/www/webtrees/data/familie-import.ged
 
 # The family books (docs/operations.md, "Familienbücher"): the research repo writes a book folder
 # and calls buch-import; the tool (modules/buch/tools/buch.js) checks it and adds a new version

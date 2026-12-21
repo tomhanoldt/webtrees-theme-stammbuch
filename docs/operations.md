@@ -13,6 +13,10 @@ about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/archit
   `make -C ../webtrees-theme-m tree-import GED=<file> MEDIA=<dir>`. A re-import replaces the tree's
   records and deletes webtrees' pending changes; settings, accounts and modules stay (they live in
   the database, not in the GEDCOM). See "Suggestions" for how the family's edits get in.
+  webtrees' CLI runs without a user and cannot see a tree that requires login, so `tree-import`
+  runs webtrees' own import as an administrator (`tools/tree-import.php`); the tree stays private.
+  Place data: `make orte-import GEOJSON=<abs file>` puts it into `data/places/`, then Verwaltung →
+  Ortsdaten → Importieren → "Eine Datei auf dem Server".
 - Settings live in `data/webtrees.sqlite`, not in git. Prefer webtrees' CLI:
   `docker compose exec -T -u www-data webtrees php index.php <command>` (`site-setting`,
   `tree-setting`, `user`, `user-setting`, `user-tree-setting`, `list` for all). Module on/off has no
