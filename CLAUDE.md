@@ -42,10 +42,14 @@ Colors as CSS custom properties on `:root`, dark mode overrides.
 
 Font stack: system fonts (Inter if available), monospace for data/code.
 
-## Stammbaum-Lupe (`modules/stammbaum-lupe/`)
+## Stammbaum (`modules/stammbaum/`)
 
-Chart module that replaces the stock tree charts: lens map, person panel (everything on
-record at once), name list with filters, "von hier aus erkunden" anchor, hover popover.
+One chart with two views of the same map, switched on the page (Baum | Lupe, `?ansicht=baum|lupe`
+in the address; without it the view used last opens). It replaces webtrees' pedigree chart
+(`pedigree_chart` is disabled in the local data copy). 'Baum': cards on a flat plane
+(`flatView`/`zoomAt` in graph.js), zoom with buttons, pinch or ctrl+wheel around the pointer, details
+grow with the zoom, people not connected to the anchor are left out. 'Lupe': the fisheye map.
+`lupe.js` holds both; layout, physics and camera are shared, so switching keeps the same people in view.
 
 - `GraphExtractor.php` reads the tree through the webtrees API (privacy applies) and hands
   raw people/families/events/media to the browser. No graph maths in PHP.
@@ -66,16 +70,15 @@ record at once), name list with filters, "von hier aus erkunden" anchor, hover p
   still, no overlaps within a column (people swapping rest order may pass). Panning only changes
   who pulls, so nothing jumps. The anchor (lineage, confidence, rest layout) changes on double
   click; the centre button returns to it.
+- The siblings switch (remembered in localStorage) shows only the direct line: `directLine()` keeps
+  the anchor, ancestors, descendants and the partners of anchor and descendants (no siblings, in-laws
+  or step-parents); `restrict()` cuts the model down to them, which then goes through the same
+  analysis, layout and physics. Picking someone hidden (list, person column, the anchor search above
+  the list) makes them the anchor.
 - `resources/js/lupe.js` is the UI; everything from person data goes through `h()` (text only).
-- Route: `/tree/{tree}/stammbaum-lupe/{xref}`; the xref is the anchor.
+- Route: `/tree/{tree}/stammbaum/{xref}`; the xref is the anchor.
 - The lens radius follows the stage size; `spread` (zoom buttons, pinch / ctrl+wheel) sets how much
   of the world fits under it. Person column and list can be hidden (remembered in localStorage),
   and the whole chart can go full screen.
 - `myTheme` stacks all individual-page tabs (`views/individual-page-tabs.phtml`); the override
   only registers while myTheme is the active theme (webtrees boots only the active theme).
-- `myTheme` replaces the pedigree page and chart with an interactive tree
-  (`views/pedigree-page.phtml`, `pedigree-chart.phtml`, `pedigree-box.phtml`):
-  `resources/js/pedigree-explorer.js` fetches the chart fragment from webtrees' own pedigree route
-  (`?ajax=1`) instead of reloading, keeps the address bar in step (`?siblings=1` for the siblings
-  switch), shows a facts popover, pans by dragging, zooms (buttons, pinch, fit) and goes full screen; `resources/js/pedigree-layout.js` arranges ancestors and their
-  siblings (contour packing, child centred between parents, SVG lines). Both are tested by `make test`.

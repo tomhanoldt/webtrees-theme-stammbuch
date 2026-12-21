@@ -1,8 +1,11 @@
 /*
- * Stammbaum-Lupe: the interface. All graph maths lives in graph.js.
+ * Stammbaum: the interface. All graph maths lives in graph.js.
  *
- * A fixed lens sits in the middle of the map; you move the map under it, so
- * the person in the middle is always largest and most detailed. Everything
+ * Two views of the same map, switched on the page (Baum | Lupe; the address
+ * says ?ansicht=, without it the view used last opens). 'lens': a fixed lens
+ * sits in the middle of the map; you move the map under it, so the person in
+ * the middle is always largest and most detailed. 'tree': the same map as
+ * cards on a flat plane that you zoom and pan freely. Everything
  * built from person data goes through h(), which only ever sets text, never
  * HTML.
  */
@@ -55,12 +58,23 @@
 
   /* ---------- state ---------- */
 
+  // Remembered per browser; without storage the defaults apply.
+  const store = {
+    get(key) { try { return localStorage.getItem(key); } catch { return null; } },
+    set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
+  };
+
   const START = RAW.anchor;
   let anchor = START;
-  let A = G.analyse(model, anchor);
+  // The siblings switch: off, the map shows only the anchor's direct line
+  // with partners (G.directLine); `net` is the part of the family on the map.
+  let siblings = store.get('lupe.siblings') !== '0';
+  const netFor = id => siblings ? model : G.restrict(model, G.directLine(model, id));
+  let net = netFor(anchor);
+  let A = G.analyse(net, anchor);
   // Rest positions: the layout around the anchor, computed once per anchor.
   // The physics below lets everybody drift from there, never jump.
-  let target = G.layout(model, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor });
+  let target = G.layout(net, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor });
   const cur = new Map([...target].map(([id, p]) => [id, { ...p }]));
   const cam = { ...cur.get(anchor) };
 
@@ -83,11 +97,12 @@
   };
   const statusOf = s => STATUS[String(s || '').toUpperCase()] || STATUS[''];
 
-  const FAMS = [...model.families.values()].map(f => ({
+  const famsOf = m => [...m.families.values()].map(f => ({
     id: f.id,
-    parents: [f.husband, f.wife].filter(id => id && people.has(id)),
-    kids: f.children.filter(id => people.has(id)),
+    parents: [f.husband, f.wife].filter(id => id && m.people.has(id)),
+    kids: f.children.filter(id => m.people.has(id)),
   }));
+  let FAMS = famsOf(net);
 
   /* ---------- lens projection ---------- */
 
@@ -104,23 +119,74 @@
     return { x: cx + dx / r * rr, y: cy + dy / r * rr, k: clamp(1.55 - 1.15 * x, 0.42, 1.55) };
   }
 
+  /*
+   * Two views of the same map. 'tree': classic cards on a flat plane, zoom
+   * and pan freely; the closer you zoom, the more each card shows. 'lens':
+   * the fisheye above. Layout, physics and camera are shared, so switching
+   * keeps the same people in the middle.
+   */
+  let mode = ['tree', 'lens'].includes(rootEl.dataset.view) ? rootEl.dataset.view
+    : store.get('lupe.view') === 'lens' ? 'lens' : 'tree';
+  let zoom = 0.85;
+  const ZOOM_MIN = 0.15, ZOOM_MAX = 1.8;
+  const CARD_W = 232, CARD_H = 62; // world units; columns are COL_X apart
+  const view = (p, w, hgt) => (mode === 'tree' ? G.flatView(p, cam, zoom, w, hgt) : project(p, w, hgt));
+  const toWorld = d => (mode === 'tree' ? d / zoom : d); // screen distance -> world distance
+
   /* ---------- drawing ---------- */
 
   let raf = 0;
   const scheduleRender = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
+
+  // A person in the tree view. The nearer you zoom, the more it says:
+  // a plain block, then the name, then dates and the confidence.
+  const short = (text, max) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
+  function card(id, p, isActive, dim) {
+    const n = people.get(id), k = p.k, c = conf(id);
+    const w = CARD_W * k, hh = CARD_H * k;
+    const g = sv('g', { class: 'node card' + (dim ? ' dim' : ''), transform: `translate(${p.x - w / 2},${p.y - hh / 2})`, 'data-id': id });
+    const ring = id === focus ? 'card-focus' : id === hover ? 'card-hover' : '';
+    g.append(sv('rect', { class: 'card-box ' + ring, width: w, height: hh, rx: 8 * k }));
+    g.append(sv('rect', { class: 'card-sex sex-' + (n.sex || 'U').toLowerCase(), width: 4 * k, height: hh, rx: 2 * k }));
+    if (id === anchor) g.append(sv('rect', { class: 'card-anchor', x: -4 * k, y: -4 * k, width: w + 8 * k, height: hh + 8 * k, rx: 11 * k }));
+    if (k >= 0.18) {
+      // small cards keep a readable name: the font stops shrinking at 10px
+      // and the name is shortened to what fits instead
+      const big = k >= 0.55;
+      const size = Math.max(15 * k, 10);
+      const fits = Math.max(4, Math.floor((w - 20 * k) / (size * 0.58)));
+      g.append(sv('text', { class: 'n-name', x: 10 * k, y: big ? 26 * k : hh / 2 + size * 0.35, 'font-size': size.toFixed(1) }, short(n.label, big ? 23 : fits)));
+      if (big) {
+        const sub = [G.lifespan(n), n.occupation ? n.occupation.split(';')[0] : ''].filter(Boolean).join(' · ');
+        if (sub) g.append(sv('text', { class: 'n-sub', x: 14 * k, y: 46 * k, 'font-size': (12 * k).toFixed(1) }, short(sub, 34)));
+        g.append(sv('text', { class: 'n-conf', x: w - 10 * k, y: 18 * k, 'text-anchor': 'end', 'font-size': (10 * k).toFixed(1), fill: confVar(c) }, pct(c)));
+      }
+    }
+    if (n.private) g.append(sv('circle', { cx: w - 14 * k, cy: hh - 14 * k, r: 4 * k, fill: 'var(--lupe-muted)' }));
+    return g;
+  }
 
   function render() {
     const w = svg.clientWidth, hgt = svg.clientHeight;
     if (!w || !hgt) return;
     lensR = clamp(Math.min(w, hgt) * 0.6, 300, 900);
     lens.setAttribute('transform', `translate(${w / 2},${hgt / 2})`);
+    lens.style.display = mode === 'tree' ? 'none' : '';
     const [outer, inner] = lens.querySelectorAll('.lupe-ring');
     outer.setAttribute('r', (lensR * 0.33).toFixed(1));
     inner.setAttribute('r', (lensR * 0.16).toFixed(1));
 
     const P = new Map();
-    for (const [id, p] of cur) P.set(id, project(p, w, hgt));
-    const visible = id => P.has(id) && P.get(id).k >= K_SHOW;
+    for (const [id, p] of cur) P.set(id, view(p, w, hgt));
+    const margin = CARD_W * zoom;
+    // the tree shows the anchor's family; people not connected to it at all
+    // only appear in the lens
+    const visible = mode === 'tree'
+      ? id => { const p = P.get(id); return p && A.gen.has(id) && p.x > -margin && p.x < w + margin && p.y > -margin && p.y < hgt + margin; }
+      : id => P.has(id) && P.get(id).k >= K_SHOW;
+    // where links leave and enter a person: the card edges in the tree view
+    const outP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x + CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
+    const inP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x - CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
     const active = id => id === focus || id === hover;
     const dimmed = id => matches !== null && !matches.has(id);
     const reach = Math.min(w, hgt) * 0.6; // edges much longer than this fade out
@@ -128,7 +194,7 @@
     const cold = sv('g'), hot = sv('g'), dots = sv('g');
 
     const link = (a, b, st, isHot, width) => {
-      const near = Math.min(Math.max(a.k, b.k), 1.2);
+      const near = mode === 'tree' ? clamp(zoom, 0.6, 1.2) : Math.min(Math.max(a.k, b.k), 1.2);
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       const fade = isHot ? 1 : 1 / (1 + (len / reach) ** 2);
       const mx = (a.x + b.x) / 2;
@@ -164,29 +230,31 @@
       const anyKidActive = f.kids.some(active);
 
       if (!f.kids.length) {
-        if (vp.length === 2) link(P.get(vp[0]), P.get(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8);
-        else if (vp.length === 1 && hp.length) stub(P.get(vp[0]), towards(hp, P.get(vp[0]), 0.1), P.get(vp[0]).k);
+        if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8);
+        else if (vp.length === 1 && hp.length) stub(outP(vp[0]), towards(hp, outP(vp[0]), 0.1), P.get(vp[0]).k);
         continue;
       }
 
       if (!vp.length) { // children visible, parents out of sight
-        if (hp.length) for (const c of vk) stub(P.get(c), towards(hp, P.get(c), -80), P.get(c).k);
+        if (hp.length) for (const c of vk) stub(inP(c), towards(hp, inP(c), -80), P.get(c).k);
         continue;
       }
 
       const k = Math.max(...vp.map(i => P.get(i).k));
-      const hub = { x: Math.max(...vp.map(i => P.get(i).x)) + HUB_DX * k, y: mean(vp.map(i => P.get(i).y)), k };
+      const hub = mode === 'tree'
+        ? { x: Math.max(...vp.map(i => P.get(i).x)) + COL_X / 2 * k, y: mean(vp.map(i => P.get(i).y)), k }
+        : { x: Math.max(...vp.map(i => P.get(i).x)) + HUB_DX * k, y: mean(vp.map(i => P.get(i).y)), k };
       const parentActive = vp.some(active);
 
       // The anchor's direct line stays highlighted all the way up and down.
       const line = (pid, cid) => G.onLine(A.lineage, pid, cid);
       for (const pid of vp) {
-        link(P.get(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8);
+        link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8);
       }
       for (const cid of vk) {
         const child = people.get(cid);
         const st = statusOf(child.famc === f.id ? child.status : '');
-        link(hub, P.get(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1);
+        link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1);
       }
       if (hk.length) stub(hub, towards(hk, hub, 80), k);
       if (hp.length) stub(hub, towards(hp, hub, -80), k);
@@ -197,6 +265,7 @@
     const nodes = sv('g');
     const ids = [...people.keys()].filter(visible).sort((a, b) => P.get(a).k - P.get(b).k);
     for (const id of ids) {
+      if (mode === 'tree') { nodes.append(card(id, P.get(id), active(id), dimmed(id) && !active(id))); continue; }
       const n = people.get(id), p = P.get(id);
       const isActive = active(id), dim = dimmed(id) && !isActive;
       const r = 7 * p.k;
@@ -311,21 +380,29 @@
   /* ---------- camera ---------- */
 
   let anim = 0;
+  let flying = null; // whom the camera is flying to
   const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Move the camera smoothly; the people are moved by the physics.
-  function animate(camTo, dur) {
+  // Move the camera smoothly onto a person. The physics may still be moving
+  // them (a new anchor, the siblings switch), so the camera aims at where
+  // they are in each frame, not where they were when it started.
+  function animate(id, dur) {
     cancelAnimationFrame(anim);
+    flying = id;
+    pin(id);
     const camFrom = { ...cam };
     const t0 = performance.now();
     const tick = now => {
       const t = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
       const e = 1 - Math.pow(1 - t, 3);
+      const camTo = cur.get(id);
+      if (!camTo) return;
       cam.x = camFrom.x + (camTo.x - camFrom.x) * e;
       cam.y = camFrom.y + (camTo.y - camFrom.y) * e;
       kick();
       scheduleRender();
       if (t < 1) anim = requestAnimationFrame(tick);
+      else flying = null;
     };
     anim = requestAnimationFrame(tick);
   }
@@ -340,29 +417,43 @@
    */
   const PULL_STEPS = 3;
   const sim = {
-    ids: [...people.keys()],
+    ids: [],
     col: new Map(),
     y: new Map(),
-    v: new Map([...people.keys()].map(id => [id, 0])),
+    v: new Map(),
     target: new Map(),
-    links: model.links.map(l => ({ a: l.a, b: l.b })),
+    links: [],
     pull: new Map(),
     focusY: 0,
     fixed: null,
   };
+  // New rest positions; whoever left the map (siblings switch) goes, whoever
+  // joined starts at their rest position.
   function restAt(next) {
     target = next;
+    for (const id of [...cur.keys()]) {
+      if (next.has(id)) continue;
+      cur.delete(id);
+      for (const m of [sim.col, sim.y, sim.v, sim.target, sim.pull]) m.delete(id);
+    }
     for (const [id, p] of next) {
+      if (!cur.has(id)) cur.set(id, { ...p });
+      if (!sim.v.has(id)) sim.v.set(id, 0);
       sim.col.set(id, Math.round(p.x / COL_X));
       sim.target.set(id, p.y);
       if (!sim.y.has(id)) sim.y.set(id, cur.get(id).y);
     }
+    sim.ids = [...next.keys()];
+    sim.links = net.links.map(l => ({ a: l.a, b: l.b }));
+    if (sim.fixed && !next.has(sim.fixed)) sim.fixed = null;
+    if (hover && !next.has(hover)) hover = null;
   }
   restAt(target);
 
   // Whoever is nearest the middle of the lens pulls; a newcomer must be
   // clearly nearer than the current one, so the pull does not flicker.
   function pickCentre() {
+    if (flying) return; // the camera is on its way to someone: they hold still
     let best = null, bestD = Infinity;
     for (const [id, p] of cur) {
       const d = Math.hypot(p.x - cam.x, p.y - cam.y);
@@ -371,9 +462,13 @@
     const now = sim.fixed && cur.get(sim.fixed);
     const nowD = now ? Math.hypot(now.x - cam.x, now.y - cam.y) : Infinity;
     if (!best || best === sim.fixed || bestD > nowD * 0.8) return;
-    sim.fixed = best;
+    pin(best);
+  }
+  // This person holds still and pulls their relatives in.
+  function pin(id) {
+    sim.fixed = id;
     sim.pull = new Map();
-    for (const [id, d] of G.distances(model, best, PULL_STEPS)) if (d > 0) sim.pull.set(id, 1 / (1 + d) ** 2);
+    for (const [o, d] of G.distances(net, id, PULL_STEPS)) if (d > 0) sim.pull.set(o, 1 / (1 + d) ** 2);
   }
 
   let running = false;
@@ -398,13 +493,15 @@
     else running = false;
   }
 
-  // Centre the lens on someone and select them.
+  // Centre the lens on someone and select them. Someone the siblings switch
+  // keeps off the map (picked in the list or the person column) becomes the
+  // anchor instead, so they come with their own direct line.
   function focusOn(id) {
-    if (!cur.has(id)) return;
+    if (!cur.has(id)) { setAnchor(id); return; }
     focus = id;
     renderPerson();
     markCurrentRow(true);
-    animate({ ...cur.get(id) }, 420);
+    animate(id, 420);
   }
 
   // Make someone the starting point: generations, confidence and layout are all
@@ -413,16 +510,23 @@
     if (!people.has(id)) return;
     anchor = id;
     focus = id;
-    A = G.analyse(model, id);
-    popFor = null;
-    try { history.replaceState(null, '', RAW.urls.anchor.replace('__XREF__', encodeURIComponent(id))); } catch (e) { /* previews may forbid it */ }
+    writeUrl();
     renderAnchor();
+    rebuild();
+  }
+
+  // Everything measured from the anchor, after it or the siblings switch changed.
+  function rebuild() {
+    net = netFor(anchor);
+    A = G.analyse(net, anchor);
+    FAMS = famsOf(net);
+    popFor = null;
+    restAt(G.layout(net, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor }));
+    if (!cur.has(focus)) focus = anchor;
     applyFilters();
     renderPerson();
-    restAt(G.layout(model, A.gen, { colX: COL_X, rowY: ROW_Y, root: id }));
-    sim.fixed = null;
     kick();
-    animate({ ...target.get(id) }, 650);
+    animate(focus, 900);
   }
 
   /* ---------- sidebar: anchor ---------- */
@@ -434,6 +538,27 @@
       anchor !== START ? h('button', { type: 'button', class: 'lupe-link', onclick: () => setAnchor(START) }, '↩ ' + people.get(START).label) : null,
     );
   }
+
+  // Search for a new anchor among everyone, also people the map leaves out.
+  const anchorFind = $('lupe-anchor-find');
+  const choices = G.anchorChoices(model);
+  const choiceId = new Map(choices.map(c => [c.text, c.id]));
+  $('lupe-anchor-names').append(...choices.map(c => h('option', { value: c.text })));
+  function pickAnchor(final) {
+    const text = anchorFind.value.trim();
+    let id = choiceId.get(text);
+    if (!id && final && text) { // Enter on a partial name: take it when only one person fits
+      const words = G.normalize(text).split(/\s+/);
+      const fits = choices.filter(c => words.every(w => G.normalize(c.text).includes(w)));
+      if (fits.length === 1) id = fits[0].id;
+    }
+    if (!id) return;
+    anchorFind.value = '';
+    anchorFind.blur();
+    setAnchor(id);
+  }
+  anchorFind.addEventListener('input', () => pickAnchor(false));
+  anchorFind.addEventListener('change', () => pickAnchor(true));
 
   /* ---------- the person panel: everything on record, no clicking through tabs ---------- */
 
@@ -678,11 +803,12 @@
       if (!dragging && Math.abs(dx) + Math.abs(dy) > 4) {
         dragging = true;
         cancelAnimationFrame(anim);
+        flying = null;
         stage.setPointerCapture(drag.id);
         stage.classList.add('dragging');
         hover = null;
       }
-      if (dragging) { cam.x = drag.cx - dx; cam.y = drag.cy - dy; scheduleRender(); kick(); }
+      if (dragging) { cam.x = drag.cx - toWorld(dx); cam.y = drag.cy - toWorld(dy); scheduleRender(); kick(); }
       return;
     }
     const node = e.target.closest ? e.target.closest('[data-id]') : null;
@@ -711,10 +837,15 @@
   stage.addEventListener('wheel', e => {
     e.preventDefault();
     cancelAnimationFrame(anim);
+    flying = null;
     // pinch on a trackpad (or ctrl + wheel) zooms, everything else pans
-    if (e.ctrlKey) { zoomBy(Math.exp(e.deltaY * 0.01)); return; }
+    if (e.ctrlKey) {
+      const box = stage.getBoundingClientRect();
+      zoomBy(Math.exp(e.deltaY * 0.01), { x: e.clientX - box.left, y: e.clientY - box.top });
+      return;
+    }
     kick();
-    cam.x += e.deltaX; cam.y += e.deltaY;
+    cam.x += toWorld(e.deltaX); cam.y += toWorld(e.deltaY);
     scheduleRender();
   }, { passive: false });
 
@@ -747,36 +878,70 @@
   }
   addEventListener('resize', fit);
 
-  /* ---------- view tools: hide the columns, full screen ---------- */
-
-  // Remembered per browser; without storage the defaults apply.
-  const store = {
-    get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-    set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
-  };
+  /* ---------- view tools: siblings, hide the columns, full screen ---------- */
 
   function column(button, className, key, fallback) {
     const saved = store.get(key);
     const show = (open, keep) => {
       rootEl.classList.toggle(className, !open);
-      button.setAttribute('aria-pressed', String(open));
+      button.setAttribute('aria-expanded', String(open));
       if (keep) store.set(key, open ? '1' : '0');
       scheduleRender();
     };
     show(saved === null ? fallback : saved === '1', false);
-    button.addEventListener('click', () => show(button.getAttribute('aria-pressed') !== 'true', true));
+    button.addEventListener('click', () => show(button.getAttribute('aria-expanded') !== 'true', true));
   }
   // The map needs the room: the list starts closed unless the window is wide.
   column($('lupe-toggle-person'), 'lupe-hide-person', 'lupe.person', true);
   column($('lupe-toggle-side'), 'lupe-hide-side', 'lupe.side', innerWidth >= 1800);
+  // While a column slides, the map follows its new size every frame.
+  for (const el of [personEl, $('lupe-side')]) el.addEventListener('transitionend', scheduleRender);
 
-  function zoomBy(factor) {
-    spread = clamp(spread * factor, SPREAD_MIN, SPREAD_MAX);
+  // factor > 1 shows more. In the tree view the zoom keeps the point under
+  // the pointer (or the middle) where it is; in the lens it widens the lens.
+  function zoomBy(factor, pointer) {
+    if (mode === 'tree') {
+      const next = clamp(zoom / factor, ZOOM_MIN, ZOOM_MAX);
+      const w = svg.clientWidth, hgt = svg.clientHeight;
+      const at = G.zoomAt(cam, zoom, next, pointer || { x: w / 2, y: hgt / 2 }, w, hgt);
+      cam.x = at.x; cam.y = at.y;
+      zoom = next;
+    } else {
+      spread = clamp(spread * factor, SPREAD_MIN, SPREAD_MAX);
+    }
+    scheduleRender();
+    kick();
+  }
+
+  // The address keeps anchor and view, so a link or reload opens the same.
+  function writeUrl() {
+    try { history.replaceState(null, '', G.chartUrl(RAW.urls.anchor, anchor, mode, location.href)); } catch (e) { /* previews may forbid it */ }
+  }
+
+  const views = rootEl.querySelectorAll('input[name="lupe-view"]'), hint = $('lupe-hint');
+  function setMode(next) {
+    mode = next;
+    rootEl.dataset.view = stage.dataset.view = mode;
+    for (const r of views) r.checked = r.value === mode;
+    hint.textContent = hint.dataset[mode];
+    store.set('lupe.view', mode);
+    writeUrl();
     scheduleRender();
   }
+  for (const r of views) r.addEventListener('change', () => { if (r.checked) setMode(r.value); });
+  setMode(mode);
   $('lupe-center').addEventListener('click', () => focusOn(anchor));
   $('lupe-zoom-in').addEventListener('click', () => zoomBy(1 / 1.4));
   $('lupe-zoom-out').addEventListener('click', () => zoomBy(1.4));
+
+  const siblingsBtn = $('lupe-siblings');
+  siblingsBtn.setAttribute('aria-pressed', String(siblings));
+  siblingsBtn.addEventListener('click', () => {
+    siblings = !siblings;
+    siblingsBtn.setAttribute('aria-pressed', String(siblings));
+    store.set('lupe.siblings', siblings ? '1' : '0');
+    rebuild();
+  });
 
   const full = $('lupe-fullscreen');
   if (!rootEl.requestFullscreen) full.hidden = true;

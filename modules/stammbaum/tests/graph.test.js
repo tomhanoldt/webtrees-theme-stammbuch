@@ -97,6 +97,70 @@ test('distances: steps from a person over parent, child and partner links', () =
   assert.ok(!d.has('XX'));
 });
 
+/* ---------- siblings switch: the direct line without the side branches ---------- */
+
+// Ich (ME) with a sister (SI, married, with a son), an aunt (TA) on the
+// father's side, a half-brother (HB) from the father's second marriage to the
+// stepmother (SM), a partner (PA) with her parents and a brother (PB), a
+// child (KI) with a partner (KP) and a grandchild (EN), and a stranger (XX).
+function sideBranches() {
+  const ids = ['GV', 'GM', 'VA', 'MU', 'SM', 'HB', 'TA', 'ME', 'SI', 'SG', 'NE', 'PA', 'PV', 'PM', 'PB', 'KI', 'KP', 'EN', 'XX'];
+  const people = ids.map(id => person(id, id, 'Test'));
+  const families = [
+    family('F1', 'GV', 'GM', ['VA', 'TA']),
+    family('F2', 'VA', 'MU', ['ME', 'SI']),
+    family('F3', 'VA', 'SM', ['HB']),
+    family('F4', 'SG', 'SI', ['NE']),
+    family('F5', 'PV', 'PM', ['PA', 'PB']),
+    family('F6', 'ME', 'PA', ['KI']),
+    family('F7', 'KI', 'KP', ['EN']),
+  ];
+  return G.buildModel(raw(people, families, 'ME'));
+}
+
+test('directLine keeps the anchor, ancestors, descendants and the partners of anchor and descendants', () => {
+  const keep = G.directLine(sideBranches(), 'ME');
+  assert.deepEqual([...keep].sort(), ['EN', 'GM', 'GV', 'KI', 'KP', 'ME', 'MU', 'PA', 'VA']);
+});
+
+test('directLine leaves out siblings, in-laws and step-parents with everything behind them', () => {
+  const keep = G.directLine(sideBranches(), 'ME');
+  for (const id of ['SI', 'SG', 'NE', 'TA', 'HB', 'SM', 'PV', 'PM', 'PB', 'XX']) assert.ok(!keep.has(id), id);
+});
+
+test('directLine follows the anchor: from the aunt, her brother and his family go', () => {
+  const keep = G.directLine(sideBranches(), 'TA');
+  assert.deepEqual([...keep].sort(), ['GM', 'GV', 'TA']);
+});
+
+test('restrict leaves a model of only the kept people, links and family slots included', () => {
+  const m = sideBranches();
+  const keep = G.directLine(m, 'ME');
+  const r = G.restrict(m, keep);
+  assert.deepEqual([...r.people.keys()].sort(), [...keep].sort());
+  assert.ok(r.links.every(l => keep.has(l.a) && keep.has(l.b)));
+  assert.deepEqual(r.families.get('F2').children, ['ME']);
+  assert.equal(r.families.get('F4'), undefined, 'a family with nobody left goes');
+  assert.equal(r.families.get('F1').children.length, 1);
+  assert.deepEqual(G.neighbours(r, 'VA').map(n => n.to).sort(), ['GM', 'GV', 'ME', 'MU']);
+  assert.equal(m.people.size, 19, 'the full model is untouched');
+  // everything downstream works on the smaller model
+  const gen = G.generations(r, 'ME');
+  const pos = G.layout(r, gen, { colX: 300, rowY: 100, root: 'ME' });
+  assert.deepEqual([...pos.keys()].sort(), [...keep].sort());
+});
+
+/* ---------- address bar: anchor and view ---------- */
+
+test('chartUrl puts the anchor and the view into the address, with pretty URLs and without', () => {
+  assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'lens', 'https://x.test/a'), '/tree/t/stammbaum/I12?ansicht=lupe');
+  assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'tree', 'https://x.test/a'), '/tree/t/stammbaum/I12?ansicht=baum');
+  assert.equal(
+    G.chartUrl('/index.php?route=%2Ftree%2Ft%2Fstammbaum%2F__XREF__', 'I3', 'lens', 'https://x.test/index.php'),
+    '/index.php?route=%2Ftree%2Ft%2Fstammbaum%2FI3&ansicht=lupe',
+  );
+});
+
 /* ---------- tree view: a plain, linear zoom ---------- */
 
 test('flatView maps the world linearly around the camera and scales sizes with the zoom', () => {
@@ -187,6 +251,22 @@ test('physics: the person under the lens pulls their relatives closer, the neare
   assert.ok(d('p1') < d('p2'), 'the parent comes closer than the grandparent');
   assert.ok(d('p2') < d('p3'), 'the grandparent closer than a stranger');
   assert.ok(Math.abs(d('p3') - 1500) < 1, 'strangers stay where they rest');
+});
+
+test('physics: two who swap places never stay on top of each other, even when held there', () => {
+  // p0 rests just below p1, but a relative far above (p2, fixed) and the pull
+  // of the lens hold it above p1: without care they would sit on each other
+  const s = sim([-20, 0, -300], {
+    target: [30, 0, -300],
+    cols: { p0: 0, p1: 0, p2: 1 },
+    links: [{ a: 'p0', b: 'p2' }],
+    pull: new Map([['p0', 1], ['p1', 1]]),
+    focusY: 0,
+    fixed: 'p2',
+  });
+  for (let i = 0; i < 300; i++) G.physicsStep(s, PHYS);
+  const gap = Math.abs(s.y.get('p0') - s.y.get('p1'));
+  assert.ok(gap >= ROW - 1e-6, `still only ${gap} apart`);
 });
 
 test('physics: a link pulls two relatives together', () => {
@@ -451,6 +531,20 @@ test('nameIndex sorts by surname, then given name, with German collation', () =>
   ], [], '1');
   const ids = G.nameIndex(G.buildModel(data)).map(p => p.id);
   assert.deepEqual(ids, ['4', '3', '1', '2']);
+});
+
+test('anchorChoices names everyone once, with life dates, and tells namesakes apart', () => {
+  const data = raw([
+    person('1', 'Anna', 'Acker', { birth: { year: 1900 }, death: { year: 1970 } }),
+    person('2', 'Anna', 'Acker'), person('3', 'Bert', 'Acker', { birth: { year: 1920 } }),
+  ], [], '1');
+  assert.deepEqual(G.anchorChoices(G.buildModel(data)), [
+    { id: '1', text: 'Anna Acker (1900–1970)' },
+    { id: '2', text: 'Anna Acker' },
+    { id: '3', text: 'Bert Acker (*1920)' },
+  ]);
+  const twins = raw([person('1', 'Anna', 'Acker'), person('2', 'Anna', 'Acker')], [], '1');
+  assert.deepEqual(G.anchorChoices(G.buildModel(twins)).map(c => c.text), ['Anna Acker', 'Anna Acker · 2']);
 });
 
 test('lifespan text', () => {

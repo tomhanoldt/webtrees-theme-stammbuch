@@ -7,18 +7,19 @@ use Fisharebest\Webtrees\View;
 /**
  * @var string $title
  * @var string $json   the tree as JSON, already escaped for a script element
- * @var object $module
+ * @var string $view   'tree' (Baum), 'lens' (Lupe) or '' (the view used last, lupe.js decides)
+ * @var object $assets this module, for the asset URLs
  */
 
 ?>
 
 <?php View::push('styles') ?>
-<link rel="stylesheet" href="<?= e($module->assetUrl('css/lupe.css')) ?>">
+<link rel="stylesheet" href="<?= e($assets->assetUrl('css/lupe.css')) ?>">
 <?php View::endpush() ?>
 
 <h2 class="visually-hidden"><?= e($title) ?></h2>
 
-<div id="lupe" class="lupe" data-pane="map">
+<div id="lupe" class="lupe" data-pane="map" data-view="<?= e($view) ?>">
     <aside class="lupe-person" id="lupe-person" aria-label="Person" aria-live="polite"></aside>
 
     <div class="lupe-stage" id="lupe-stage">
@@ -36,14 +37,44 @@ use Fisharebest\Webtrees\View;
             <span><i class="asserted"></i> behauptet</span>
             <span><i class="challenged"></i> angefochten</span>
             <span><i class="disproven"></i> widerlegt</span>
-            <span>Ringstärke = Verlässlichkeit</span>
+            <span class="lupe-legend-ring">Ringstärke = Verlässlichkeit</span>
         </div>
+        <?php /* The two side columns fold away towards their own edge. */ ?>
+        <button type="button" class="lupe-edge lupe-edge-left" id="lupe-toggle-person" aria-controls="lupe-person" aria-expanded="true" title="Details ein- oder ausblenden">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg>
+            <span>Details</span>
+        </button>
+        <button type="button" class="lupe-edge lupe-edge-right" id="lupe-toggle-side" aria-controls="lupe-side" aria-expanded="true" title="Liste und Filter ein- oder ausblenden">
+            <span>Liste</span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5"/></svg>
+        </button>
         <button type="button" class="lupe-tool lupe-center" id="lupe-center" title="Zurück zum Anker">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2.5v3M10 14.5v3M2.5 10h3M14.5 10h3"/></svg>
             <span class="visually-hidden">Zurück zum Anker</span>
         </button>
-        <div class="lupe-hint" aria-hidden="true">ziehen · klicken · Doppelklick = Anker · Pinch = Zoom</div>
+        <?php /* Two views of the same map; lupe.js switches without reloading. */ ?>
+        <fieldset class="lupe-views">
+            <legend class="visually-hidden">Ansicht</legend>
+            <label title="Karten auf einer Fläche, frei zoomen und verschieben">
+                <input type="radio" name="lupe-view" value="tree">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="6" height="4" rx="1"/><rect x="11.5" y="13" width="6" height="4" rx="1"/><rect x="11.5" y="3" width="6" height="4" rx="1"/><path d="M8.5 5h3M10 5v10h1.5"/></svg>
+                <span>Baum</span>
+            </label>
+            <label title="Die Person in der Mitte groß, die Verwandtschaft drumherum">
+                <input type="radio" name="lupe-view" value="lens">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l5 5"/></svg>
+                <span>Lupe</span>
+            </label>
+        </fieldset>
+        <div class="lupe-hint" id="lupe-hint" aria-hidden="true"
+            data-tree="ziehen · klicken · Doppelklick = Anker · Pinch oder Strg+Rad = Zoom"
+            data-lens="ziehen · klicken · Doppelklick = Anker · Pinch = Zoom"></div>
         <div class="lupe-tools" role="toolbar" aria-label="Ansicht">
+            <button type="button" class="lupe-tool lupe-tool-text" id="lupe-siblings" aria-pressed="true" title="Geschwister der direkten Linie zeigen oder ausblenden">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="7" cy="7" r="2.5"/><circle cx="13.5" cy="7.5" r="2"/><path d="M2.5 16c0-2.6 2-4.5 4.5-4.5s4.5 1.9 4.5 4.5M12 11.6c.5-.1 1-.1 1.5-.1 2.2 0 4 1.7 4 4"/></svg>
+                <span>Geschwister</span>
+            </button>
+            <span class="lupe-tools-sep" aria-hidden="true"></span>
             <button type="button" class="lupe-tool" id="lupe-zoom-out" title="Mehr Personen zeigen (verkleinern)">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10"/></svg>
                 <span class="visually-hidden">Verkleinern</span>
@@ -53,14 +84,6 @@ use Fisharebest\Webtrees\View;
                 <span class="visually-hidden">Vergrößern</span>
             </button>
             <span class="lupe-tools-sep" aria-hidden="true"></span>
-            <button type="button" class="lupe-tool" id="lupe-toggle-person" aria-controls="lupe-person" aria-pressed="true" title="Personenspalte ein- oder ausblenden">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13"/></svg>
-                <span class="visually-hidden">Personenspalte</span>
-            </button>
-            <button type="button" class="lupe-tool" id="lupe-toggle-side" aria-controls="lupe-side" aria-pressed="true" title="Liste und Filter ein- oder ausblenden">
-                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M12.5 3.5v13"/></svg>
-                <span class="visually-hidden">Liste und Filter</span>
-            </button>
             <button type="button" class="lupe-tool" id="lupe-fullscreen" aria-pressed="false" title="Vollbild">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
                 <span class="visually-hidden">Vollbild</span>
@@ -70,7 +93,13 @@ use Fisharebest\Webtrees\View;
     </div>
 
     <aside class="lupe-side" id="lupe-side" aria-label="Personen und Filter">
-        <div class="lupe-anchor" id="lupe-anchor"></div>
+        <div class="lupe-anchor">
+            <div class="lupe-anchor-now" id="lupe-anchor"></div>
+            <?php /* Any person as the anchor, also someone the map leaves out right now. */ ?>
+            <input type="search" id="lupe-anchor-find" list="lupe-anchor-names" autocomplete="off"
+                placeholder="Andere Person als Anker …" aria-label="Person als Anker wählen">
+            <datalist id="lupe-anchor-names"></datalist>
+        </div>
 
         <div class="lupe-find">
             <input type="search" id="f-text" placeholder="Name, Ort oder Beruf suchen …" autocomplete="off" aria-label="Personen suchen">
@@ -138,6 +167,6 @@ use Fisharebest\Webtrees\View;
 <script id="lupe-data" type="application/json"><?= $json ?></script>
 
 <?php View::push('javascript') ?>
-<script src="<?= e($module->assetUrl('js/graph.js')) ?>"></script>
-<script src="<?= e($module->assetUrl('js/lupe.js')) ?>"></script>
+<script src="<?= e($assets->assetUrl('js/graph.js')) ?>"></script>
+<script src="<?= e($assets->assetUrl('js/lupe.js')) ?>"></script>
 <?php View::endpush() ?>

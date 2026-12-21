@@ -166,6 +166,45 @@
       || (c === 'descendant' && (p === 'self' || p === 'descendant'));
   }
 
+  /**
+   * The anchor's direct line, for the siblings switch: the anchor, all
+   * ancestors and descendants, and the partners of the anchor and of the
+   * descendants (the other parent of each child). Siblings, aunts and uncles,
+   * in-laws and step-parents stay out, with everyone behind them.
+   */
+  function directLine(model, rootId) {
+    const kin = lineage(model, rootId);
+    const keep = new Set();
+    for (const [id, k] of kin) if (k !== 'other') keep.add(id);
+    for (const id of [...keep]) {
+      if (kin.get(id) === 'ancestor') continue;
+      for (const n of neighbours(model, id)) if (n.kind === 'spouse' && model.people.has(n.to)) keep.add(n.to);
+    }
+    return keep;
+  }
+
+  // The same model reduced to the people in `keep`: families lose the slots
+  // of everyone else (and go when nobody is left), links between kept people stay.
+  function restrict(model, keep) {
+    const has = id => Boolean(id) && keep.has(id);
+    const people = new Map([...model.people].filter(([id]) => keep.has(id)));
+    const families = new Map();
+    for (const f of model.families.values()) {
+      const g = { ...f, husband: has(f.husband) ? f.husband : '', wife: has(f.wife) ? f.wife : '', children: f.children.filter(has) };
+      if (g.husband || g.wife || g.children.length) families.set(f.id, g);
+    }
+    const links = model.links.filter(l => keep.has(l.a) && keep.has(l.b));
+    return { people, families, links, sources: model.sources };
+  }
+
+  // The page's address for an anchor and a view ('tree' or 'lens'), from the
+  // route with __XREF__; works for webtrees' pretty URLs and for ?route=.
+  function chartUrl(template, xref, view, base) {
+    const u = new URL(template.replace('__XREF__', encodeURIComponent(xref)), base);
+    u.searchParams.set('ansicht', view === 'lens' ? 'lupe' : 'baum');
+    return u.pathname + u.search;
+  }
+
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
   // The tree view: world to screen without distortion, sizes scale with zoom.
@@ -204,8 +243,9 @@
    * position from the layout, links pull relatives together, and the person
    * under the lens pulls their family in, by `pull` (stronger the nearer the
    * relation). Then nobody may overlap in a column: pairs too close are
-   * pushed apart, the person under the lens (`fixed`) holds still; only two
-   * people swapping places (by their rest order) may pass each other. Speed is
+   * pushed apart, the person under the lens (`fixed`) holds still; two
+   * people swapping places (by their rest order) pass each other over a few
+   * steps. Speed is
    * capped so the map glides and never jumps. Returns the motion left, so
    * the caller can stop when everything is at rest.
    *
@@ -253,9 +293,17 @@
           const a = list[i - 1], b = list[i];
           const overlap = rowY - (sim.y.get(b) - sim.y.get(a));
           if (overlap <= 1e-9) continue;
-          // two who are on their way past each other (their rest order is the
-          // other way round) may pass, briefly overlapping, instead of jamming
-          if (sim.target.get(a) > sim.target.get(b)) continue;
+          // Two whose rest order is the other way round swap places: they may
+          // pass each other, but the swap is pushed through a little every
+          // step, so whatever holds them cannot leave them on top of each other.
+          if (sim.target.get(a) > sim.target.get(b)) {
+            if (pass > 0) continue;
+            const d = Math.min((sim.y.get(b) + rowY - sim.y.get(a)) / 2, maxStep / 2);
+            if (a !== sim.fixed) sim.y.set(a, sim.y.get(a) + (b === sim.fixed ? 2 * d : d));
+            if (b !== sim.fixed) sim.y.set(b, sim.y.get(b) - (a === sim.fixed ? 2 * d : d));
+            energy += d;
+            continue;
+          }
           clear = false;
           if (a === sim.fixed) sim.y.set(b, sim.y.get(b) + overlap);
           else if (b === sim.fixed) sim.y.set(a, sim.y.get(a) - overlap);
@@ -768,6 +816,19 @@
     return [...model.people.values()].sort(byName);
   }
 
+  // Everyone for the anchor search, by name: "Name (life dates)", and a
+  // namesake gets their id added so every entry points to one person.
+  function anchorChoices(model) {
+    const seen = new Set();
+    return nameIndex(model).map(p => {
+      const life = lifespan(p);
+      let text = life ? `${p.label} (${life})` : p.label;
+      if (seen.has(text)) text += ` · ${p.id}`;
+      seen.add(text);
+      return { id: p.id, text };
+    });
+  }
+
   function lifespan(p) {
     const b = p.birth?.year, d = p.death?.year;
     if (b && d) return `${b}–${d}`;
@@ -778,7 +839,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, distances, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
-    makeFilter, normalize, nameIndex, lifespan,
+    confidence, generations, lineage, onLine, directLine, restrict, chartUrl, distances, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    makeFilter, normalize, nameIndex, anchorChoices, lifespan,
   };
 });

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace StammbaumLupe;
+namespace Stammbaum;
 
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
@@ -24,15 +24,21 @@ use function json_encode;
 use function route;
 
 /**
- * An explorable family map: a lens that follows the person you look at, with a
- * name list and filters at the side. It replaces the stock tree charts.
+ * The family tree, as a replacement for webtrees' pedigree chart: the whole
+ * family arranged around the anchor, with the person's record and a name list
+ * with filters at the side. Two views of the same map, switched on the page:
+ * 'Baum' shows cards on a plane you zoom and pan freely, 'Lupe' a fisheye lens
+ * that follows the person you look at.
  */
-class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, RequestHandlerInterface
+class StammbaumModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, RequestHandlerInterface
 {
     use ModuleCustomTrait;
     use ModuleChartTrait;
 
-    protected const string ROUTE_URL = '/tree/{tree}/stammbaum-lupe/{xref}';
+    protected const string ROUTE_URL = '/tree/{tree}/stammbaum/{xref}';
+
+    // ?ansicht= in the address bar, to the view names lupe.js uses
+    private const array VIEWS = ['baum' => 'tree', 'lupe' => 'lens'];
 
     public function boot(): void
     {
@@ -45,12 +51,12 @@ class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterfac
 
     public function title(): string
     {
-        return 'Stammbaum-Lupe';
+        return 'Stammbaum';
     }
 
     public function description(): string
     {
-        return 'Erkundbarer Stammbaum mit Lupe, Namensliste, Filtern und Detail-Popover.';
+        return 'Die ganze Familie als zoombarer Baum oder unter der Lupe, mit Personenakte, Namensliste und Filtern.';
     }
 
     public function customModuleAuthorName(): string
@@ -60,7 +66,7 @@ class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterfac
 
     public function customModuleVersion(): string
     {
-        return '0.1.0';
+        return '0.2.0';
     }
 
     public function resourcesFolder(): string
@@ -70,7 +76,7 @@ class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterfac
 
     public function chartMenuClass(): string
     {
-        return 'menu-chart-stammbaum-lupe';
+        return 'menu-chart-stammbaum';
     }
 
     public function chartBoxMenu(Individual $individual): Menu|null
@@ -80,7 +86,7 @@ class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterfac
 
     public function chartTitle(Individual $individual): string
     {
-        return 'Stammbaum-Lupe: ' . strip_tags($individual->fullName());
+        return 'Stammbaum: ' . strip_tags($individual->fullName());
     }
 
     public function chartUrl(Individual $individual, array $parameters = []): string
@@ -96,6 +102,8 @@ class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterfac
         $tree = Validator::attributes($request)->tree();
         $user = Validator::attributes($request)->user();
         $xref = Validator::attributes($request)->isXref()->string('xref');
+        // without ?ansicht= the page opens the view used last (lupe.js)
+        $view = Validator::queryParams($request)->isInArray(array_keys(self::VIEWS))->string('ansicht', '');
 
         Auth::checkComponentAccess($this, ModuleChartInterface::class, $tree, $user);
 
@@ -104,14 +112,13 @@ class StammbaumLupeModule extends AbstractModule implements ModuleCustomInterfac
 
         $data = (new GraphExtractor($tree))->extract();
         $data['anchor'] = $individual->xref();
-        $data['urls']   = [
-            'anchor' => route(static::class, ['tree' => $tree->name(), 'xref' => '__XREF__']),
-        ];
+        $data['urls']   = ['anchor' => route(static::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])];
 
         return $this->viewResponse($this->name() . '::page', [
             'title'  => $this->chartTitle($individual),
-            'module' => $this,
             'tree'   => $tree,
+            'view'   => self::VIEWS[$view] ?? '',
+            'assets' => $this,
             'json'   => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ]);
     }

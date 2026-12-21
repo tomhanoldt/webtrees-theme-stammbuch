@@ -22,4 +22,4 @@ services:
     volumes:
       - ../research/server/data:/var/www/webtrees/data
       - ./modules/myTheme:/var/www/webtrees/modules_v4/myTheme
-      - ./modules/stammbaum-lupe:/var/www/webtrees/modules_v4/stammbaum-lupe
+      - ./modules/stammbaum:/var/www/webtrees/modules_v4/stammbaum

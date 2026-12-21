@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace StammbaumLupe;
+namespace Stammbaum;
 
 use Fisharebest\Webtrees\Date;
 use Fisharebest\Webtrees\DB;

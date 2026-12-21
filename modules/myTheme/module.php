@@ -31,11 +31,6 @@ class MyTheme extends AbstractModule implements ModuleCustomInterface, ModuleThe
         foreach (['individual-page', 'individual-page-tabs', 'individual-page-sidebars'] as $view) {
             View::registerCustomView('::' . $view, $this->name() . '::' . $view);
         }
-
-        // Interactive pedigree: the page fetches the chart in place (js/pedigree-explorer.js)
-        // and js/pedigree-layout.js arranges it compactly.
-        View::registerCustomView('::modules/pedigree-chart/page', $this->name() . '::pedigree-page');
-        View::registerCustomView('::modules/pedigree-chart/chart', $this->name() . '::pedigree-chart');
     }
 
     public function title(): string
