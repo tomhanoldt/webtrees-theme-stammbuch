@@ -43,6 +43,8 @@
     await pan(-420, -120, 2400); await wait(500);
     click(node('Fritz Becker')); await wait(1800);
     document.getElementById('lupe-siblings').click(); await wait(2200);  // only the direct line
+    document.getElementById('lupe-around').click(); await wait(2400);    // the rest of the family, faint
+    document.getElementById('lupe-around').click(); await wait(1200);
     document.getElementById('lupe-siblings').click(); await wait(2200);  // and back
   }
   window.demo = demo;
