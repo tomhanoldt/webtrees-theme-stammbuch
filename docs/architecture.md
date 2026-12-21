@@ -73,6 +73,13 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   of the world fits under it. Person column and list can be hidden (remembered in localStorage),
   and the whole chart can go full screen.
 
+A time ruler above the map, in the gap under the page's menu (`#lupe-ruler`, inside the map
+under the toolbar in full screen), moves with both views: a tick every ten years, the fifties
+bigger, the centuries labelled with a faint line down the map. The columns are generations, so
+`columnYears()` pins each column to its median birth year (a column without years estimated
+from its neighbours, 30 years a generation) and `timeRuler()` spreads the years linearly between
+the columns as they are on screen, the lens' squeeze included (both in graph.js, tested).
+
 ## Statistik (`modules/zahlen/`, "Family in numbers" in English)
 
 Replaces webtrees' statistics chart (`statistics_chart` disabled) with one

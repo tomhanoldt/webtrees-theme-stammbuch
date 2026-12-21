@@ -776,3 +776,65 @@ test('centuriesOf lists the centuries people were born in, oldest first, with co
     { from: 1800, to: 1899, count: 2 },
   ]);
 });
+
+/* ---------- years along the columns ---------- */
+
+test('columnYears: per generation the median birth year, rounded to 25 years', () => {
+  const people = [
+    { id: 'A', birth: { year: 1880 } }, { id: 'B', birth: { year: 1893 } }, { id: 'C', birth: { year: 1901 } },
+    { id: 'D', birth: { year: 1931 } }, { id: 'E', birth: null },
+    { id: 'F', birth: { year: 1962 } }, { id: 'G', birth: { year: 1958 } },
+  ].map(p => ({ label: p.id, famc: '', fams: [], ...p }));
+  const model = G.buildModel({ people, families: [] });
+  const gen = new Map([['A', -2], ['B', -2], ['C', -2], ['D', -1], ['E', -1], ['F', 0], ['G', 0]]);
+  const years = G.columnYears(model, gen);
+  assert.equal(years.get(-2), 1900, 'median 1893 rounds to 1900');
+  assert.equal(years.get(-1), 1925, '1931 rounds to 1925');
+  assert.equal(years.get(0), 1950, 'median 1960 rounds to 1950');
+});
+
+test('columnYears: a column without any year is estimated from its neighbours, 30 years a generation', () => {
+  const people = [{ id: 'A', birth: { year: 1850 } }, { id: 'B', birth: null }, { id: 'C', birth: null }, { id: 'D', birth: { year: 1950 } }]
+    .map(p => ({ label: p.id, famc: '', fams: [], ...p }));
+  const model = G.buildModel({ people, families: [] });
+  const years = G.columnYears(model, new Map([['A', -3], ['B', -2], ['C', 1], ['D', 0]]));
+  assert.equal(years.get(-2), 1875, '1850 + 30 = 1880 rounds to 1875');
+  assert.equal(years.get(1), 1975, '1950 + 30 = 1980 rounds to 1975');
+  assert.equal(G.columnYears(G.buildModel({ people: [], families: [] }), new Map()).size, 0);
+  // nobody with a year at all: no labels rather than made-up ones
+  const none = G.buildModel({ people: [{ id: 'X', label: 'X', famc: '', fams: [], birth: null }], families: [] });
+  assert.equal(G.columnYears(none, new Map([['X', 0]])).size, 0);
+});
+
+test('columnYears: private people do not count', () => {
+  const people = [{ id: 'A', birth: { year: 1700 }, private: true }, { id: 'B', birth: { year: 1950 } }].map(p => ({ label: p.id, famc: '', fams: [], ...p }));
+  const years = G.columnYears(G.buildModel({ people, families: [] }), new Map([['A', 0], ['B', 0]]));
+  assert.equal(years.get(0), 1950);
+});
+
+test('timeRuler: a tick every ten years between the columns, fifties and centuries bigger', () => {
+  const ticks = G.timeRuler([{ x: 0, year: 1800 }, { x: 100, year: 1900 }]);
+  assert.deepEqual(ticks.map(t => t.year), [1800, 1810, 1820, 1830, 1840, 1850, 1860, 1870, 1880, 1890, 1900]);
+  assert.deepEqual(ticks.map(t => t.x), [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+  assert.deepEqual(ticks.filter(t => t.kind === 'major').map(t => t.year), [1800, 1900]);
+  assert.deepEqual(ticks.filter(t => t.kind === 'mid').map(t => t.year), [1850]);
+});
+
+test('timeRuler: between columns of different width the years follow each stretch', () => {
+  // a lens squeezes the outer columns: 30 years over 30 px, then 30 years over 300 px
+  const ticks = G.timeRuler([{ x: 0, year: 1890 }, { x: 30, year: 1920 }, { x: 330, year: 1950 }], { minGap: 5 });
+  const at = y => ticks.find(t => t.year === y).x;
+  assert.equal(at(1900), 10);
+  assert.equal(at(1930), 130);
+  assert.equal(at(1950), 330);
+});
+
+test('timeRuler: crowded decades are left out, fifties and centuries stay; years must rise', () => {
+  const ticks = G.timeRuler([{ x: 0, year: 1700 }, { x: 40, year: 1900 }], { minGap: 6 });
+  assert.deepEqual(ticks.map(t => t.year), [1700, 1750, 1800, 1850, 1900], 'decades 2 px apart are dropped');
+  // a column whose year does not rise (an odd median) is skipped, not drawn backwards
+  const odd = G.timeRuler([{ x: 0, year: 1800 }, { x: 50, year: 1790 }, { x: 100, year: 1900 }]);
+  assert.ok(odd.every((t, i) => i === 0 || t.x > odd[i - 1].x && t.year > odd[i - 1].year));
+  assert.deepEqual(G.timeRuler([]), []);
+  assert.deepEqual(G.timeRuler([{ x: 0, year: 1900 }]), []);
+});

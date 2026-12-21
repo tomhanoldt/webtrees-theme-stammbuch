@@ -51,9 +51,37 @@ test('sections: the note in its parts, the letter keeps its line breaks', () => 
 
 test('sections: text before any heading, a note without headings, an empty note', () => {
   assert.equal(T.sections('Einfach machen.').intro, 'Einfach machen.');
-  assert.deepEqual(T.sections('').ways, [{ name: '', to: '', subject: '', text: '', enclose: '' }]);
+  assert.deepEqual(T.sections('').ways, [{ name: '', intro: '', to: '', subject: '', text: '', enclose: '' }]);
   // a heading only counts at the start of a line
   assert.equal(T.sections('Text: Bitte schreiben Sie An: uns').ways[0].text, 'Bitte schreiben Sie An: uns');
+});
+
+test('sections: an introduction stays when the task has alternatives', () => {
+  const s = T.sections([
+    'Kurz vorweg: das Archiv antwortet langsam.',
+    'Warum: Die Akte nennt den Vater.',
+    'An: Archiv Musterstadt',
+    'Text: Guten Tag',
+    'Alternativ: Pfarramt',
+    'Nur wenn das Archiv nicht antwortet.',
+    'An: Pfarramt Musterdorf',
+    'Danach: Scan hochladen.',
+  ].join('\n'));
+  assert.equal(s.intro, 'Kurz vorweg: das Archiv antwortet langsam.');
+  assert.equal(s.why, 'Die Akte nennt den Vater.');
+  assert.equal(s.ways[1].name, 'Pfarramt');
+  assert.equal(s.ways[1].intro, 'Nur wenn das Archiv nicht antwortet.', 'text under "Alternativ:" belongs to that way');
+  assert.equal(s.ways[1].to, 'Pfarramt Musterdorf');
+  assert.equal(s.after, 'Scan hochladen.');
+});
+
+test('refs: "@I12@" in a text becomes a reference to that person, the rest stays text', () => {
+  assert.deepEqual(T.refs('Vater von Emmi (@I299@), siehe @I8@.'), [
+    { text: 'Vater von Emmi (' }, { xref: 'I299' }, { text: '), siehe ' }, { xref: 'I8' }, { text: '.' },
+  ]);
+  assert.deepEqual(T.refs('kein Verweis, nur post@archiv.example'), [{ text: 'kein Verweis, nur post@archiv.example' }]);
+  assert.deepEqual(T.refs(''), []);
+  assert.deepEqual(T.refs('@F3@ und @S2@'), [{ xref: 'F3' }, { text: ' und ' }, { xref: 'S2' }]);
 });
 
 test('address and e-mail: the e-mail found, the postal address without it', () => {

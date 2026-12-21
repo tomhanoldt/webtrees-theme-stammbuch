@@ -959,6 +959,73 @@
     return { total, max, crossings: countCrossings(model.links, y, id => pos.get(id).x) };
   }
 
+  /* ---------- years along the columns ---------- */
+
+  /**
+   * A rough year for every generation column, for orientation on the map:
+   * the median birth year of its people, rounded to `step` years. A column
+   * without any known year is estimated from the nearest column with one,
+   * 30 years a generation. Without any year at all: none.
+   */
+  function columnYears(model, gen, { step = 25, perGeneration = 30 } = {}) {
+    const byCol = new Map();
+    for (const [id, c] of gen) {
+      if (!byCol.has(c)) byCol.set(c, []);
+      const p = model.people.get(id);
+      if (p && !p.private && p.birth?.year != null) byCol.get(c).push(p.birth.year);
+    }
+    const median = ys => {
+      const s = [...ys].sort((a, b) => a - b), m = s.length >> 1;
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    };
+    const known = new Map([...byCol].filter(([, ys]) => ys.length).map(([c, ys]) => [c, median(ys)]));
+    const out = new Map();
+    if (!known.size) return out;
+    for (const c of byCol.keys()) {
+      let year = known.get(c);
+      if (year === undefined) {
+        let best = Infinity;
+        const guesses = [];
+        for (const [k, y] of known) {
+          const d = Math.abs(k - c);
+          if (d < best) { best = d; guesses.length = 0; }
+          if (d === best) guesses.push(y + (c - k) * perGeneration);
+        }
+        year = guesses.reduce((a, b) => a + b, 0) / guesses.length;
+      }
+      out.set(c, Math.round(year / step) * step);
+    }
+    return out;
+  }
+
+  /**
+   * A time ruler along the map: `points` are the columns on screen ({x,
+   * year}), the years in between follow each stretch linearly (a lens
+   * squeezes the outer columns). A tick every ten years ('minor'), the
+   * fifties bigger ('mid'), the centuries biggest ('major'). Ticks closer
+   * than `minGap` pixels are left out, decades first, then the fifties;
+   * a column whose year does not rise is skipped.
+   */
+  function timeRuler(points, { minGap = 7 } = {}) {
+    const pts = [];
+    for (const p of [...points].sort((a, b) => a.x - b.x)) {
+      if (!pts.length || (p.year > pts[pts.length - 1].year && p.x > pts[pts.length - 1].x)) pts.push(p);
+    }
+    const ticks = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const perYear = (b.x - a.x) / (b.year - a.year);
+      const last = i + 2 === pts.length;
+      for (let y = Math.ceil(a.year / 10) * 10; y < b.year || (last && y === b.year); y += 10) {
+        const kind = y % 100 === 0 ? 'major' : y % 50 === 0 ? 'mid' : 'minor';
+        if (kind === 'minor' && 10 * perYear < minGap) continue;
+        if (kind === 'mid' && 50 * perYear < minGap) continue;
+        ticks.push({ x: a.x + (y - a.year) * perYear, year: y, kind });
+      }
+    }
+    return ticks;
+  }
+
   /* ---------- filter & list ---------- */
 
   const normalize = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u00df/g, 'ss').toLowerCase();
@@ -1036,7 +1103,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });
