@@ -5,24 +5,23 @@ Custom theme module for webtrees 2.2.x — the Familienbuch.
 ## Architecture
 
 ```
-webtrees-theme-m/              ← this repo
-  docker-compose.yml            ← dev server on port 8081
-  Makefile                      ← up/down/import/watch
+webtrees-theme-m/              ← this repo: the only webtrees server of the family tree
+  docker-compose.yml            ← webtrees on port 8082 (WEBTREES_PORT in .env)
+  Makefile                      ← up/down/tree-import/backup/test
+  data/                         ← git-ignored: SQLite DB, media, config.ini.php
   modules/
-    myTheme/                    ← the webtrees module
-      module.php                ← PHP entry point (ModuleThemeInterface)
-      resources/
-        css/theme.css           ← all styles
-        views/                  ← Blade template overrides (if needed)
+    myTheme/                    ← the Familienbuch theme
+    stammbaum/                  ← the Stammbaum chart (Baum | Lupe)
+    zahlen/                     ← Familie in Zahlen (statistics)
 
-../research/                   ← the research repo (separate)
-  server/data/                 ← shared: SQLite DB, media, config
+../research/                   ← the research repo (separate): builds GEDCOM and media
   stammbaum/familie.ged        ← the GEDCOM
 ```
 
-The dev server mounts `../research/server/data` as the data volume.
-The research Makefile handles GEDCOM import and media sync (`make import`).
-This repo handles the theme code only.
+The research repo does not run webtrees. Its `make import` builds the import GEDCOM and the media
+and loads them here with `make -C <this repo> tree-import GED=<file> MEDIA=<dir>`, which copies them
+into `./data` and runs webtrees' `tree-import` in the running container. The image rewrites
+`config.ini.php` (`base_url`) on every start, so no second webtrees container may use `./data`.
 
 ## Rules
 

@@ -1,7 +1,6 @@
 #!make
 SHELL := /bin/bash
 
-RESEARCH := ../research/server
 DC := docker compose
 
 # Runtime for the JS tests only; nothing from it ends up in the repo or the image.
@@ -23,13 +22,13 @@ help: ## Show this help
 ##@ Lifecycle
 
 .PHONY: setup
-setup: ## Create .env from the research repo (if missing)
+setup: ## Create .env from .env.example (if missing) and the data directory
 	@if [ -f .env ]; then echo ".env exists."; \
-	elif [ -f $(RESEARCH)/.env ]; then cp $(RESEARCH)/.env .env && echo "Copied .env from research."; \
-	else echo "ERROR: no .env found." >&2; exit 1; fi
+	else cp .env.example .env && echo "Created .env from .env.example - set WT_PASS before the first start."; fi
+	@mkdir -p data
 
 .PHONY: up
-up: setup ## Start the dev server (port 8081)
+up: setup ## Start webtrees (port from .env, 8082)
 	$(DC) up -d --remove-orphans
 	@echo "Theme dev: http://localhost:$$(grep '^WEBTREES_PORT=' .env 2>/dev/null | cut -d= -f2 || echo 8081)"
 
@@ -40,15 +39,21 @@ down: ## Stop the dev server
 .PHONY: restart
 restart: down up ## Restart
 
-##@ Data (delegates to the research repo)
+##@ Data (the research repo builds GEDCOM and media and calls this)
 
-.PHONY: import
-import: ## Re-import GEDCOM and media (runs in research server)
-	$(MAKE) -C $(RESEARCH) import
+.PHONY: tree-import
+tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged MEDIA=/abs/media-dir
+	@[ -f "$(GED)" ] || { echo "ERROR: GED=<file> missing" >&2; exit 1; }
+	@[ -z "$(MEDIA)" ] || [ -d "$(MEDIA)" ] || { echo "ERROR: MEDIA=$(MEDIA) is no directory" >&2; exit 1; }
+	cp "$(GED)" data/familie-import.ged
+	@if [ -n "$(MEDIA)" ]; then rsync -a "$(MEDIA)/" data/media/; fi
+	$(DC) exec -T -u www-data webtrees php /var/www/webtrees/index.php tree-import familie /var/www/webtrees/data/familie-import.ged
 
-.PHONY: media
-media: ## Sync media files (runs in research server)
-	$(MAKE) -C $(RESEARCH) media
+.PHONY: backup
+backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consistent SQLite copy)
+	@mkdir -p backups
+	cp -a data "backups/data-$$(date +%Y%m%d-%H%M%S)"
+	@ls -1d backups/data-* | tail -1
 
 ##@ Development
 

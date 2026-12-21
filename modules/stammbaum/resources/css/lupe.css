@@ -3,10 +3,10 @@
  * to their values, so the chart also looks right under another theme.
  */
 .lupe {
-  --lupe-bg: var(--fb-surface-variant, #f1f3f4);
+  --lupe-bg: var(--fb-bg, #f1f3f4);
   --lupe-surface: var(--fb-surface, #fff);
-  --lupe-text: var(--fb-on-surface, #202124);
-  --lupe-muted: var(--fb-on-surface-variant, #5f6368);
+  --lupe-text: var(--fb-text, #202124);
+  --lupe-muted: var(--fb-muted, #5f6368);
   --lupe-line: var(--fb-outline, #dadce0);
   --lupe-accent: var(--fb-primary, #1a73e8);
   --lupe-radius: var(--fb-radius, 8px);
@@ -33,10 +33,10 @@
 
 @media (prefers-color-scheme: dark) {
   .lupe {
-    --lupe-bg: var(--fb-surface-variant, #1b1c1e);
+    --lupe-bg: var(--fb-bg, #1b1c1e);
     --lupe-surface: var(--fb-surface, #202124);
-    --lupe-text: var(--fb-on-surface, #e8eaed);
-    --lupe-muted: var(--fb-on-surface-variant, #9aa0a6);
+    --lupe-text: var(--fb-text, #e8eaed);
+    --lupe-muted: var(--fb-muted, #9aa0a6);
     --lupe-line: var(--fb-outline, #5f6368);
     --lupe-accent: var(--fb-primary, #8ab4f8);
     --lupe-good: #81c995;
