@@ -30,8 +30,9 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_myTheme_ _stammbaum_ _zahlen_ _personen_ _gedenktage_` |
 | Home page | `wt_block` (gedcom_id 1) | only `_zahlen_`, main column |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
+| Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
 
-## Accounts (pending: the user will name the people)
+## Accounts
 
 Guests only get the login page (`wt_gedcom.private = 1`; webtrees 2.2.6 keeps "Besucher müssen
 angemeldet sein" there, no longer in `wt_gedcom_setting`). One account per family member, linked
@@ -50,8 +51,13 @@ docker compose exec -T -u www-data webtrees php index.php user-tree-setting <log
 Family members get `canedit edit` (edits wait for approval, see "Suggestions"); never `accept` or
 `admin`, and no `auto_accept`, or edits would go live unchecked. `access` = read only. Agents never
 choose, type or store passwords: the user sets each one, e.g. with
-`! docker compose exec -T -u www-data webtrees php index.php user <login> --password=…` in their own
-prompt, or in Verwaltung → Benutzer.
+`docker compose exec -T -u www-data webtrees php index.php user <login> --password=…` in their own
+terminal (not with `!` in an agent session: the command prints the password, which would land in
+the conversation), or in Verwaltung → Benutzer. Accounts are created with `-q` and no password, so
+nobody knows the random one webtrees sets; they cannot sign in until the user sets one.
+
+Invitations: `docs/einladung.md` is the e-mail template (placeholders only; the filled-in mails
+are not kept in the repo, they contain personal data).
 
 ## Suggestions: how the family's edits get into the tree
 
@@ -74,8 +80,13 @@ pending change (`wt_change`, status `pending`) and is a suggestion:
 
 ## Open points
 
-- Hosting: so far only 127.0.0.1:8082 with `base_url` http://localhost:8082. Going online needs a
-  domain, TLS (reverse proxy), `BASE_URL` in `.env`/compose and a backup routine; not decided yet.
+- Hosting (decided 2026-12-21: Tailscale, not public; not set up yet). Every family member installs
+  the Tailscale app. Plan: keep the container on 127.0.0.1:8082, publish it inside the tailnet with
+  `tailscale serve --bg --https=443 http://127.0.0.1:8082` (HTTPS with a `*.ts.net` certificate),
+  share only this machine with each member (Tailscale admin → Machines → Share, invitation by
+  e-mail), set `BASE_URL` (and `WEBTREES_PORT` stays) in `.env` to `https://<machine>.<tailnet>.ts.net`
+  and `make restart`, then check that links no longer point to localhost. Backups of `./data`
+  (`make backup`) still need a routine and a place off this machine.
 - The research export still writes `1 RESN privacy` on 155 people. Harmless for members (they see
   it), but the user wants nothing marked private; the research repo drops it.
 - I129: its death `DATE` holds a note text; fix in the research GEDCOM.
