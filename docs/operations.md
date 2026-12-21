@@ -22,7 +22,9 @@ about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/archit
 - Docker Desktop sometimes mounts a module folder empty (after a restart, or after another
   container used the same folder): webtrees then runs without that module (menu entry gone,
   its pages redirect home). `make up` checks this (`make mounts-check`); the fix is
-  `make down && make up`.
+  `make down && make up`. It happens reliably when a second container mounts the same
+  module folders and is removed again (even read-only): a throwaway test instance therefore
+  gets copies of the modules (and of `data/`), never the repo's folders.
 - Settings live in `data/webtrees.sqlite`, not in git. Prefer webtrees' CLI:
   `docker compose exec -T -u www-data webtrees php index.php <command>` (`site-setting`,
   `tree-setting`, `user`, `user-setting`, `user-tree-setting`, `list` for all). Module on/off has no
