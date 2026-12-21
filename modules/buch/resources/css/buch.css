@@ -1,0 +1,102 @@
+/*
+ * Familienbuch. Tokens follow the Stammbuch theme (--fb-*) and fall back
+ * to its values. The chapters read like a book: one comfortable column.
+ */
+.bk {
+  --bk-surface: var(--fb-surface, #fff);
+  --bk-text: var(--fb-text, #1c2330);
+  --bk-muted: var(--fb-muted, #5c6675);
+  --bk-line: var(--fb-outline, #e2e5ea);
+  --bk-accent: var(--fb-primary, #1f5e74);
+  --bk-radius: var(--fb-radius, 12px);
+
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  color: var(--bk-text);
+  font-family: var(--fb-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+}
+
+@media (prefers-color-scheme: dark) {
+  .bk {
+    --bk-surface: var(--fb-surface, #1b1e23);
+    --bk-text: var(--fb-text, #e7e9ee);
+    --bk-muted: var(--fb-muted, #9aa1ad);
+    --bk-line: var(--fb-outline, #2e333b);
+    --bk-accent: var(--fb-primary, #7cc3d6);
+  }
+}
+
+.bk *, .bk *::before, .bk *::after { box-sizing: border-box; }
+
+.bk-head { margin-bottom: 24px; }
+.bk-kicker { margin: 0 0 4px; font-size: .9rem; font-weight: 600; color: var(--bk-muted); }
+.bk .bk-title {
+  margin: 0; font-family: inherit; font-size: var(--fb-title-size, 2rem);
+  font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--bk-text);
+}
+.bk-meta { margin: 6px 0 0; color: var(--bk-muted); }
+.bk-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
+.bk-version { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .9rem; color: var(--bk-muted); }
+.bk-version select { min-height: 40px; padding: 0 10px; font: inherit; color: var(--bk-text); background: var(--bk-surface); border: 1px solid var(--bk-line); border-radius: 8px; }
+.bk-btn {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; font-weight: 600;
+  color: var(--fb-on-primary, #fff); background: var(--bk-accent); border-radius: var(--bk-radius); text-decoration: none;
+}
+.bk-btn:hover { color: var(--fb-on-primary, #fff); background: var(--fb-primary-hover, #164656); }
+.bk-link { font-weight: 600; color: var(--bk-accent); }
+.bk-empty { color: var(--bk-muted); font-size: 1.05rem; }
+
+.bk-body { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 900px) { .bk-body { grid-template-columns: minmax(0, 1fr); } }
+
+.bk-toc {
+  position: sticky; top: 16px; font-size: .9rem;
+  /* a long book has a long contents: it scrolls on its own, inside the window */
+  max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; padding-right: 8px;
+}
+@media (max-width: 900px) { .bk-toc { position: static; max-height: none; overflow: visible; } }
+.bk-toc h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
+.bk .bk-toc ol { margin: 0; padding: 0; list-style: none; }
+.bk .bk-toc ol ol { padding-left: 12px; margin: 2px 0 6px; }
+.bk-toc a { display: block; padding: 3px 0; color: var(--bk-muted); text-decoration: none; }
+.bk-toc a:hover { color: var(--bk-accent); }
+
+.bk-text { max-width: 44rem; font-size: 1.0625rem; line-height: 1.65; }
+.bk-chapter {
+  margin-bottom: 24px; padding: 28px 32px;
+  background: var(--bk-surface); border: 1px solid var(--bk-line); border-radius: var(--bk-radius);
+}
+@media (max-width: 600px) { .bk-chapter { padding: 20px 18px; } }
+.bk-chapter h1 { margin: 0 0 16px; font-size: 1.5rem; font-weight: 700; letter-spacing: -.015em; scroll-margin-top: 16px; }
+.bk-chapter h2 { margin: 28px 0 10px; font-size: 1.2rem; font-weight: 600; scroll-margin-top: 16px; }
+.bk-chapter h3 { margin: 22px 0 8px; font-size: 1.05rem; font-weight: 600; }
+.bk-chapter img { display: block; max-width: 100%; height: auto; margin: 16px 0 6px; border-radius: 8px; }
+.bk-chapter table { width: 100%; font-size: .95rem; border-collapse: collapse; }
+.bk-chapter th, .bk-chapter td { padding: 6px 10px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--bk-line); }
+.bk-chapter blockquote { margin: 16px 0; padding: 4px 16px; color: var(--bk-muted); border-left: 3px solid var(--bk-line); }
+/* footnotes ([^g4]): small numbers in the text, small notes at the end of the chapter */
+.bk-chapter sup { line-height: 0; }
+.bk-chapter .footnote-ref { font-size: .72em; font-weight: 600; color: var(--bk-accent); text-decoration: none; padding: 0 1px; }
+.bk-chapter .footnotes {
+  margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--bk-line);
+  font-size: .82rem; line-height: 1.5; color: var(--bk-muted);
+}
+.bk .bk-chapter .footnotes ol { margin: 0; padding-left: 1.6em; }
+.bk-chapter .footnotes li { margin: 0 0 6px; }
+.bk-chapter .footnotes p { margin: 0; }
+.bk-chapter .footnote-backref { margin-left: 4px; color: var(--bk-muted); text-decoration: none; }
+.bk-chapter :target { scroll-margin-top: 16px; background: color-mix(in srgb, var(--bk-accent) 12%, transparent); border-radius: 4px; }
+.bk-ref { font-weight: 600; color: var(--bk-accent); text-decoration: none; border-bottom: 1px dotted currentColor; }
+.bk-map { height: 420px; border-radius: 8px; }
+
+.bk-table { width: 100%; border-collapse: collapse; background: var(--bk-surface); border: 1px solid var(--bk-line); border-radius: var(--bk-radius); }
+.bk-table th, .bk-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--bk-line); }
+.bk-table thead th { font-size: .85rem; color: var(--bk-muted); font-weight: 600; }
+.bk-xref { font-size: .8rem; color: var(--bk-muted); font-variant-numeric: tabular-nums; }
+
+@media print {
+  .bk-toc, .bk-actions { display: none; }
+  .bk-body { display: block; }
+  .bk-chapter { border: 0; padding: 0; break-before: page; }
+}

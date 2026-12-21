@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * All family books, for managers.
+ *
+ * @var string $title
+ * @var string $css
+ * @var list<array{name:string,xref:string,count:int,latest:string,datum:string,stand:string,url:string}> $books
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="bk">
+    <header class="bk-head">
+        <h2 class="bk-title"><?= e($title) ?></h2>
+    </header>
+    <?php if ($books === []) : ?>
+        <p class="bk-empty"><?= e(I18N::translate('No family books yet. They come from the research repository (make buch-import).')) ?></p>
+    <?php else : ?>
+        <table class="bk-table">
+            <thead>
+                <tr><th scope="col"><?= e(I18N::translate('Person')) ?></th><th scope="col"><?= e(I18N::translate('Versions')) ?></th><th scope="col"><?= e(I18N::translate('Latest version')) ?></th><th scope="col"><?= e(I18N::translate('Research state')) ?></th></tr>
+            </thead>
+            <tbody>
+                <?php foreach ($books as $b) : ?>
+                    <tr>
+                        <th scope="row"><a href="<?= e($b['url']) ?>"><?= e($b['name']) ?></a> <span class="bk-xref"><?= e($b['xref']) ?></span></th>
+                        <td><?= e((string) $b['count']) ?></td>
+                        <td><?= e($b['datum']) ?> <span class="bk-xref"><?= e($b['latest']) ?></span></td>
+                        <td><code><?= e($b['stand']) ?></code></td>
+                    </tr>
+                <?php endforeach ?>
+            </tbody>
+        </table>
+    <?php endif ?>
+</article>

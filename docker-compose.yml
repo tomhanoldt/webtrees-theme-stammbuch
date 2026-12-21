@@ -1,6 +1,7 @@
 # webtrees dev server for the Familienbuch theme.
-# Data lives in ../research/server/data (the research repo manages GEDCOM and media).
-name: webtrees-theme-m
+# The only webtrees server of the family tree. Data lives in ./data (git-ignored);
+# the research repo builds the GEDCOM and media and loads them with `make tree-import`.
+name: webtrees-theme-stammbuch
 
 services:
   webtrees:
@@ -20,5 +21,11 @@ services:
       WT_PASS: ${WT_PASS:?set WT_PASS in .env}
       WT_EMAIL: ${WT_EMAIL:?set WT_EMAIL in .env}
     volumes:
-      - ../research/server/data:/var/www/webtrees/data
-      - ./modules/myTheme:/var/www/webtrees/modules_v4/myTheme
+      - ./data:/var/www/webtrees/data
+      - ./modules/stammbuch:/var/www/webtrees/modules_v4/stammbuch
+      - ./modules/stammbaum:/var/www/webtrees/modules_v4/stammbaum
+      - ./modules/zahlen:/var/www/webtrees/modules_v4/zahlen
+      - ./modules/personen:/var/www/webtrees/modules_v4/personen
+      - ./modules/gedenktage:/var/www/webtrees/modules_v4/gedenktage
+      - ./modules/buch:/var/www/webtrees/modules_v4/buch
+      - ./tools:/opt/familienbuch:ro

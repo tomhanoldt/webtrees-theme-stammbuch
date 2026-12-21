@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * One family book: header from meta.json, versions, contents, chapters, map.
+ * resources/js/buch.js builds the contents, links the chain numbers and draws the map.
+ *
+ * @var string                             $title
+ * @var bool                               $own      the signed-in member's own book
+ * @var string                             $version
+ * @var list<array{fassung:string,url:string}> $versions
+ * @var array<string,mixed>                $meta
+ * @var list<string>                       $chapters HTML, already rendered by webtrees' markdown renderer
+ * @var string                             $zip
+ * @var string                             $data     JSON for the script, escaped for a script element
+ * @var string                             $css
+ * @var list<string>                       $js
+ * @var string                             $listUrl  for managers: all books
+ */
+
+$when = static fn (string $v): string => substr($v, 6, 2) . '.' . substr($v, 4, 2) . '.' . substr($v, 0, 4) . ', ' . substr($v, 9, 2) . ':' . substr($v, 11, 2);
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="bk" id="bk">
+    <?php if ($version === '') : ?>
+        <header class="bk-head">
+            <h2 class="bk-title"><?= e($own ? I18N::translate('My family book') : $title) ?></h2>
+        </header>
+        <p class="bk-empty"><?= e($own ? I18N::translate('Your book has not been made yet.') : I18N::translate('There is no book for this person yet.')) ?></p>
+    <?php else : ?>
+        <header class="bk-head">
+            <p class="bk-kicker"><?= e($own ? I18N::translate('My family book') : $title) ?></p>
+            <h2 class="bk-title"><?= e((string) ($meta['titel'] ?? I18N::translate('Family book'))) ?></h2>
+            <p class="bk-meta">
+                <?= e(I18N::translate('Made on %s', (string) ($meta['erzeugt_am'] ?? ''))) ?>
+                · <?= e(I18N::translate('Research state')) ?> <code><?= e((string) ($meta['stand'] ?? '')) ?></code>
+            </p>
+            <div class="bk-actions">
+                <?php if (count($versions) > 1) : ?>
+                    <label class="bk-version">
+                        <span><?= e(I18N::translate('Book version')) ?></span>
+                        <select onchange="location.href = this.value">
+                            <?php foreach ($versions as $i => $v) : ?>
+                                <option value="<?= e($v['url']) ?>" <?= $v['fassung'] === $version ? 'selected' : '' ?>>
+                                    <?= e($when($v['fassung'])) ?><?= $i === 0 ? e(' (' . I18N::translate('newest') . ')') : '' ?>
+                                </option>
+                            <?php endforeach ?>
+                        </select>
+                    </label>
+                <?php endif ?>
+                <a class="bk-btn" href="<?= e($zip) ?>"><?= e(I18N::translate('Download as ZIP')) ?></a>
+                <?php if ($listUrl !== '') : ?>
+                    <a class="bk-link" href="<?= e($listUrl) ?>"><?= e(I18N::translate('All family books')) ?></a>
+                <?php endif ?>
+            </div>
+        </header>
+
+        <div class="bk-body">
+            <nav class="bk-toc" id="bk-toc" aria-label="<?= e(I18N::translate('Contents')) ?>"></nav>
+            <div class="bk-text" id="bk-text">
+                <?php foreach ($chapters as $html) : ?>
+                    <section class="bk-chapter"><?= $html ?></section>
+                <?php endforeach ?>
+                <section class="bk-chapter bk-map-wrap" id="bk-map-wrap" hidden>
+                    <h1><?= e(I18N::translate('Map of the places')) ?></h1>
+                    <div class="bk-map" id="bk-map"></div>
+                </section>
+            </div>
+        </div>
+    <?php endif ?>
+</article>
+
+<script id="bk-data" type="application/json"><?= $data ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

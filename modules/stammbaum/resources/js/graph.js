@@ -1,0 +1,944 @@
+/*
+ * Stammbaum-Lupe: the graph logic, free of any DOM so it can be tested.
+ *
+ * The server hands over raw people and families. Everything that depends on
+ * the chosen anchor - generations, the confidence of the chain back to the
+ * anchor, the layout - is computed here, so "explore from here" is instant.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.LupeGraph = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  /* ---------- weights: the one place that defines "how sure are we" ---------- */
+
+  // GEDCOM child linkage status (FAMC.STAT).
+  function edgeWeight(status) {
+    switch (String(status || '').toUpperCase()) {
+      case 'PROVEN': return 1.0;
+      case 'CHALLENGED': return 0.5;
+      case 'DISPROVEN': return 0.0;
+      default: return 0.85; // asserted but never assessed
+    }
+  }
+
+  const bestQuay = p => (p.citations || []).reduce((m, c) => Math.max(m, c.quay ?? -1), -1);
+
+  // Someone with a primary source behind them counts fully; someone with
+  // nothing counts a little less, because an unsourced person is an assertion.
+  function evidenceWeight(p) {
+    switch (bestQuay(p)) {
+      case 3: return 1.0;
+      case 2: return 0.9;
+      case 1: return 0.7;
+      case 0: return 0.5;
+      default: return 0.8;
+    }
+  }
+
+  const SPOUSE_WEIGHT = 0.95;
+
+  /* ---------- model ---------- */
+
+  function buildModel(raw) {
+    const people = new Map(raw.people.map(p => [p.id, p]));
+    const families = new Map(raw.families.map(f => [f.id, f]));
+    const links = [];
+    const seen = new Set();
+    for (const f of raw.families) {
+      for (const c of f.children) {
+        const child = people.get(c);
+        if (!child) continue;
+        for (const parent of [f.husband, f.wife]) {
+          if (!parent || !people.has(parent)) continue;
+          const key = parent + '>' + c;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          links.push({ a: parent, b: c, kind: 'parent', status: child.status || '', family: f.id });
+        }
+      }
+      if (f.husband && f.wife && people.has(f.husband) && people.has(f.wife)) {
+        const key = f.husband + '=' + f.wife;
+        if (!seen.has(key)) {
+          seen.add(key);
+          links.push({ a: f.husband, b: f.wife, kind: 'spouse', status: '', family: f.id });
+        }
+      }
+    }
+    return { people, families, links, sources: raw.sources || {} };
+  }
+
+  // Everyone directly connected to id, with the weight of that step.
+  function neighbours(model, id) {
+    const p = model.people.get(id);
+    if (!p) return [];
+    const out = [];
+    const fc = model.families.get(p.famc);
+    if (fc) {
+      const w = edgeWeight(p.status);
+      for (const parent of [fc.husband, fc.wife]) if (parent) out.push({ to: parent, weight: w, kind: 'parent' });
+    }
+    for (const fid of p.fams || []) {
+      const f = model.families.get(fid);
+      if (!f) continue;
+      for (const c of f.children) {
+        const child = model.people.get(c);
+        out.push({ to: c, weight: edgeWeight(child ? child.status : ''), kind: 'child' });
+      }
+      for (const sp of [f.husband, f.wife]) if (sp && sp !== id) out.push({ to: sp, weight: SPOUSE_WEIGHT, kind: 'spouse' });
+    }
+    return out;
+  }
+
+  // Best-first, so each person ends up with the confidence of their strongest
+  // chain of evidence. Every further step multiplies in a factor <= 1, which is
+  // exactly why certainty decays with distance.
+  function confidence(model, rootId) {
+    const conf = new Map();
+    if (!model.people.has(rootId)) return conf;
+    conf.set(rootId, 1);
+    const done = new Set();
+    for (;;) {
+      let best = null, bestC = -1;
+      for (const [id, c] of conf) if (!done.has(id) && c > bestC) { best = id; bestC = c; }
+      if (best === null) break;
+      done.add(best);
+      for (const s of neighbours(model, best)) {
+        const p = model.people.get(s.to);
+        if (!p) continue;
+        const c = bestC * s.weight * evidenceWeight(p);
+        if (c > (conf.get(s.to) ?? 0)) conf.set(s.to, c);
+      }
+    }
+    return conf;
+  }
+
+  // Ancestors negative, descendants positive, spouses share their partner's.
+  function generations(model, rootId) {
+    const gen = new Map();
+    if (!model.people.has(rootId)) return gen;
+    gen.set(rootId, 0);
+    const queue = [rootId];
+    for (let i = 0; i < queue.length; i++) {
+      const id = queue[i];
+      for (const s of neighbours(model, id)) {
+        if (gen.has(s.to) || !model.people.has(s.to)) continue;
+        gen.set(s.to, gen.get(id) + (s.kind === 'parent' ? -1 : s.kind === 'child' ? 1 : 0));
+        queue.push(s.to);
+      }
+    }
+    return gen;
+  }
+
+  // 'self' | 'ancestor' | 'descendant' | 'other' relative to the anchor.
+  function lineage(model, rootId) {
+    const out = new Map();
+    for (const id of model.people.keys()) out.set(id, 'other');
+    if (!model.people.has(rootId)) return out;
+    const walk = (kind, label) => {
+      const stack = [rootId];
+      const seen = new Set([rootId]);
+      while (stack.length) {
+        for (const s of neighbours(model, stack.pop())) {
+          if (s.kind !== kind || seen.has(s.to) || !model.people.has(s.to)) continue;
+          seen.add(s.to);
+          out.set(s.to, label);
+          stack.push(s.to);
+        }
+      }
+    };
+    walk('parent', 'ancestor');
+    walk('child', 'descendant');
+    out.set(rootId, 'self');
+    return out;
+  }
+
+  /**
+   * Is the link parent -> child part of the anchor's direct line? Upwards the
+   * child is the anchor or one of its ancestors and the parent an ancestor;
+   * downwards the parent is the anchor or a descendant and the child a descendant.
+   */
+  function onLine(lineageMap, parentId, childId) {
+    const p = lineageMap.get(parentId);
+    const c = lineageMap.get(childId);
+    return (p === 'ancestor' && (c === 'self' || c === 'ancestor'))
+      || (c === 'descendant' && (p === 'self' || p === 'descendant'));
+  }
+
+  /**
+   * The anchor's direct line, for the siblings switch: the anchor, all
+   * ancestors and descendants, and the partners of the anchor and of the
+   * descendants (the other parent of each child). Siblings, aunts and uncles,
+   * in-laws and step-parents stay out, with everyone behind them.
+   */
+  function directLine(model, rootId) {
+    const kin = lineage(model, rootId);
+    const keep = new Set();
+    for (const [id, k] of kin) if (k !== 'other') keep.add(id);
+    for (const id of [...keep]) {
+      if (kin.get(id) === 'ancestor') continue;
+      for (const n of neighbours(model, id)) if (n.kind === 'spouse' && model.people.has(n.to)) keep.add(n.to);
+    }
+    return keep;
+  }
+
+  // The same model reduced to the people in `keep`: families lose the slots
+  // of everyone else (and go when nobody is left), links between kept people stay.
+  function restrict(model, keep) {
+    const has = id => Boolean(id) && keep.has(id);
+    const people = new Map([...model.people].filter(([id]) => keep.has(id)));
+    const families = new Map();
+    for (const f of model.families.values()) {
+      const g = { ...f, husband: has(f.husband) ? f.husband : '', wife: has(f.wife) ? f.wife : '', children: f.children.filter(has) };
+      if (g.husband || g.wife || g.children.length) families.set(f.id, g);
+    }
+    const links = model.links.filter(l => keep.has(l.a) && keep.has(l.b));
+    return { people, families, links, sources: model.sources };
+  }
+
+  /* ---------- relationship: how B is related to A ---------- */
+
+  // Shortest path from a to b, as ids, along the given kinds of steps.
+  function shortestPath(model, a, b, kinds) {
+    const prev = new Map([[a, null]]);
+    const queue = [a];
+    for (let i = 0; i < queue.length && !prev.has(b); i++) {
+      for (const n of neighbours(model, queue[i])) {
+        if (!kinds.has(n.kind) || prev.has(n.to) || !model.people.has(n.to)) continue;
+        prev.set(n.to, queue[i]);
+        queue.push(n.to);
+      }
+    }
+    if (!prev.has(b)) return null;
+    const path = [];
+    for (let id = b; id !== null; id = prev.get(id)) path.unshift(id);
+    return path;
+  }
+
+  const parentsOf = (model, id) => {
+    const f = model.families.get(model.people.get(id)?.famc);
+    return f ? [f.husband, f.wife].filter(Boolean) : [];
+  };
+
+  // the kind of each step along a path: 'up', 'down' or 'spouse'
+  function stepsOf(model, path) {
+    return path.slice(1).map((id, i) => neighbours(model, path[i]).find(n => n.to === id).kind)
+      .map(k => (k === 'parent' ? 'up' : k === 'child' ? 'down' : 'spouse'));
+  }
+
+  // {u, d} for steps that go up u times and then down d times, else null
+  function updown(steps) {
+    const u = steps.findIndex(s => s !== 'up');
+    const ups = u < 0 ? steps.length : u;
+    return steps.slice(ups).every(s => s === 'down') ? { u: ups, d: steps.length - ups } : null;
+  }
+
+  // The kinship names live in resources/lang/kinship.js (window.LupeKinship in the browser).
+  const kinship = () => (typeof module === 'object' && module.exports ? require('../lang/kinship.js') : self.LupeKinship);
+
+  /**
+   * How B is related to A: the path between them (ids, A first), the
+   * relation as a description without words (see kinship.js) and its name
+   * in the given language ("Großtante" / "Great-aunt", "Schwager" /
+   * "Brother-in-law"). Blood relations come first; only without one does the
+   * path run through marriages. null when they are not connected.
+   */
+  function relationship(model, a, b, language = 'en') {
+    if (!model.people.has(a) || !model.people.has(b)) return null;
+    // a blood line counts only through a common ancestor; down and up again
+    // through a shared child is a couple, which the path with marriages finds
+    const bloodPath = shortestPath(model, a, b, new Set(['parent', 'child']));
+    const path = bloodPath && updown(stepsOf(model, bloodPath)) ? bloodPath
+      : shortestPath(model, a, b, new Set(['parent', 'child', 'spouse']));
+    if (!path) return null;
+    const steps = stepsOf(model, path);
+    const sex = id => model.people.get(id).sex;
+    const label = id => model.people.get(id).label;
+    const married = (x, y) => [...model.families.values()].some(f =>
+      ((f.husband === x && f.wife === y) || (f.husband === y && f.wife === x)) && f.marriage);
+    const blood = (from, to, u, d) => {
+      const pa = parentsOf(model, from), pb = parentsOf(model, to);
+      const half = u === 1 && d === 1 && pa.length === 2 && pb.length === 2 && pa.filter(p => pb.includes(p)).length === 1;
+      return { type: 'blood', u, d, sex: sex(to), half };
+    };
+    const partner = (x, y) => ({ type: 'partner', sex: sex(y), married: married(x, y) });
+
+    let description = { type: 'married' };
+    const direct = updown(steps);
+    if (direct) description = blood(a, b, direct.u, direct.d);
+    else if (steps[0] === 'spouse' && updown(steps.slice(1))) {
+      // the partner's family
+      const { u, d } = updown(steps.slice(1));
+      if (u === 0 && d === 0) description = partner(a, b);
+      else if (u === 1 && d === 0) description = { type: 'parentInLaw', sex: sex(b) };
+      else if (u === 1 && d === 1) description = { type: 'siblingInLaw', sex: sex(b) };
+      else description = { type: 'partnersRelative', blood: blood(path[1], b, u, d), who: partner(a, path[1]), label: label(path[1]) };
+    } else if (steps[steps.length - 1] === 'spouse' && updown(steps.slice(0, -1))) {
+      // the partner of a blood relative
+      const { u, d } = updown(steps.slice(0, -1));
+      const via = path[path.length - 2];
+      if (u === 1 && d === 0) description = { type: 'stepParent', sex: sex(b) };
+      else if (u === 0 && d === 1) description = { type: 'childInLaw', sex: sex(b) };
+      else if (u === 1 && d === 1) description = { type: 'siblingInLaw', sex: sex(b) };
+      // uncles and aunts, nephews and nieces by marriage: the same word for b's sex
+      else if (d === 1 || (u === 1 && d === 2)) description = { type: 'byMarriage', blood: { type: 'blood', u, d, sex: sex(b), half: false } };
+      else description = { type: 'of', who: partner(via, b), blood: blood(a, via, u, d), label: label(via) };
+    }
+    return { path, steps, description, name: kinship().name(description, language) };
+  }
+
+  // The page's address for an anchor and a view ('tree' or 'lens'), from the
+  // route with __XREF__; works for webtrees' pretty URLs and for ?route=.
+  function chartUrl(template, xref, view, base) {
+    const u = new URL(template.replace('__XREF__', encodeURIComponent(xref)), base);
+    u.searchParams.set('ansicht', view === 'lens' ? 'lupe' : 'baum');
+    return u.pathname + u.search;
+  }
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+  // The tree view: world to screen without distortion, sizes scale with zoom.
+  function flatView(p, cam, zoom, w, h) {
+    return { x: w / 2 + (p.x - cam.x) * zoom, y: h / 2 + (p.y - cam.y) * zoom, k: zoom };
+  }
+
+  // Camera after zooming from `from` to `to` so the point under `pointer`
+  // (screen coordinates) stays where it is.
+  function zoomAt(cam, from, to, pointer, w, h) {
+    const dx = pointer.x - w / 2, dy = pointer.y - h / 2;
+    return { x: cam.x + dx / from - dx / to, y: cam.y + dy / from - dy / to };
+  }
+
+  // Steps from rootId to everyone within `max` links (parent, child, partner).
+  function distances(model, rootId, max) {
+    const out = new Map();
+    if (!model.people.has(rootId)) return out;
+    out.set(rootId, 0);
+    let ring = [rootId];
+    for (let d = 1; d <= max && ring.length; d++) {
+      const next = [];
+      for (const id of ring) {
+        for (const n of neighbours(model, id)) {
+          if (!out.has(n.to) && model.people.has(n.to)) { out.set(n.to, d); next.push(n.to); }
+        }
+      }
+      ring = next;
+    }
+    return out;
+  }
+
+  /*
+   * One step of the map's physics (vertical only; columns are generations).
+   * Every person is a damped particle: a spring pulls them to their rest
+   * position from the layout, links pull relatives together, and the person
+   * under the lens pulls their family in, by `pull` (stronger the nearer the
+   * relation). Then nobody may overlap in a column, in the rest order; the
+   * person under the lens (`fixed`) holds still and people on the wrong side
+   * of each other glide past over a few steps. Speed is capped so the map
+   * glides and never jumps. Returns the motion left, so
+   * the caller can stop when everything is at rest.
+   *
+   * sim: { ids, col, y, v, target, links: [{a, b}], pull: Map, focusY, fixed }
+   */
+  function physicsStep(sim, opts) {
+    const rowY = opts.rowY;
+    const spring = opts.spring ?? 0.03, link = opts.link ?? 0.02, focus = opts.focus ?? 0.2;
+    const damping = opts.damping ?? 0.8, maxStep = rowY / 2;
+    const force = new Map();
+    for (const id of sim.ids) force.set(id, spring * (sim.target.get(id) - sim.y.get(id)));
+    for (const l of sim.links) {
+      if (!force.has(l.a) || !force.has(l.b)) continue;
+      const d = link * (sim.y.get(l.b) - sim.y.get(l.a));
+      force.set(l.a, force.get(l.a) + d);
+      force.set(l.b, force.get(l.b) - d);
+    }
+    for (const [id, k] of sim.pull) {
+      if (force.has(id)) force.set(id, force.get(id) + focus * k * (sim.focusY - sim.y.get(id)));
+    }
+
+    const before = new Map(sim.ids.map(id => [id, sim.y.get(id)]));
+    for (const id of sim.ids) {
+      if (id === sim.fixed) continue;
+      const v = clamp((sim.v.get(id) + force.get(id)) * damping, -maxStep, maxStep);
+      sim.y.set(id, sim.y.get(id) + (Math.abs(v) < 1e-4 ? 0 : v));
+    }
+
+    // No overlaps within a column, in the rest order: the people of a column
+    // are placed as close to where they are as the rest order allows (each
+    // clear of the next), the person under the lens holding still. Whoever
+    // is still on the wrong side of someone (after a new anchor or the
+    // siblings switch) glides there at most half a row per step; everybody
+    // else moves straight to their place, so nobody overlaps at rest.
+    const columns = new Map();
+    for (const id of sim.ids) {
+      const c = sim.col.get(id);
+      if (!columns.has(c)) columns.set(c, []);
+      columns.get(c).push(id);
+    }
+    const byTarget = (p, q) => sim.target.get(p) - sim.target.get(q) || (p < q ? -1 : 1);
+    for (const list of columns.values()) {
+      if (list.length < 2) continue;
+      list.sort(byTarget);
+      const now = [...list].sort((p, q) => sim.y.get(p) - sim.y.get(q) || byTarget(p, q));
+      const placed = place(list.map(id => sim.y.get(id)), list.map(() => rowY), list.map(id => (id === sim.fixed ? 1e9 : 1)));
+      list.forEach((id, i) => {
+        if (id === sim.fixed) return;
+        let d = placed[i] - sim.y.get(id);
+        if (now[i] !== id) d = clamp(d, -maxStep, maxStep);
+        if (Math.abs(d) > 1e-9) sim.y.set(id, sim.y.get(id) + d);
+      });
+    }
+
+    // The velocity is what actually happened, so pressing against a
+    // neighbour does not build up speed; the motion left is the same.
+    let energy = 0;
+    for (const id of sim.ids) {
+      const moved = sim.y.get(id) - before.get(id);
+      sim.v.set(id, Math.abs(moved) < 1e-4 ? 0 : moved);
+      energy += Math.abs(moved);
+    }
+    return energy;
+  }
+
+  function analyse(model, rootId) {
+    return { root: rootId, gen: generations(model, rootId), conf: confidence(model, rootId), lineage: lineage(model, rootId) };
+  }
+
+  /* ---------- layout ---------- */
+
+  const collator = new Intl.Collator('de');
+  const byName = (a, b) => collator.compare(a.surname || '', b.surname || '') || collator.compare(a.label, b.label) || (a.id < b.id ? -1 : 1);
+
+  /*
+   * Isotonic regression with minimum gaps (pool adjacent violators). Given
+   * items in their final order, a desired centre and a height each, returns
+   * the centres closest to the desired ones (least squares, weighted) that
+   * keep every item clear of its neighbours.
+   */
+  function place(targets, heights, weights) {
+    const n = targets.length;
+    if (!n) return [];
+    const off = new Array(n).fill(0);
+    for (let i = 1; i < n; i++) off[i] = off[i - 1] + (heights[i - 1] + heights[i]) / 2;
+    const stack = []; // {sum, w, count}
+    for (let i = 0; i < n; i++) {
+      stack.push({ sum: (targets[i] - off[i]) * weights[i], w: weights[i], count: 1 });
+      while (stack.length > 1) {
+        const b = stack[stack.length - 1], a = stack[stack.length - 2];
+        if (a.sum / a.w <= b.sum / b.w) break;
+        stack.splice(stack.length - 2, 2, { sum: a.sum + b.sum, w: a.w + b.w, count: a.count + b.count });
+      }
+    }
+    const out = [];
+    for (const b of stack) for (let k = 0; k < b.count; k++) out.push(b.sum / b.w + off[out.length]);
+    return out;
+  }
+
+  // Length plus crossings, each link weighted by how close it is to the
+  // anchor: the lens shows the near family big, so that is where a short,
+  // uncrossed link matters most; far away a detour costs little.
+  function cost(model, y, rowY, colOf, near) {
+    let total = 0;
+    for (const l of model.links) total += near(l.a, l.b) * Math.abs(y.get(l.a) - y.get(l.b));
+    const groups = new Map();
+    for (const l of model.links) {
+      if (l.kind !== 'parent') continue;
+      const k = colOf(l.a) + '>' + colOf(l.b);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push([y.get(l.a), y.get(l.b), near(l.a, l.b)]);
+    }
+    for (const g of groups.values()) {
+      for (let i = 0; i < g.length; i++) {
+        for (let j = i + 1; j < g.length; j++) {
+          if ((g[i][0] - g[j][0]) * (g[i][1] - g[j][1]) < 0) total += rowY * 2 * Math.max(g[i][2], g[j][2]);
+        }
+      }
+    }
+    return total;
+  }
+
+  /* Contours: for every column the extent [lo, hi] a unit covers, relative to
+   * the unit's own anchor person at y = 0. */
+
+  function single(id, colOf, rowY) {
+    return { contour: new Map([[colOf(id), { lo: -rowY / 2, hi: rowY / 2 }]]), ys: new Map([[id, 0]]) };
+  }
+
+  // Copy `part` into `into`, moved by dy.
+  function merge(into, part, dy) {
+    for (const [c, e] of part.contour) {
+      const at = into.contour.get(c);
+      const lo = e.lo + dy, hi = e.hi + dy;
+      into.contour.set(c, at ? { lo: Math.min(at.lo, lo), hi: Math.max(at.hi, hi) } : { lo, hi });
+    }
+    for (const [id, y] of part.ys) into.ys.set(id, y + dy);
+    return into;
+  }
+
+  // Smallest distance between the anchors of `upper` and `lower` so that they
+  // do not overlap in any column they share (-Infinity when they share none).
+  function separation(upper, lower, gap) {
+    let d = -Infinity;
+    for (const [c, e] of upper.contour) {
+      const o = lower.contour.get(c);
+      if (o) d = Math.max(d, e.hi - o.lo + gap);
+    }
+    return d;
+  }
+
+  // Units one below the other, each as close to the ones above as their
+  // contours allow; the result is anchored on the unit at index `anchorAt`.
+  function stackUnits(units, gap, anchorAt) {
+    const out = { contour: new Map(), ys: new Map() };
+    const at = [];
+    units.forEach((u, i) => {
+      const d = i === 0 ? 0 : separation(out, u, gap);
+      at.push(d === -Infinity ? at[i - 1] : d);
+      merge(out, u, at[i]);
+    });
+    return merge({ contour: new Map(), ys: new Map() }, out, -at[anchorAt]);
+  }
+
+  const extent = u => {
+    const es = [...u.contour.values()];
+    return { lo: Math.min(...es.map(e => e.lo)), hi: Math.max(...es.map(e => e.hi)) };
+  };
+
+  /*
+   * The layout is built around the anchor, the way a genealogist draws it.
+   * Generations are columns. Every ancestor sits between their two parents;
+   * the father's brothers and sisters (with their own families) go above him,
+   * the mother's below her, so the line itself stays compact. Partners sit
+   * next to their person, children to the right of them. Each part is packed
+   * against its neighbours by its outline per column (contours), so nothing
+   * overlaps and nothing is further apart than it has to be.
+   *
+   * Whoever the anchor's tree does not reach (in-laws' parents, separate
+   * branches) is then fitted in next to the people they are linked to, into
+   * the nearest free row, so the anchor's tree never moves for them.
+   */
+  function layout(model, gen, opts = {}) {
+    // Moving the inner grandparent's brothers and sisters outwards keeps the
+    // line short in big families but can cost a crossing in small ones: try
+    // both, keep the arrangement that scores better near the anchor.
+    if (opts.inward !== undefined) return arrange(model, gen, opts, opts.inward).pos;
+    const a = arrange(model, gen, opts, true);
+    const b = arrange(model, gen, opts, false);
+    return a.score <= b.score ? a.pos : b.pos;
+  }
+
+  function arrange(model, gen, opts, inward) {
+    const colX = opts.colX ?? 300, rowY = opts.rowY ?? 104;
+    const gap = rowY * 0.2; // a little air between families
+    const maxGen = Math.max(0, ...gen.values());
+    const col = id => gen.has(id) ? gen.get(id) : maxGen + 2; // unconnected people: own column
+    const has = id => Boolean(id) && model.people.has(id);
+    const placed = new Set();
+    const take = id => { if (!has(id) || placed.has(id)) return false; placed.add(id); return true; };
+
+    // A person with partners next to them and, when `deep`, to the right the
+    // children of every family except `skip` (the one that continues the line
+    // elsewhere). Brothers and sisters of the line come without their children:
+    // those are fitted in afterwards, so they cannot push the line apart.
+    // `outer` ('top' or 'bottom') puts further partners on that side, away
+    // from the line.
+    function descendants(id, skip, deep, outer) {
+      const block = [id];
+      const kids = [];
+      const fams = (model.people.get(id).fams || []).map(f => model.families.get(f)).filter(f => f && f.id !== skip);
+      fams.forEach((f, i) => {
+        const partner = f.husband === id ? f.wife : f.husband;
+        if (take(partner)) {
+          if (outer === 'top' || (!outer && i === 0 && fams.length > 1)) block.unshift(partner); else block.push(partner);
+        }
+        if (deep) for (const c of f.children) if (take(c)) kids.push(descendants(c, null, true));
+      });
+
+      const self = block.indexOf(id);
+      const u = { contour: new Map(), ys: new Map() };
+      block.forEach((p, k) => merge(u, single(p, col, rowY), (k - self) * rowY));
+      if (kids.length) {
+        const children = stackUnits(kids, gap, 0);
+        const span = extent(children);
+        const blockMid = (block.length - 1 - 2 * self) * rowY / 2;
+        let dy = blockMid - (span.lo + span.hi) / 2;
+        // odd data (a child in the parent's column) must still not overlap
+        const clash = separation(u, children, gap);
+        if (clash > -Infinity && dy < clash) dy = clash;
+        merge(u, children, dy);
+      }
+      return u;
+    }
+
+    // A person of the line with their brothers and sisters in the same column
+    // and both parents' units to the left. `outer` is the side of the whole
+    // branch: everything on the father's side grows upwards, everything on
+    // the mother's side downwards, so no family ends up between the two.
+    // How many generations up the line is drawn strictly (child between its
+    // parents). Further up, a strict pedigree would push the anchor's own
+    // parents a quarter of the tree away, out of the lens; those ancestors
+    // are fitted in next to their child instead, like everybody else.
+    const STRICT = 2;
+    // `inner` marks the parent on the inside of a branch (the father's mother,
+    // the mother's father): their brothers and sisters are handed back as
+    // `extras`, and the caller puts them beyond the outer parent, so they do
+    // not push the couple apart.
+    function line(id, outer, lineFamily, depth = 0, inner = false) {
+      const p = model.people.get(id);
+      const pf = model.families.get(p.famc);
+      const sibs = pf ? pf.children.filter(c => c !== id && take(c)) : [];
+      const self = descendants(id, lineFamily, !outer, outer);
+      const sibUnits = sibs.map(s => descendants(s, null, false, outer));
+
+      let group;
+      if (inner) group = self;
+      else if (outer === 'top') group = stackUnits([...sibUnits, self], gap, sibUnits.length);
+      else if (outer === 'bottom') group = stackUnits([self, ...sibUnits], gap, 0);
+      else {
+        // the anchor keeps the family's own order of children
+        const order = pf ? pf.children.filter(c => c === id || sibs.includes(c)) : [id];
+        group = stackUnits(order.map(c => (c === id ? self : sibUnits[sibs.indexOf(c)])), gap, order.indexOf(id));
+      }
+
+      const climb = depth < STRICT && pf;
+      const fatherLine = climb && take(pf.husband) ? line(pf.husband, outer || 'top', pf.id, depth + 1, inward && outer === 'bottom') : null;
+      const motherLine = climb && take(pf.wife) ? line(pf.wife, outer || 'bottom', pf.id, depth + 1, inward && outer === 'top') : null;
+      const father = fatherLine && fatherLine.unit;
+      const mother = motherLine && motherLine.unit;
+      const extras = [...(fatherLine ? fatherLine.extras : []), ...(motherLine ? motherLine.extras : [])];
+
+      // Distances to each parent: what the contours need, at least one row.
+      const need = d => (d === -Infinity ? 0 : Math.max(0, d));
+      let up = father ? need(separation(father, group, gap)) : 0;
+      let down = mother ? need(separation(group, mother, gap)) : 0;
+      if (father && mother) {
+        const missing = Math.max(separation(father, mother, gap), rowY) - up - down;
+        // Room the two parents need beyond that goes to the outer side, so the
+        // child stays close to the middle of the whole tree; only the anchor
+        // sits evenly between its parents.
+        if (missing > 0 && outer === 'top') up += missing;
+        else if (missing > 0 && outer === 'bottom') down += missing;
+        else if (missing > 0) {
+          const even = Math.min(missing, Math.abs(up - down));
+          const rest = (missing - even) / 2;
+          if (up < down) { up += even + rest; down += rest; } else { down += even + rest; up += rest; }
+        }
+      }
+      const out = merge({ contour: new Map(), ys: new Map() }, group, 0);
+      if (father) merge(out, father, -up);
+      if (mother) merge(out, mother, down);
+      // the inner parent's brothers and sisters, beyond the outer parent
+      for (const extra of extras) {
+        if (outer === 'bottom') merge(out, extra, Math.max(0, separation(out, extra, gap)));
+        else merge(out, extra, Math.min(0, -separation(extra, out, gap)));
+      }
+      return { unit: out, extras: inner ? sibUnits : [] };
+    }
+
+    const y = new Map();
+    const strict = [];
+    if (has(opts.root)) {
+      take(opts.root);
+      for (const [id, v] of line(opts.root, null, null).unit.ys) { y.set(id, v); strict.push(id); }
+    }
+
+    // Everyone else (cousins, in-laws, other branches) comes in whole
+    // families: the children of a family already on the map, the parents of a
+    // person on it, a further partner. Each such unit goes as close to its
+    // people as the free space allows, nearest to the anchor first, so the
+    // anchor's tree never moves for them.
+    const occupied = new Map(); // column -> [[lo, hi]]
+    const occupy = u => {
+      for (const [id, v] of u.ys) {
+        y.set(id, v);
+        const c = col(id);
+        if (!occupied.has(c)) occupied.set(c, []);
+        occupied.get(c).push([v - rowY / 2, v + rowY / 2]);
+      }
+    };
+    const fits = (u, dy) => {
+      for (const [c, e] of u.contour) {
+        for (const [lo, hi] of occupied.get(c) || []) {
+          if (e.lo + dy < hi + gap / 2 - 1e-6 && e.hi + dy > lo - gap / 2 + 1e-6) return false;
+        }
+      }
+      return true;
+    };
+    // Offset of the unit's anchor nearest to `want` where it overlaps nothing.
+    const fit = (u, want) => {
+      const options = [want];
+      for (const [c, e] of u.contour) {
+        for (const [lo, hi] of occupied.get(c) || []) options.push(hi - e.lo + gap / 2, lo - e.hi - gap / 2);
+      }
+      options.sort((p, q) => Math.abs(p - want) - Math.abs(q - want) || p - q);
+      return options.find(dy => fits(u, dy));
+    };
+    const settle = (u, want) => occupy(merge({ contour: new Map(), ys: new Map() }, u, fit(u, want)));
+
+    { const tree = { contour: new Map(), ys: new Map(y) }; y.clear(); occupy(tree); }
+
+    const fams = [...model.families.values()];
+    const mid = list => list.reduce((t, i) => t + y.get(i), 0) / list.length;
+    for (;;) {
+      const round = [];
+      for (const f of fams) {
+        const parents = [f.husband, f.wife].filter(i => y.has(i));
+        const kids = f.children.filter(c => has(c) && !placed.has(c));
+        if (parents.length && kids.length) {
+          kids.forEach(c => placed.add(c));
+          const units = kids.map(c => descendants(c, null, true));
+          const u = stackUnits(units, gap, 0);
+          const span = extent(u);
+          round.push([u, mid(parents) - (span.lo + span.hi) / 2, units]);
+        }
+        const known = f.children.filter(c => y.has(c));
+        const up = [f.husband, f.wife].filter(i => has(i) && !placed.has(i));
+        if (known.length && up.length) {
+          // the couple as one block, centred on their child; their other
+          // children follow in the next round, next to them
+          placed.add(up[0]);
+          const u = descendants(up[0], null, false);
+          if (up[1] && take(up[1])) {
+            const other = descendants(up[1], null, false);
+            merge(u, other, separation(u, other, gap));
+          }
+          const ys = up.filter(i => u.ys.has(i)).map(i => u.ys.get(i));
+          // next to the child on the anchor's line, if there is one
+          const lineKid = known.filter(c => strict.includes(c));
+          round.push([u, mid(lineKid.length ? lineKid : known) - (Math.min(...ys) + Math.max(...ys)) / 2]);
+        }
+        const partners = [f.husband, f.wife].filter(i => has(i));
+        if (partners.length === 2 && y.has(partners[0]) !== y.has(partners[1])) {
+          const [on, off] = y.has(partners[0]) ? partners : [partners[1], partners[0]];
+          if (!placed.has(off)) {
+            placed.add(off);
+            round.push([descendants(off, null, true), y.get(on)]);
+          }
+        }
+      }
+      if (!round.length) break;
+      round.sort((p, q) => Math.abs(p[1]) - Math.abs(q[1]));
+      for (const [u, want, parts] of round) {
+        // Brothers and sisters stay one block if that block fits close by;
+        // otherwise each goes into the nearest gap on their own.
+        if (!parts || parts.length < 2 || Math.abs(fit(u, want) - want) <= 2 * rowY) { settle(u, want); continue; }
+        let at = want - (extent(u).hi - extent(u).lo) / 2;
+        for (const part of parts) {
+          const e = extent(part);
+          settle(part, at - e.lo);
+          at += e.hi - e.lo + gap;
+        }
+      }
+    }
+    // not connected to the anchor at all: one column of their own
+    for (const id of [...model.people.keys()].sort()) {
+      if (!placed.has(id)) { placed.add(id); settle(descendants(id, null, true), 0); }
+    }
+
+    // Then improve on it: sweeps pull everybody who is not part of the
+    // anchor's tree towards the people they are linked to (barycentre). The
+    // anchor's tree stays fixed; the others are sorted into the gaps of their
+    // column (never between the line's parents, never into a gap too small),
+    // and spaced inside each gap with `place`. Only sweeps that lower length
+    // and crossings are kept.
+    const ids = [...model.people.keys()];
+    const nbs = new Map(ids.map(i => [i, []]));
+    const partners = new Map(ids.map(i => [i, []]));
+    for (const l of model.links) {
+      nbs.get(l.a).push(l.b); nbs.get(l.b).push(l.a);
+      if (l.kind === 'spouse') { partners.get(l.a).push(l.b); partners.get(l.b).push(l.a); }
+    }
+    const fixed = new Set(strict);
+    const byCol = new Map();
+    for (const id of ids) {
+      const c = col(id);
+      if (!byCol.has(c)) byCol.set(c, { fixed: [], free: [] });
+      byCol.get(c)[fixed.has(id) ? 'fixed' : 'free'].push(id);
+    }
+    for (const c of byCol.values()) c.fixed.sort((p, q) => y.get(p) - y.get(q));
+    const cols = [...byCol.keys()].sort((a, b) => a - b);
+
+    function settleColumn(c) {
+      const { fixed: walls, free } = byCol.get(c);
+      if (!free.length) return;
+      // pulled towards the people linked to them, the nearer to the anchor
+      // the stronger the pull
+      const want = new Map(free.map(id => {
+        const list = nbs.get(id);
+        if (!list.length) return [id, y.get(id)];
+        // weighted median: one far-off relative cannot drag a person away
+        const pts = list.map(o => [y.get(o), pull(o)]).sort((p, q) => p[0] - q[0]);
+        const half = pts.reduce((t, p) => t + p[1], 0) / 2;
+        let acc = 0;
+        for (const [v, k] of pts) { acc += k; if (acc >= half - 1e-9) return [id, v]; }
+        return [id, pts[pts.length - 1][0]];
+      }));
+      free.sort((p, q) => want.get(p) - want.get(q) || y.get(p) - y.get(q) || (p < q ? -1 : 1));
+      // couples stay next to each other
+      for (const id of [...free]) {
+        for (const other of partners.get(id)) {
+          const i = free.indexOf(id), j = free.indexOf(other);
+          if (j < 0 || Math.abs(i - j) === 1) continue;
+          free.splice(j, 1);
+          free.splice(free.indexOf(id) + 1, 0, other);
+        }
+      }
+      // gaps between the fixed people: [lo, hi] for the centres, and room
+      const gaps = [];
+      for (let k = 0; k <= walls.length; k++) {
+        const lo = k === 0 ? -Infinity : y.get(walls[k - 1]) + rowY;
+        const hi = k === walls.length ? Infinity : y.get(walls[k]) - rowY;
+        const shut = k > 0 && k < walls.length && partners.get(walls[k - 1]).includes(walls[k]);
+        const room = shut || hi < lo - 1e-6 ? 0 : hi === Infinity || lo === -Infinity ? Infinity : Math.floor((hi - lo) / rowY + 1e-6) + 1;
+        gaps.push({ lo, hi, room, ids: [] });
+      }
+      // everybody stays in the gap they were fitted into; inside it they are
+      // re-ordered and re-spaced
+      for (const id of free) {
+        const v = y.get(id);
+        const k = gaps.findIndex(x => v <= x.hi + 1e-6);
+        gaps[k < 0 ? gaps.length - 1 : k].ids.push(id);
+      }
+      for (const gp of gaps) {
+        if (!gp.ids.length) continue;
+        const centres = place(gp.ids.map(id => want.get(id)), gp.ids.map(() => rowY), gp.ids.map(() => 1));
+        for (let i = 0; i < centres.length; i++) {
+          centres[i] = Math.max(centres[i], i ? centres[i - 1] + rowY : gp.lo);
+        }
+        for (let i = centres.length - 1; i >= 0; i--) {
+          centres[i] = Math.min(centres[i], i < centres.length - 1 ? centres[i + 1] - rowY : gp.hi);
+        }
+        gp.ids.forEach((id, i) => y.set(id, centres[i]));
+      }
+    }
+
+    const far = id => Math.abs(gen.get(id) ?? maxGen + 2);
+    const pull = id => 1 / (1 + far(id));
+    const near = (a, b) => 1 / (1 + Math.min(far(a), far(b))) ** 2;
+    let best = new Map(y);
+    let bestCost = cost(model, y, rowY, col, near);
+    for (let s = 0; s < (opts.sweeps ?? 16); s++) {
+      for (const c of s % 2 === 0 ? cols : [...cols].reverse()) settleColumn(c);
+      const now = cost(model, y, rowY, col, near);
+      if (now < bestCost - 1e-9) { bestCost = now; best = new Map(y); }
+    }
+
+    const pos = new Map();
+    for (const id of model.people.keys()) pos.set(id, { x: col(id) * colX, y: best.get(id) });
+    return { pos, score: bestCost };
+  }
+
+  // Crossings between parent links that run between the same two columns.
+  function countCrossings(links, y, colOf) {
+    const groups = new Map();
+    for (const l of links) {
+      if (l.kind !== 'parent') continue;
+      const k = colOf(l.a) + '>' + colOf(l.b);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push([y.get(l.a), y.get(l.b)]);
+    }
+    let n = 0;
+    for (const g of groups.values()) {
+      for (let i = 0; i < g.length; i++) {
+        for (let j = i + 1; j < g.length; j++) if ((g[i][0] - g[j][0]) * (g[i][1] - g[j][1]) < 0) n++;
+      }
+    }
+    return n;
+  }
+
+  // Edge length and crossings of a finished layout, for tests and tuning;
+  // `kind` ('parent' or 'spouse') limits the lengths to those links.
+  function layoutStats(model, pos, kind) {
+    const y = new Map([...pos].map(([id, p]) => [id, p.y]));
+    let total = 0, max = 0;
+    for (const l of model.links) {
+      if (kind && l.kind !== kind) continue;
+      const d = Math.abs(y.get(l.a) - y.get(l.b));
+      total += d;
+      if (d > max) max = d;
+    }
+    return { total, max, crossings: countCrossings(model.links, y, id => pos.get(id).x) };
+  }
+
+  /* ---------- filter & list ---------- */
+
+  const normalize = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u00df/g, 'ss').toLowerCase();
+
+  const sourceClass = p => {
+    switch (bestQuay(p)) {
+      case 3: return 'primary';
+      case 2: return 'secondary';
+      case 0: case 1: return 'questionable';
+      default: return 'none';
+    }
+  };
+
+  function makeFilter(f) {
+    const words = normalize(f.text || '').split(/\s+/).filter(Boolean);
+    return (p, info) => {
+      if (words.length) {
+        const hay = normalize([p.label, ...(p.aka || []), p.birth?.place, p.death?.place, p.occupation].filter(Boolean).join(' '));
+        if (!words.every(w => hay.includes(w))) return false;
+      }
+      if (f.surnames && f.surnames.size && !f.surnames.has(p.surname)) return false;
+      if (f.lineage && f.lineage.size && !f.lineage.has(info.lineage)) return false;
+      if (f.minConf && info.conf < f.minConf) return false;
+      if (f.sources && f.sources.size && !f.sources.has(sourceClass(p))) return false;
+      if (f.yearFrom != null || f.yearTo != null) {
+        const y = p.birth?.year;
+        if (y == null) return false;
+        if (f.yearFrom != null && y < f.yearFrom) return false;
+        if (f.yearTo != null && y > f.yearTo) return false;
+      }
+      if (f.living === 'alive' && p.dead) return false;
+      if (f.living === 'dead' && !p.dead) return false;
+      return true;
+    };
+  }
+
+  function nameIndex(model) {
+    return [...model.people.values()].sort(byName);
+  }
+
+  // Everyone for the person search, by name: "Name (life dates)", and a
+  // namesake gets their id added so every entry points to one person.
+  // Private people have no name to search for and stay out.
+  function anchorChoices(model) {
+    const seen = new Set();
+    return nameIndex(model).filter(p => !p.private).map(p => {
+      const life = lifespan(p);
+      let text = life ? `${p.label} (${life})` : p.label;
+      if (seen.has(text)) text += ` · ${p.id}`;
+      seen.add(text);
+      return { id: p.id, text };
+    });
+  }
+
+  // Centuries with births, for the century filter: {from, to, count}; the page names them.
+  // Private people have no dates to show and are not counted.
+  function centuriesOf(model) {
+    const counts = new Map();
+    for (const p of model.people.values()) {
+      if (p.private || p.birth?.year == null) continue;
+      const c = Math.floor(p.birth.year / 100) * 100;
+      counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    return [...counts].sort((a, b) => a[0] - b[0])
+      .map(([from, count]) => ({ from, to: from + 99, count }));
+  }
+
+  function lifespan(p) {
+    const b = p.birth?.year, d = p.death?.year;
+    if (b && d) return `${b}–${d}`;
+    if (b) return `*${b}`;
+    if (d) return `†${d}`;
+    return '';
+  }
+
+  return {
+    edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
+    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
+  };
+});

@@ -1,0 +1,383 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Stammbaum;
+
+use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\Date;
+use Fisharebest\Webtrees\Date\GregorianDate;
+use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\Family;
+use Fisharebest\Webtrees\Fact;
+use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Tree;
+
+use function html_entity_decode;
+use function preg_match;
+use function sprintf;
+use function strip_tags;
+use function trim;
+
+/**
+ * Reads a tree through the webtrees API, so webtrees' privacy rules apply, and
+ * returns the raw people and families for the browser. Everything that depends
+ * on the chosen anchor (generations, confidence, layout) is computed in
+ * resources/js/graph.js, not here.
+ */
+final class GraphExtractor
+{
+    /** @var array<string,string> source xref => title */
+    private array $sources = [];
+
+    /** @var array<string,array<string,mixed>> media xref => files, only those something points at */
+    private array $media = [];
+
+    /** Level-1 tags that are not events: they are shown elsewhere or not at all. */
+    private const NOT_EVENTS = ['NAME', 'SEX', 'FAMC', 'FAMS', 'SOUR', 'NOTE', 'OBJE', 'CHAN', 'RESN', 'FILE'];
+
+    public function __construct(private readonly Tree $tree)
+    {
+    }
+
+    /**
+     * The tree as accepted: the family's pending edits are suggestions the
+     * research repo checks first (docs/operations.md), so they are left out
+     * here and only flagged, per person and for the signed-in user.
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>, pending: array{xrefs: list<string>, mine: list<array{xref: string, time: string}>}}
+     */
+    public function extract(): array
+    {
+        $pending = DB::table('change')
+            ->where('gedcom_id', '=', $this->tree->id())
+            ->where('status', '=', 'pending')
+            ->orderBy('change_id')
+            ->get(['xref', 'user_id', 'change_time']);
+
+        $people = DB::table('individuals')
+            ->where('i_file', '=', $this->tree->id())
+            ->get()
+            ->map(fn (object $row): Individual => Registry::individualFactory()->new($row->i_id, $row->i_gedcom, null, $this->tree))
+            ->sortBy(static fn (Individual $i): string => $i->xref(), SORT_NATURAL)
+            ->map(fn (Individual $i): array => $this->person($i))
+            ->values()
+            ->all();
+
+        $families = DB::table('families')
+            ->where('f_file', '=', $this->tree->id())
+            ->get()
+            ->map(fn (object $row): Family => Registry::familyFactory()->new($row->f_id, $row->f_gedcom, null, $this->tree))
+            ->filter(static fn (Family $f): bool => $f->canShow())
+            ->sortBy(static fn (Family $f): string => $f->xref(), SORT_NATURAL)
+            ->map(fn (Family $f): array => $this->family($f))
+            ->values()
+            ->all();
+
+        $mine = $pending->filter(static fn (object $c): bool => (int) $c->user_id === Auth::id())
+            ->unique('xref')
+            ->map(static fn (object $c): array => ['xref' => (string) $c->xref, 'time' => (string) $c->change_time])
+            ->values()
+            ->all();
+
+        return [
+            'people'   => $people,
+            'families' => $families,
+            'sources'  => $this->sources,
+            'media'    => $this->media,
+            'pending'  => ['xrefs' => $pending->pluck('xref')->unique()->values()->all(), 'mine' => $mine],
+        ];
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private function person(Individual $individual): array
+    {
+        $names   = $individual->getAllNames();
+        $primary = $names[$individual->getPrimaryName()] ?? ['full' => '', 'surname' => '', 'givn' => ''];
+        $label   = $this->text($primary['full']);
+
+        $person = [
+            'id'      => $individual->xref(),
+            'label'   => $label,
+            'given'   => $this->text($primary['givn'] ?? ''),
+            'surname' => $this->text($primary['surname'] ?? ''),
+            'aka'     => [],
+            'sex'     => $individual->sex(),
+            'private' => !$individual->canShow(),
+            'dead'    => $individual->isDead(),
+            'birth'   => null,
+            'death'   => null,
+            'occupation' => '',
+            'notes'      => [],
+            'events'     => [],
+            'media'      => [],
+            'citations'  => [],
+            'famc'       => '',
+            'status'     => '',
+            'fams'       => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all(),
+            'url'        => $individual->url(),
+        ];
+
+        foreach ($individual->facts(['FAMC']) as $fact) {
+            $family = $fact->target();
+            if ($family instanceof Family) {
+                $person['famc']   = $family->xref();
+                $person['status'] = strtoupper($fact->attribute('STAT'));
+                break; // the first parent family is the one the chart follows
+            }
+        }
+
+        if (!$individual->canShow()) {
+            return $person;
+        }
+
+        foreach ($names as $index => $name) {
+            $other = $this->text($name['full']);
+            if ($index !== $individual->getPrimaryName() && $other !== '' && $other !== $label && !in_array($other, $person['aka'], true)) {
+                $person['aka'][] = $other;
+            }
+        }
+
+        $person['birth'] = $this->when($individual->getBirthDate(), $individual->getBirthPlace()->gedcomName());
+        $person['death'] = $this->when($individual->getDeathDate(), $individual->getDeathPlace()->gedcomName());
+
+        $jobs = [];
+        foreach ($individual->facts(['OCCU']) as $fact) {
+            $jobs[] = $this->text($fact->value());
+        }
+        $person['occupation'] = implode('; ', array_filter($jobs));
+
+        foreach ($individual->facts(['NOTE']) as $fact) {
+            $note = $this->noteText($fact);
+            if ($note !== '') {
+                $person['notes'][] = $note;
+            }
+        }
+
+        foreach ($individual->facts([], true) as $fact) {
+            if (!$this->isEvent($fact)) {
+                continue;
+            }
+            // tags look like INDI:BIRT; the plain tag is what the label needs
+            $person['events'][] = $this->event($fact);
+        }
+
+        foreach ($individual->facts(['OBJE']) as $fact) {
+            $xref = $this->mediaRef($fact->value());
+            if ($xref !== null) {
+                $person['media'][] = $xref;
+            }
+        }
+
+        foreach ($individual->facts(['SOUR']) as $fact) {
+            $source = $fact->target();
+            if ($source === null || !$source->canShow()) {
+                continue;
+            }
+            $this->sources[$source->xref()] = $this->text($source->fullName());
+            $quay = $fact->attribute('QUAY');
+            $person['citations'][] = [
+                'source' => $source->xref(),
+                'quay'   => $quay === '' ? -1 : (int) $quay,
+            ];
+        }
+
+        return $person;
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private function family(Family $family): array
+    {
+        return [
+            'id'       => $family->xref(),
+            'husband'  => $family->husband()?->xref() ?? '',
+            'wife'     => $family->wife()?->xref() ?? '',
+            'children' => $family->children()->map(static fn (Individual $i): string => $i->xref())->values()->all(),
+            'marriage' => $this->when($family->getMarriageDate(), $family->getMarriagePlace()->gedcomName()),
+            'events'   => $family->facts([], true)
+                ->filter(fn (Fact $f): bool => $this->isEvent($f))
+                ->map(fn (Fact $f): array => $this->event($f))
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * @return array{text: string, year: int|null, day: string|null, place: string}|null
+     */
+    private function when(Date $date, string $place): ?array
+    {
+        if (!$date->isOK() && $place === '') {
+            return null;
+        }
+
+        return [
+            'text'  => $date->isOK() ? $this->text($date->display()) : '',
+            'year'  => $date->isOK() ? $date->gregorianYear() : null,
+            'day'   => $this->day($date),
+            'place' => $place,
+        ];
+    }
+
+    /**
+     * Month and day ("MM-DD") of a date known to the day in the Gregorian
+     * calendar, for anniversaries; null for anything vaguer ("about 1900",
+     * "between ...", a month only) or in another calendar.
+     */
+    private function day(Date $date): ?string
+    {
+        $min = $date->minimumDate();
+        if (!$date->isOK() || $date->qual1 !== '' || $date->qual2 !== '' || !$min instanceof GregorianDate || $min->day === 0) {
+            return null;
+        }
+
+        return sprintf('%02d-%02d', $min->month, $min->day);
+    }
+
+    /**
+     * One event with everything attached to it, so the browser can show it
+     * without a second request: date, place, value, notes, sources and media.
+     * The GEDCOM of the fact is walked line by line because the project writes
+     * a QUAY under notes as well as under citations.
+     *
+     * @return array<string,mixed>
+     */
+    private function event(Fact $fact): array
+    {
+        $type  = $fact->attribute('TYPE');
+        $value = $fact->value();
+        $event = [
+            'tag'     => $this->plainTag($fact),
+            'label'   => $type !== '' ? $this->text($type) : $this->text($fact->label()),
+            'date'    => $fact->date()->isOK() ? $this->text($fact->date()->display()) : '',
+            'year'    => $fact->date()->isOK() ? $fact->date()->gregorianYear() : null,
+            'place'   => $fact->place()->gedcomName(),
+            'value'   => preg_match('/^@.+@$/', $value) === 1 ? '' : $this->text($value),
+            'notes'   => [],
+            'sources' => [],
+            'media'   => [],
+        ];
+
+        $context = null; // the level-2 structure the current deeper lines belong to
+        foreach (preg_split('/\r?\n/', $fact->gedcom()) ?: [] as $line) {
+            if (preg_match('/^(\d+) (\w+) ?(.*)$/', $line, $m) !== 1) {
+                continue;
+            }
+            [, $level, $tag, $rest] = $m;
+            if ($level === '2') {
+                $context = null;
+                if ($tag === 'NOTE') {
+                    $text = $this->noteRef($rest);
+                    $event['notes'][] = ['text' => $text, 'quay' => -1];
+                    $context = 'note';
+                } elseif ($tag === 'SOUR' && preg_match('/^@(.+)@$/', $rest, $s) === 1) {
+                    $source = Registry::sourceFactory()->make($s[1], $this->tree);
+                    if ($source !== null && $source->canShow()) {
+                        $this->sources[$source->xref()] = $this->text($source->fullName());
+                        $event['sources'][] = ['source' => $source->xref(), 'quay' => -1];
+                        $context = 'sour';
+                    }
+                } elseif ($tag === 'OBJE') {
+                    $xref = $this->mediaRef($rest);
+                    if ($xref !== null) {
+                        $event['media'][] = $xref;
+                    }
+                }
+            } elseif ($level === '3' && $context !== null) {
+                if ($tag === 'QUAY') {
+                    $key = $context === 'note' ? 'notes' : 'sources';
+                    $event[$key][array_key_last($event[$key])]['quay'] = (int) $rest;
+                } elseif ($context === 'note' && ($tag === 'CONT' || $tag === 'CONC')) {
+                    $last = array_key_last($event['notes']);
+                    $event['notes'][$last]['text'] .= ($tag === 'CONT' ? "\n" : '') . $rest;
+                } elseif ($context === 'sour' && $tag === 'OBJE') {
+                    $xref = $this->mediaRef($rest);
+                    if ($xref !== null) {
+                        $event['media'][] = $xref;
+                    }
+                }
+            }
+        }
+
+        return $event;
+    }
+
+    /** INDI:BIRT => BIRT */
+    private function plainTag(Fact $fact): string
+    {
+        $tag = $fact->tag();
+
+        return substr($tag, (int) strrpos($tag, ':') + (str_contains($tag, ':') ? 1 : 0));
+    }
+
+    private function isEvent(Fact $fact): bool
+    {
+        $tag = $this->plainTag($fact);
+
+        return !in_array($tag, self::NOT_EVENTS, true) && !str_starts_with($tag, '_');
+    }
+
+    private function noteRef(string $value): string
+    {
+        if (preg_match('/^@(.+)@$/', $value, $m) === 1) {
+            $note = Registry::noteFactory()->make($m[1], $this->tree);
+
+            return $note !== null && $note->canShow() ? trim($note->getNote()) : '';
+        }
+
+        return $value;
+    }
+
+    /** Registers a media record the first time something points at it. */
+    private function mediaRef(string $value): ?string
+    {
+        if (preg_match('/^@(.+)@$/', $value, $m) !== 1) {
+            return null;
+        }
+        $xref = $m[1];
+        if (isset($this->media[$xref])) {
+            return $xref;
+        }
+        $media = Registry::mediaFactory()->make($xref, $this->tree);
+        if ($media === null || !$media->canShow()) {
+            return null;
+        }
+        $files = [];
+        foreach ($media->mediaFiles() as $file) {
+            $isImage = $file->isImage();
+            $files[] = [
+                'title' => $this->text($file->title() !== '' ? $file->title() : $file->filename()),
+                'type'  => $this->text($file->type()),
+                'image' => $isImage,
+                'thumb' => $isImage ? $file->imageUrl(360, 360, 'contain') : '',
+                'full'  => $isImage ? $file->imageUrl(1600, 1600, 'contain') : $file->downloadUrl('inline'),
+            ];
+        }
+        $this->media[$xref] = ['title' => $this->text($media->fullName()), 'url' => $media->url(), 'files' => $files];
+
+        return $xref;
+    }
+
+    private function noteText(Fact $fact): string
+    {
+        $value = $fact->value();
+        if (preg_match('/^@.+@$/', $value) === 1) {
+            $note = $fact->target();
+
+            return $note !== null && $note->canShow() ? trim($note->getNote()) : '';
+        }
+
+        return trim($value);
+    }
+
+    /** webtrees returns names and dates as HTML; the browser wants plain text. */
+    private function text(string $html): string
+    {
+        return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+}

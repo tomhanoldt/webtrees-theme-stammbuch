@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Stammbuch;
+
+use Fisharebest\Webtrees\Http\RequestHandlers\TreePage;
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\Menu;
+use Fisharebest\Webtrees\Module\AbstractModule;
+use Fisharebest\Webtrees\Module\ModuleCustomInterface;
+use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleMenuInterface;
+use Fisharebest\Webtrees\Module\ModuleMenuTrait;
+use Fisharebest\Webtrees\Module\ModuleThemeInterface;
+use Fisharebest\Webtrees\Module\ModuleThemeTrait;
+use Fisharebest\Webtrees\Tree;
+use Fisharebest\Webtrees\View;
+
+use function asset;
+use function file_get_contents;
+use function is_array;
+use function is_file;
+use function json_decode;
+use function route;
+use function strtolower;
+use function substr;
+
+/**
+ * A modern, responsive theme for webtrees. It also gives the site its first
+ * menu entry, "Start" (the tree's home page); the other entries come from the
+ * Stammbaum, Personen, Gedenktage and Familie in Zahlen modules.
+ */
+class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, ModuleThemeInterface, ModuleMenuInterface
+{
+    use ModuleCustomTrait;
+    use ModuleThemeTrait;
+    use ModuleMenuTrait;
+
+    public function defaultMenuOrder(): int
+    {
+        return 1;
+    }
+
+    public function getMenu(Tree $tree): Menu|null
+    {
+        return new Menu(I18N::translate('Start'), route(TreePage::class, ['tree' => $tree->name()]), 'menu-tree');
+    }
+
+    /**
+     * The individual page shows a person header, every tab's content one below
+     * the other and every sidebar open, so nothing needs clicking through.
+     */
+    public function boot(): void
+    {
+        View::registerNamespace($this->name(), $this->resourcesFolder() . 'views/');
+        foreach (['individual-page', 'individual-page-tabs', 'individual-page-sidebars'] as $view) {
+            View::registerCustomView('::' . $view, $this->name() . '::' . $view);
+        }
+    }
+
+    public function title(): string
+    {
+        return 'Stammbuch';
+    }
+
+    public function description(): string
+    {
+        return I18N::translate('Stammbuch: a modern, responsive webtrees theme for a family book');
+    }
+
+    public function customModuleAuthorName(): string
+    {
+        return 'Tom Hanoldt';
+    }
+
+    public function customModuleVersion(): string
+    {
+        return '0.1.0';
+    }
+
+    public function customModuleSupportUrl(): string
+    {
+        return '';
+    }
+
+    /**
+     * Translations: the code speaks English, resources/lang/<language>.json
+     * holds the translations (source text => translation). The theme reads
+     * them itself, so it depends on no other module.
+     *
+     * @return array<string,string>
+     */
+    public function customTranslations(string $language): array
+    {
+        $file = $this->resourcesFolder() . 'lang/' . strtolower(substr($language, 0, 2)) . '.json';
+        $texts = is_file($file) ? json_decode((string) file_get_contents($file), true) : [];
+
+        return is_array($texts) ? $texts : [];
+    }
+
+    /**
+     * Where does this module store its resources?
+     */
+    public function resourcesFolder(): string
+    {
+        return __DIR__ . '/resources/';
+    }
+
+    /**
+     * webtrees' own "minimal" stylesheet supplies the structural rules every page
+     * relies on (header grid, chart boxes, lines, maps) and styles them purely
+     * through Bootstrap variables. theme.css then sets those variables and adds
+     * the Familienbuch look on top.
+     */
+    public function stylesheets(): array
+    {
+        return [
+            asset('css/minimal.min.css'),
+            $this->assetUrl('css/theme.css'),
+        ];
+    }
+}
+
+return new StammbuchTheme();

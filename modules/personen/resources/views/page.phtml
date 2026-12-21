@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * Personen. A fixed outline; resources/js/personen.js fills it from the JSON
+ * below and filters while you type, no form to send.
+ *
+ * @var string       $title
+ * @var string       $json the people and media as JSON, already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="pz" id="pz">
+    <header class="pz-head">
+        <h2 class="pz-title"><?= e($title) ?></h2>
+        <div class="pz-tabs" role="tablist" aria-label="<?= e(I18N::translate('View')) ?>">
+            <button type="button" role="tab" id="pz-tab-people" aria-controls="pz-people" aria-selected="true"><?= e(I18N::translate('People')) ?></button>
+            <button type="button" role="tab" id="pz-tab-media" aria-controls="pz-media" aria-selected="false" tabindex="-1"><?= e(I18N::translate('Pictures')) ?></button>
+        </div>
+    </header>
+
+    <section id="pz-people" role="tabpanel" aria-labelledby="pz-tab-people">
+        <div class="pz-find">
+            <input type="search" id="pz-q" autocomplete="off" placeholder="<?= e(I18N::translate('Name, place or occupation …')) ?>" aria-label="<?= e(I18N::translate('Search people')) ?>">
+            <div class="pz-chips" role="group" aria-label="<?= e(I18N::translate('Living or deceased')) ?>" id="pz-living"></div>
+            <div class="pz-chips" role="group" aria-label="<?= e(I18N::translate('Born in')) ?>" id="pz-century"></div>
+        </div>
+        <p class="pz-count" id="pz-count" aria-live="polite"></p>
+        <div class="pz-list" id="pz-list"></div>
+    </section>
+
+    <section id="pz-media" role="tabpanel" aria-labelledby="pz-tab-media" hidden>
+        <div class="pz-gallery" id="pz-gallery"></div>
+    </section>
+
+    <dialog class="pz-lightbox" id="pz-lightbox" aria-label="<?= e(I18N::translate('Picture')) ?>"></dialog>
+</article>
+
+<script id="pz-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

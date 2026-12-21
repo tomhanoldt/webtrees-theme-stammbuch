@@ -1,8 +1,10 @@
 #!make
 SHELL := /bin/bash
 
-RESEARCH := ../research/server
 DC := docker compose
+
+# Runtime for the JS tests only; nothing from it ends up in the repo or the image.
+NODE_IMAGE ?= node:22-alpine
 
 YELLOW := $(shell tput -Txterm setaf 3)
 GREEN  := $(shell tput -Txterm setaf 2)
@@ -20,13 +22,13 @@ help: ## Show this help
 ##@ Lifecycle
 
 .PHONY: setup
-setup: ## Create .env from the research repo (if missing)
+setup: ## Create .env from .env.example (if missing) and the data directory
 	@if [ -f .env ]; then echo ".env exists."; \
-	elif [ -f $(RESEARCH)/.env ]; then cp $(RESEARCH)/.env .env && echo "Copied .env from research."; \
-	else echo "ERROR: no .env found." >&2; exit 1; fi
+	else cp .env.example .env && echo "Created .env from .env.example - set WT_PASS before the first start."; fi
+	@mkdir -p data
 
 .PHONY: up
-up: setup ## Start the dev server (port 8081)
+up: setup ## Start webtrees (port from .env, 8082)
 	$(DC) up -d --remove-orphans
 	@echo "Theme dev: http://localhost:$$(grep '^WEBTREES_PORT=' .env 2>/dev/null | cut -d= -f2 || echo 8081)"
 
@@ -37,15 +39,104 @@ down: ## Stop the dev server
 .PHONY: restart
 restart: down up ## Restart
 
-##@ Data (delegates to the research repo)
+##@ Data (the research repo builds GEDCOM and media and calls this)
 
-.PHONY: import
-import: ## Re-import GEDCOM and media (runs in research server)
-	$(MAKE) -C $(RESEARCH) import
+# The family's suggestions: edits made in webtrees wait as pending changes until the research
+# repo has checked them and built them into its GEDCOM (docs/operations.md, "Suggestions").
+DB ?= data/webtrees.sqlite
+PENDING_SQL := select c.change_id, c.change_time, c.xref, u.user_name, u.real_name, c.old_gedcom, c.new_gedcom \
+	from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id
 
-.PHONY: media
-media: ## Sync media files (runs in research server)
-	$(MAKE) -C $(RESEARCH) media
+# Place data for webtrees' place hierarchy (coordinates for the maps): copied to data/places/ and
+# loaded with webtrees' own import, adding new places and updating known ones (tools/orte-import.php).
+.PHONY: orte-import
+orte-import: ## Load place data: make orte-import GEOJSON=/abs/familie-orte.geojson
+	@case "$(GEOJSON)" in *.geojson) ;; *) echo "ERROR: GEOJSON=<file>.geojson needed" >&2; exit 1;; esac
+	@[ -f "$(GEOJSON)" ] || { echo "ERROR: $(GEOJSON) not found" >&2; exit 1; }
+	@mkdir -p data/places && cp "$(GEOJSON)" data/places/
+	@$(DC) exec -T -u www-data webtrees php /opt/familienbuch/orte-import.php "$$(basename "$(GEOJSON)")"
+
+.PHONY: pending
+pending: ## Print the family's pending changes as JSON (for the research repo)
+	@out=$$(sqlite3 -json $(DB) "$(PENDING_SQL)"); echo "$${out:-[]}"
+
+# Cron (docs/operations.md, "Suggestions"): mails the administrators when suggestions arrived
+# since the last report; the highest reported change_id is kept in data/vorschlaege-gemeldet.
+NOTIFIED := data/vorschlaege-gemeldet
+
+.PHONY: vorschlaege-melden
+vorschlaege-melden: ## Mail the administrators about new suggestions (run by cron; silent when none)
+	@last=$$(cat $(NOTIFIED) 2>/dev/null || echo 0); \
+	new=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending' and change_id > $$last"); \
+	[ "$$new" = "0" ] && exit 0; \
+	all=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending'"); \
+	{ echo "Im Familienbuch warten $$all Vorschläge, davon $$new neu:"; echo; \
+	  sqlite3 -separator ' · ' $(DB) "select c.change_time, u.real_name, c.xref from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id"; \
+	  echo; echo "Zum Einarbeiten den research-Agenten starten (make -C ../webtrees-theme-stammbuch pending)."; } \
+	| $(DC) exec -T -u www-data webtrees php /opt/familienbuch/vorschlaege-mail.php "Familienbuch: $$new neue Vorschläge" \
+	&& sqlite3 $(DB) "select max(change_id) from wt_change where status = 'pending'" > $(NOTIFIED) \
+	&& echo "$$new neue Vorschläge gemeldet."
+
+# webtrees' tree-import deletes all pending changes: they are archived first, and the import
+# refuses while there are any, until the research repo says it built them in (PENDING=done).
+.PHONY: tree-import
+tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged MEDIA=/abs/media-dir [PENDING=done]
+	@[ -f "$(GED)" ] || { echo "ERROR: GED=<file> missing" >&2; exit 1; }
+	@n=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending'"); \
+	if [ "$$n" != "0" ]; then \
+		mkdir -p backups && f="backups/pending-$$(date +%Y%m%d-%H%M%S).json" && \
+		sqlite3 -json $(DB) "$(PENDING_SQL)" > "$$f" && echo "$$n pending changes archived in $$f"; \
+		[ "$(PENDING)" = "done" ] || { echo "ERROR: $$n pending changes would be lost. Build them into the GEDCOM first (make pending), then PENDING=done." >&2; exit 1; }; \
+	fi
+	@[ -z "$(MEDIA)" ] || [ -d "$(MEDIA)" ] || { echo "ERROR: MEDIA=$(MEDIA) is no directory" >&2; exit 1; }
+	cp "$(GED)" data/familie-import.ged
+	@if [ -n "$(MEDIA)" ]; then rsync -a "$(MEDIA)/" data/media/; fi
+	@# webtrees' CLI runs without a user and cannot see a tree that requires login; the import
+	@# runs webtrees' own tree-import as an administrator instead (tools/tree-import.php).
+	$(DC) exec -T -u www-data webtrees php /opt/familienbuch/tree-import.php familie /var/www/webtrees/data/familie-import.ged
+
+# The family books (docs/operations.md, "Familienbücher"): the research repo writes a book folder
+# and calls buch-import; the tool (modules/buch/tools/buch.js) checks it and adds a new version
+# under data/buecher/<PERSON>/<timestamp>/. It runs in a throwaway node container like the tests.
+BUCH_RUN = docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js
+
+# Module translations are global in webtrees: a source text that webtrees itself also uses would
+# change webtrees' own German. Lists every such clash (needs the server running); keep it empty.
+.PHONY: i18n-check
+i18n-check: ## List module texts that clash with webtrees' own German translations
+	@$(DC) exec -T webtrees php -r '$$core = require "/var/www/webtrees/resources/lang/de/messages.php"; $$n = 0; \
+		foreach (glob("/var/www/webtrees/modules_v4/*/resources/lang/de.json") as $$f) \
+		foreach (json_decode(file_get_contents($$f), true) as $$k => $$v) \
+		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), ": \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } \
+		exit($$n > 0 ? 1 : 0);' && echo "no clashes"
+
+.PHONY: buch-import
+buch-import: ## Add a family book version: make buch-import PERSON=I26 DIR=/abs/book-folder
+	@[ -n "$(PERSON)" ] && [ -d "$(DIR)" ] || { echo "ERROR: PERSON=<xref> and DIR=<absolute folder> needed" >&2; exit 1; }
+	@mkdir -p data/buecher
+	@docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(DIR):/in:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js import "$(PERSON)" /in /out
+
+.PHONY: buch-liste
+buch-liste: ## List the family books and their versions as JSON
+	@mkdir -p data/buecher
+	@$(BUCH_RUN) list /out
+
+.PHONY: buch-entfernen
+buch-entfernen: ## Remove one version: make buch-entfernen PERSON=I26 FASSUNG=20261221-180000
+	@mkdir -p data/buecher
+	@$(BUCH_RUN) remove "$(PERSON)" "$(FASSUNG)" /out
+
+.PHONY: backup
+backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consistent SQLite copy)
+	@mkdir -p backups
+	cp -a data "backups/data-$$(date +%Y%m%d-%H%M%S)"
+	@ls -1d backups/data-* | tail -1
+
+##@ Development
+
+.PHONY: test
+test: ## Run the JS unit tests of all modules (node:test in a throwaway container, no host node needed)
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js
 
 ##@ Inspect
 

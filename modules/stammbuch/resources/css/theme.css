@@ -1,0 +1,1134 @@
+/*
+ * Stammbuch, a webtrees theme for a family book.
+ *
+ * Loaded after webtrees' "minimal" stylesheet, which provides the structure of
+ * every page and styles it through Bootstrap variables. This file sets those
+ * variables from our own tokens and adds the look: calm surfaces, one accent
+ * colour, clear hierarchy, generous spacing. Mobile first; dark mode follows
+ * the operating system.
+ */
+
+/* ------------------------------------------------------------------ tokens */
+
+:root {
+    --fb-bg: #f3f4f6;
+    --fb-surface: #ffffff;
+    --fb-surface-2: #f0f2f5;
+    --fb-text: #1c2330;
+    --fb-muted: #5c6675;
+    --fb-outline: #e2e5ea;
+    --fb-outline-strong: #cdd2da;
+    --fb-primary: #1f5e74;
+    --fb-primary-rgb: 31, 94, 116;
+    --fb-primary-hover: #164656;
+    --fb-primary-soft: #e3eef1;
+    --fb-on-primary: #ffffff;
+    --fb-male: #3a6ea5;
+    --fb-female: #a8517e;
+    --fb-neutral: #8a919c;
+    --fb-danger: #c62828;
+
+    --fb-radius-sm: 8px;
+    --fb-radius: 12px;
+    --fb-radius-lg: 16px;
+    --fb-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+    --fb-shadow-2: 0 4px 12px rgba(16, 24, 40, 0.10), 0 2px 4px rgba(16, 24, 40, 0.06);
+    --fb-ease: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    --fb-font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* One title size for every page: the theme's own and the modules'. */
+    --fb-title-size: clamp(1.75rem, 1.4rem + 1vw, 2.125rem);
+    --fb-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --fb-tap: 44px;
+
+    /* Bootstrap and webtrees "minimal" read these. */
+    --bs-body-font-family: var(--fb-font);
+    --bs-font-monospace: var(--fb-font-mono);
+    --bs-body-font-size: 1rem;
+    --bs-body-line-height: 1.55;
+    /* Components use the body colour as their surface; the page itself gets --fb-bg below. */
+    --bs-body-bg: var(--fb-surface);
+    --bs-body-color: var(--fb-text);
+    --bs-emphasis-color: var(--fb-text);
+    --bs-secondary-color: var(--fb-muted);
+    --bs-secondary-bg: var(--fb-surface-2);
+    --bs-tertiary-bg: var(--fb-surface-2);
+    --bs-border-color: var(--fb-outline);
+    --bs-border-radius: var(--fb-radius-sm);
+    --bs-border-radius-lg: var(--fb-radius);
+    --bs-border-radius-xl: var(--fb-radius-lg);
+    --bs-primary: var(--fb-primary);
+    --bs-primary-rgb: var(--fb-primary-rgb);
+    --bs-primary-bg-subtle: var(--fb-primary-soft);
+    --bs-primary-text-emphasis: var(--fb-primary-hover);
+    --bs-link-color: var(--fb-primary);
+    --bs-link-color-rgb: var(--fb-primary-rgb);
+    --bs-link-hover-color: var(--fb-primary-hover);
+    --bs-box-shadow: var(--fb-shadow-2);
+    --bs-focus-ring-color: rgba(var(--fb-primary-rgb), 0.25);
+
+    --link-decoration-hover: underline;
+    --chart-line: solid var(--fb-outline-strong) 1px;
+    --sex-m-fg: var(--fb-male);
+    --sex-f-fg: var(--fb-female);
+    --sex-u-fg: var(--fb-neutral);
+    --sex-x-fg: var(--fb-neutral);
+    --sex-m-bg: var(--fb-surface);
+    --sex-f-bg: var(--fb-surface);
+    --sex-u-bg: var(--fb-surface);
+    --sex-x-bg: var(--fb-surface);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --fb-bg: #121418;
+        --fb-surface: #1b1e23;
+        --fb-surface-2: #23272d;
+        --fb-text: #e7e9ee;
+        --fb-muted: #9aa1ad;
+        --fb-outline: #2e333b;
+        --fb-outline-strong: #424852;
+        --fb-primary: #7cc3d6;
+        --fb-primary-rgb: 124, 195, 214;
+        --fb-primary-hover: #a6d8e5;
+        --fb-primary-soft: #18323a;
+        --fb-on-primary: #0b1c22;
+        --fb-male: #8ab4e6;
+        --fb-female: #e39cc0;
+        --fb-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+        --fb-shadow-2: 0 6px 16px rgba(0, 0, 0, 0.45);
+    }
+}
+
+/* -------------------------------------------------------------------- base */
+
+body,
+[dir] body {
+    font-family: var(--fb-font);
+    background: var(--fb-bg);
+    color: var(--fb-text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, h5 {
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--fb-text);
+}
+
+/* Names and page titles: the same sans as the text, heavier and set tight. */
+.wt-site-title,
+.wt-page-title,
+.fb-person-name {
+    font-family: var(--fb-font);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+a:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible {
+    outline: 2px solid var(--fb-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ header */
+
+[dir] .wt-header-wrapper {
+    background: var(--fb-surface);
+    border-bottom: 1px solid var(--fb-outline);
+}
+
+[dir] .wt-header-container {
+    margin-top: 0;
+}
+
+.wt-header-content {
+    align-items: center;
+    row-gap: 0;
+}
+
+.wt-site-title {
+    order: 1;
+    flex: 1 1 100%;
+    margin: 0;
+    padding-top: 0.75rem;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--fb-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wt-header-search {
+    order: 3;
+    flex: 1 1 100%;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+.wt-secondary-navigation {
+    order: 2;
+    flex: 1 1 100%;
+    width: auto;
+}
+
+.wt-user-menu {
+    flex-wrap: wrap;
+    gap: 0 0.25rem;
+}
+
+[dir] .wt-user-menu .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 0.6rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    color: var(--fb-muted);
+}
+
+.wt-user-menu .nav-link:hover,
+.wt-user-menu .nav-link:focus {
+    color: var(--fb-text);
+    background: var(--fb-surface-2);
+    text-decoration: none;
+}
+
+.wt-primary-navigation {
+    order: 4;
+    flex: 1 1 100%;
+    max-width: 100%;
+}
+
+[dir] .wt-primary-navigation {
+    margin: 0;
+    padding: 0;
+}
+
+.wt-genealogy-menu {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 0.25rem;
+}
+
+.wt-genealogy-menu .nav-link:focus-visible {
+    outline-offset: -2px;
+    border-radius: var(--fb-radius-sm);
+}
+
+[dir] .wt-genealogy-menu .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--fb-tap);
+    padding: 0 0.85rem;
+    color: var(--fb-muted);
+    font-weight: 550;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+}
+
+.wt-genealogy-menu .nav-link:hover,
+.wt-genealogy-menu .nav-link:focus,
+.wt-genealogy-menu .nav-link.show {
+    color: var(--fb-text);
+    border-bottom-color: var(--fb-primary);
+    text-decoration: none;
+}
+
+[dir] .dropdown-toggle::after {
+    border: 0;
+    border-top: 0;
+    border-left: 0;
+    width: 0.45em;
+    height: 0.45em;
+    margin-left: 0.45em;
+    vertical-align: 0.2em;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    opacity: 0.7;
+}
+
+/* Search: a quiet pill with the button inside. */
+.wt-header-search .input-group {
+    position: relative;
+    max-width: 28rem;
+}
+
+.wt-header-search .wt-header-search-field {
+    height: 40px;
+    padding: 0 3rem 0 1rem;
+    border: 1px solid var(--fb-outline);
+    border-radius: 999px !important;
+    background: var(--fb-surface-2);
+    font-size: 0.95rem;
+}
+
+.wt-header-search .wt-header-search-field:focus {
+    background: var(--fb-surface);
+    border-color: var(--fb-primary);
+    box-shadow: 0 0 0 3px rgba(var(--fb-primary-rgb), 0.18);
+}
+
+.wt-header-search .wt-header-search-button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 5;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 999px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    color: var(--fb-muted);
+    box-shadow: none;
+}
+
+.wt-header-search .wt-header-search-button:hover {
+    background: var(--fb-primary-soft);
+    color: var(--fb-primary);
+}
+
+@media (min-width: 768px) {
+    .wt-site-title {
+        flex: 1 1 0;
+        padding-top: 0;
+    }
+
+    .wt-header-search {
+        order: 2;
+        flex: 0 1 20rem;
+    }
+
+    .wt-secondary-navigation {
+        order: 3;
+        flex: 0 0 auto;
+    }
+
+    .wt-header-content {
+        padding-top: 0.6rem;
+    }
+
+    .wt-primary-navigation {
+        margin-top: 0.25rem;
+    }
+}
+
+/* -------------------------------------------------------------------- main */
+
+[dir] .wt-main-container {
+    padding-top: 1.5rem;
+    padding-bottom: 3rem;
+}
+
+[dir] .wt-page-title {
+    text-align: start;
+    margin: 0 0 1.25rem;
+    font-size: var(--fb-title-size);
+    line-height: 1.15;
+}
+
+/* Chart and list options: one card, labels above on phones, beside on wider. */
+.wt-page-options {
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-radius: var(--fb-radius-lg);
+    padding: 1rem 1.25rem 0.25rem;
+    margin-bottom: 1.5rem;
+}
+
+.wt-page-options .row {
+    margin-bottom: 0.75rem;
+    align-items: center;
+}
+
+.wt-page-options .row.mb-3 {
+    margin-bottom: 1rem !important;
+}
+
+.wt-page-options-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--fb-muted);
+}
+
+[dir] .wt-page-options-value {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+}
+
+.wt-page-options .form-check-inline {
+    margin-right: 1.25rem;
+}
+
+/* ------------------------------------------------------------------- cards */
+
+[dir] .card {
+    --bs-card-bg: var(--fb-surface);
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-radius: var(--fb-radius-lg);
+    box-shadow: none;
+    overflow: hidden;
+}
+
+[dir] .card-header {
+    background: transparent;
+    border-bottom: 1px solid var(--fb-outline);
+    padding: 0.85rem 1.25rem;
+    font-weight: 650;
+}
+
+.card-body {
+    padding: 1.25rem;
+}
+
+.card-footer {
+    background: var(--fb-surface-2);
+    border-top: 1px solid var(--fb-outline);
+}
+
+/* ------------------------------------------------------------ form controls */
+
+[dir] .form-control,
+[dir] .form-select {
+    min-height: var(--fb-tap);
+    border-color: var(--fb-outline-strong);
+    border-radius: var(--fb-radius-sm);
+    background-color: var(--fb-surface);
+    color: var(--fb-text);
+}
+
+.form-control-sm,
+.form-select-sm {
+    min-height: 34px;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+    border-color: var(--fb-primary);
+    box-shadow: 0 0 0 3px rgba(var(--fb-primary-rgb), 0.18);
+}
+
+.form-check-input:checked {
+    background-color: var(--fb-primary);
+    border-color: var(--fb-primary);
+}
+
+.input-group > .form-control,
+.input-group > .form-select {
+    min-height: var(--fb-tap);
+}
+
+/* select2 (person / place pickers) */
+.select2-container--default .select2-selection--single,
+.select2-container--bootstrap-5 .select2-selection {
+    min-height: var(--fb-tap);
+    border-color: var(--fb-outline-strong);
+    border-radius: var(--fb-radius-sm);
+    background: var(--fb-surface);
+    display: flex;
+    align-items: center;
+}
+
+.select2-dropdown {
+    border-color: var(--fb-outline);
+    border-radius: var(--fb-radius-sm);
+    box-shadow: var(--fb-shadow-2);
+    background: var(--fb-surface);
+}
+
+/* ----------------------------------------------------------------- buttons */
+
+.btn {
+    min-height: 40px;
+    border-radius: 999px;
+    padding: 0.45rem 1.1rem;
+    font-weight: 600;
+    transition: background var(--fb-ease), color var(--fb-ease), box-shadow var(--fb-ease);
+}
+
+.btn-sm {
+    min-height: 32px;
+    padding: 0.25rem 0.75rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--fb-primary);
+    --bs-btn-border-color: var(--fb-primary);
+    --bs-btn-color: var(--fb-on-primary);
+    --bs-btn-hover-bg: var(--fb-primary-hover);
+    --bs-btn-hover-border-color: var(--fb-primary-hover);
+    --bs-btn-hover-color: var(--fb-on-primary);
+    --bs-btn-active-bg: var(--fb-primary-hover);
+    --bs-btn-active-border-color: var(--fb-primary-hover);
+    --bs-btn-active-color: var(--fb-on-primary);
+}
+
+.btn-secondary,
+.btn-outline-secondary,
+.btn-outline-primary,
+.btn-light {
+    --bs-btn-bg: var(--fb-surface);
+    --bs-btn-color: var(--fb-text);
+    --bs-btn-border-color: var(--fb-outline-strong);
+    --bs-btn-hover-bg: var(--fb-surface-2);
+    --bs-btn-hover-color: var(--fb-text);
+    --bs-btn-hover-border-color: var(--fb-outline-strong);
+    --bs-btn-active-bg: var(--fb-primary-soft);
+    --bs-btn-active-color: var(--fb-primary-hover);
+    --bs-btn-active-border-color: var(--fb-primary);
+}
+
+.btn-link {
+    border-radius: var(--fb-radius-sm);
+}
+
+/* --------------------------------------------------------------- dropdowns */
+
+.dropdown-menu {
+    --bs-dropdown-bg: var(--fb-surface);
+    --bs-dropdown-color: var(--fb-text);
+    --bs-dropdown-link-color: var(--fb-text);
+    --bs-dropdown-link-hover-bg: var(--fb-surface-2);
+    --bs-dropdown-link-hover-color: var(--fb-text);
+    --bs-dropdown-link-active-bg: var(--fb-primary-soft);
+    --bs-dropdown-link-active-color: var(--fb-primary-hover);
+    --bs-dropdown-border-color: var(--fb-outline);
+    padding: 0.4rem;
+    border-radius: var(--fb-radius);
+    box-shadow: var(--fb-shadow-2);
+}
+
+.dropdown-item {
+    border-radius: var(--fb-radius-sm);
+    padding: 0.5rem 0.75rem;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* ------------------------------------------------------------------ tables */
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: var(--fb-text);
+    --bs-table-border-color: var(--fb-outline);
+    --bs-table-striped-bg: var(--fb-surface-2);
+    --bs-table-hover-bg: var(--fb-surface-2);
+}
+
+.table > thead th,
+.wt-table-individual thead th,
+.wt-table-family thead th {
+    font-size: 0.85rem;
+    font-weight: 650;
+    color: var(--fb-muted);
+    background: var(--fb-surface-2);
+}
+
+/* Facts and events on the individual and family pages. */
+.wt-facts-table {
+    background: var(--fb-surface);
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.wt-facts-table > tbody > tr > th,
+.wt-facts-table > tbody > tr > td {
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid var(--fb-outline);
+    vertical-align: top;
+}
+
+.wt-facts-table > tbody > tr:last-child > th,
+.wt-facts-table > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+.wt-facts-table > tbody > tr > th {
+    width: 28%;
+    color: var(--fb-muted);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+/* Phones: label above value, the value gets the full width. */
+@media (max-width: 575.98px) {
+    .wt-facts-table > tbody > tr > th,
+    .wt-facts-table > tbody > tr > td {
+        display: block;
+        width: auto;
+    }
+
+    .wt-facts-table > tbody > tr > th {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .wt-facts-table > tbody > tr > td {
+        padding-top: 0.25rem;
+    }
+}
+
+.list_label,
+.list_label_wrap {
+    background: var(--fb-surface-2);
+    color: var(--fb-muted);
+    font-weight: 600;
+}
+
+[dir] .list_value,
+[dir] .list_value_wrap {
+    background: var(--fb-surface);
+    border-color: var(--fb-outline);
+}
+
+/* -------------------------------------------- lists (datatables, initials) */
+
+.wt-initials-list {
+    gap: 0.25rem;
+    margin: 0 0 0.75rem;
+}
+
+[dir] .wt-initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    padding: 0 0.5rem !important;
+    border-radius: 999px;
+    color: var(--fb-text);
+    font-weight: 550;
+}
+
+a.wt-initial:hover {
+    background: var(--fb-surface-2);
+    text-decoration: none;
+}
+
+a.wt-initial.active {
+    background: var(--fb-primary);
+    color: var(--fb-on-primary);
+}
+
+.wt-initials-list-item + .wt-initials-list-item::before {
+    content: none;
+}
+
+.dt-container {
+    margin-top: 0.5rem;
+}
+
+/* The table sits on one surface; only horizontal rules between rows. */
+table.dataTable,
+.wt-table-individual,
+.wt-table-family,
+.wt-table-source,
+.wt-table-note,
+.wt-table-media,
+.wt-table-repository,
+.wt-table-surname,
+.wt-table-location {
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline) !important;
+    border-radius: var(--fb-radius);
+    border-collapse: separate !important;
+    border-spacing: 0;
+    overflow: hidden;
+}
+
+table.dataTable > :not(caption) > * > *,
+.table-bordered > :not(caption) > * > * {
+    border-width: 0 0 1px;
+    border-color: var(--fb-outline);
+    padding: 0.55rem 0.6rem;
+    vertical-align: top;
+}
+
+table.dataTable > tbody > tr:last-child > * {
+    border-bottom: 0;
+}
+
+table.dataTable > tbody > tr:hover > * {
+    background: var(--fb-surface-2);
+}
+
+table.dataTable > thead > tr:first-child > th[colspan] {
+    background: var(--fb-surface);
+    padding: 0.75rem;
+}
+
+table.dataTable > tfoot > tr > * {
+    background: var(--fb-surface-2);
+    color: var(--fb-muted);
+    font-size: 0.85rem;
+}
+
+.dataTable .btn-toolbar {
+    gap: 0.5rem;
+    margin-bottom: 0 !important;
+}
+
+.dataTable .btn-group-sm > .btn {
+    min-height: 34px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.dt-search .form-control {
+    min-height: 38px;
+    border-radius: 999px;
+    padding: 0 1rem;
+}
+
+.pagination {
+    --bs-pagination-color: var(--fb-text);
+    --bs-pagination-bg: transparent;
+    --bs-pagination-border-color: transparent;
+    --bs-pagination-hover-bg: var(--fb-surface-2);
+    --bs-pagination-hover-color: var(--fb-text);
+    --bs-pagination-hover-border-color: transparent;
+    --bs-pagination-active-bg: var(--fb-primary);
+    --bs-pagination-active-border-color: var(--fb-primary);
+    --bs-pagination-active-color: var(--fb-on-primary);
+    --bs-pagination-disabled-bg: transparent;
+    --bs-pagination-disabled-border-color: transparent;
+    gap: 0.25rem;
+    margin: 0;
+}
+
+.pagination .page-link {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    border-radius: 999px !important;
+    text-align: center;
+}
+
+/* ------------------------------------------------------------ chart boxes */
+
+[dir] .wt-chart-box {
+    background: var(--fb-surface);
+    border: 1px solid var(--fb-outline);
+    border-left: 3px solid var(--fb-neutral);
+    border-radius: var(--fb-radius-sm);
+    box-shadow: var(--fb-shadow-1);
+    padding: 0.4rem 0.55rem;
+    line-height: 1.3;
+    transition: box-shadow var(--fb-ease);
+}
+
+[dir] .wt-chart-box:hover {
+    box-shadow: var(--fb-shadow-2);
+}
+
+[dir] .wt-chart-box-m { border-left-color: var(--fb-male); }
+[dir] .wt-chart-box-f { border-left-color: var(--fb-female); }
+
+.wt-chart-box-name {
+    font-weight: 650;
+    font-size: 0.92rem;
+}
+
+.wt-chart-box-name a {
+    color: var(--fb-text);
+}
+
+.wt-chart-box-lifespan,
+.wt-chart-box-fact {
+    color: var(--fb-muted);
+    font-size: 0.8rem;
+}
+
+.wt-chart-box-thumbnail img {
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.wt-chart-box-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    color: var(--fb-muted);
+}
+
+.wt-chart-box-icon:hover {
+    background: var(--fb-surface-2);
+    color: var(--fb-primary);
+}
+
+/* A little air between neighbouring boxes in the stock charts. */
+.wt-chart .wt-chart-box {
+    margin: 4px 0;
+}
+
+/* Unknown ancestors are drawn as empty boxes by the stock charts. */
+.wt-chart .wt-chart-box:empty {
+    visibility: hidden;
+}
+
+.wt-chart {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* ----------------------------------------------------------- media / misc */
+
+.wt-individual-silhouette,
+.wt-individual-thumbnail img {
+    border-radius: var(--fb-radius);
+}
+
+.alert {
+    border-radius: var(--fb-radius);
+    border-width: 1px;
+}
+
+.badge {
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.nav-tabs {
+    --bs-nav-tabs-border-color: var(--fb-outline);
+    --bs-nav-tabs-link-active-bg: var(--fb-surface);
+    --bs-nav-tabs-link-active-border-color: var(--fb-outline) var(--fb-outline) var(--fb-surface);
+}
+
+.wt-ajax-load {
+    animation: fb-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes fb-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.wt-footers {
+    margin-top: auto;
+    padding: 1.5rem 0 2rem;
+    color: var(--fb-muted);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.wt-footers a {
+    color: var(--fb-muted);
+}
+
+/* ---------------------------------------- individual page: stacked sections
+ * (see views/individual-page-tabs.phtml) */
+
+.wt-stack-nav {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.6rem 0;
+    margin-bottom: 1rem;
+    background: var(--fb-bg);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.wt-stack-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.wt-stack-link {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--fb-tap);
+    padding: 0 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--fb-outline);
+    background: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.wt-stack-link:hover,
+.wt-stack-link:focus {
+    border-color: var(--fb-primary);
+    color: var(--fb-primary);
+    text-decoration: none;
+}
+
+.wt-stack-section {
+    scroll-margin-top: 72px;
+}
+
+.wt-stack-title {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.wt-stack-body {
+    padding: 0;
+}
+
+.wt-stack-body > .wt-facts-table,
+.wt-stack-body .wt-facts-table {
+    margin-bottom: 0;
+}
+
+/* -------------------------------------------- individual page: person header */
+
+.fb-person {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 1rem 1.25rem;
+    align-items: start;
+    margin-bottom: 1.5rem;
+}
+
+.fb-person-portrait:empty {
+    display: none;
+}
+
+.fb-person-portrait:has(> :only-child:empty),
+.fb-person-portrait > .col-sm-3 {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    flex: none;
+}
+
+.fb-person-portrait img,
+.fb-person-portrait .img-thumbnail {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    padding: 0;
+    border: 0;
+    border-radius: var(--fb-radius);
+    background: var(--fb-surface-2);
+    box-shadow: var(--fb-shadow-1);
+}
+
+.fb-person-portrait a:not(.gallery) {
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.fb-person-titlebar {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+[dir] .fb-person-name {
+    margin: 0;
+    font-size: var(--fb-title-size);
+    line-height: 1.15;
+}
+
+.fb-person-name .NAME,
+.fb-person-name .SURN {
+    font-weight: inherit;
+}
+
+.fb-person-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 0.35rem 0 0.9rem;
+    color: var(--fb-muted);
+    font-size: 1rem;
+}
+
+.fb-person-lifespan {
+    color: var(--fb-text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.fb-person-age {
+    color: var(--fb-muted);
+}
+
+/* The sex accent of the person, as in the chart boxes. */
+.fb-person-main {
+    min-width: 0;
+    padding-left: 1rem;
+    border-left: 3px solid var(--fb-neutral);
+}
+
+.fb-person-m .fb-person-main { border-left-color: var(--fb-male); }
+.fb-person-f .fb-person-main { border-left-color: var(--fb-female); }
+
+/* Names and sex: compact rows, details still expand in place. */
+.fb-person #individual-names {
+    --bs-accordion-bg: transparent;
+    --bs-accordion-border-color: var(--fb-outline);
+    --bs-accordion-btn-padding-x: 0;
+    --bs-accordion-btn-padding-y: 0.45rem;
+    --bs-accordion-body-padding-x: 0;
+    --bs-accordion-active-bg: transparent;
+    --bs-accordion-active-color: var(--fb-text);
+    --bs-accordion-btn-focus-box-shadow: none;
+    max-width: 40rem;
+    padding: 0;
+}
+
+.fb-person #individual-names .accordion-item {
+    border: 0;
+    border-top: 1px solid var(--fb-outline);
+    border-radius: 0;
+}
+
+.fb-person #individual-names .accordion-button {
+    gap: 0.75rem;
+    font-size: 0.95rem;
+    box-shadow: none;
+}
+
+.fb-person #individual-names .accordion-button .label {
+    flex: 0 0 7rem;
+    color: var(--fb-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.fb-person #individual-names .accordion-button::after {
+    width: 1rem;
+    height: 1rem;
+    background-size: 1rem;
+    opacity: 0.5;
+}
+
+@media (min-width: 768px) {
+    .fb-person {
+        grid-template-columns: 168px 1fr;
+        gap: 1.5rem 2rem;
+        margin-bottom: 2rem;
+    }
+
+    .fb-person-main {
+        padding-left: 1.5rem;
+    }
+}
+
+/* Without a portrait the header text takes the whole width. */
+.fb-person:not(:has(.fb-person-portrait img, .fb-person-portrait .img-thumbnail)) {
+    grid-template-columns: 1fr;
+}
+
+.fb-person:not(:has(.fb-person-portrait img, .fb-person-portrait .img-thumbnail)) .fb-person-portrait {
+    display: none;
+}
+
+/* ------------------------------------ individual page: content and sidebars */
+
+.fb-person-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (min-width: 992px) {
+    .fb-person-layout {
+        grid-template-columns: minmax(0, 1fr) 340px;
+    }
+
+    .fb-person-layout-single {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fb-person-aside {
+        position: sticky;
+        top: 1rem;
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+        scrollbar-width: thin;
+    }
+}
+
+.fb-sidebar {
+    display: grid;
+    gap: 1rem;
+}
+
+[dir] .fb-sidebar-title {
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+.fb-sidebar-body {
+    padding: 0.75rem 1rem 1rem;
+    font-size: 0.92rem;
+}
+
+/* Family navigator inside the sidebar. */
+.fb-sidebar .wt-family-navigator-family-heading,
+.fb-sidebar .wt-family-navigator-family > caption,
+.fb-sidebar caption {
+    caption-side: top;
+    padding: 0.75rem 0 0.35rem;
+    color: var(--fb-muted);
+    font-size: 0.8rem;
+    font-weight: 650;
+    text-align: start;
+}
+
+.fb-sidebar table {
+    width: 100%;
+    margin-bottom: 0.25rem;
+}
+
+.fb-sidebar th,
+.fb-sidebar td {
+    padding: 0.3rem 0.25rem;
+    border: 0;
+    border-bottom: 1px solid var(--fb-outline);
+    background: transparent;
+    vertical-align: middle;
+}
+
+.fb-sidebar th {
+    width: 6.5rem;
+    color: var(--fb-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: start;
+}
+
+.fb-sidebar td {
+    text-align: start;
+}
+
+/* ------------------------------------------------------------------- print */
+
+@media print {
+    body {
+        background: #fff;
+    }
+
+    .card,
+    .wt-chart-box {
+        box-shadow: none !important;
+    }
+}
