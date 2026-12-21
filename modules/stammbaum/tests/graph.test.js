@@ -847,3 +847,12 @@ test('pictureName: the view, the person and the day, safe for any file system', 
   assert.equal(G.pictureName('', 'tree', day), 'stammbaum-2026-12-21.png');
   assert.equal(G.pictureName('… / ?', 'lens', day), 'lupe-2026-12-21.png');
 });
+
+test('kinship.yours: a relationship as "your ...", with the right word for her and him', () => {
+  const K = require('../resources/lang/kinship.js');
+  assert.equal(K.yours('Urgroßmutter', 'F', 'de'), 'deine Urgroßmutter');
+  assert.equal(K.yours('Großonkel', 'M', 'de'), 'dein Großonkel');
+  assert.equal(K.yours('Kind', 'U', 'de'), 'dein Kind');
+  assert.equal(K.yours('great-grandmother', 'F', 'en-GB'), 'your great-grandmother');
+  assert.equal(K.yours('Tante', 'F', 'fr'), 'your Tante', 'any other language: English');
+});

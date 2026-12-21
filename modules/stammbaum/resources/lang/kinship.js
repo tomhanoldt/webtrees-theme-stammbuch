@@ -89,5 +89,11 @@
     return rules[description.type](description);
   }
 
-  return { name };
+  // A relationship as "your ...": German needs dein or deine, after the person's sex.
+  const YOURS = { de: (n, sex) => `${sex === 'F' ? 'deine' : 'dein'} ${n}`, en: n => `your ${n}` };
+  function yours(nameOfRelation, sex, language) {
+    return (YOURS[String(language || '').slice(0, 2).toLowerCase()] || YOURS.en)(nameOfRelation, sex);
+  }
+
+  return { name, yours };
 });

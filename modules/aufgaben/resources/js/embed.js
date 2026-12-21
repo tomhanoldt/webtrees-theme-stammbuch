@@ -23,17 +23,25 @@
       }, t('I will do this'))
       : null);
 
+    // the home page: the member's own suggestions (taken over, meant for them, their lines);
+    // the person page: that person's open tasks
     function draw() {
+      const target = box.querySelector('.au-embed-list');
+      if (box.dataset.kind === 'block') {
+        const mine = V.suggestions().slice(0, 6);
+        const hint = RAW.myself ? null : h('p', { class: 'au-empty' }, t('Link your account with your person in the family tree, and you see the tasks from your own lines here.'));
+        target.replaceChildren(...[
+          mine.length ? h('ol', { class: 'au-list' }, ...mine.map(s => V.row(s.task, { action: takeButton(s.task), why: V.whyForYou(s) }))) : null,
+          hint,
+          !mine.length && RAW.myself ? h('p', { class: 'au-empty' }, t('Nothing from your lines right now. All tasks are open to everyone.')) : null,
+        ].filter(Boolean));
+        return;
+      }
       const g = R.groups(RAW.tasks, RAW.me);
-      const list = box.dataset.kind === 'block'
-        ? [...g.mine, ...g.waiting.filter(task => task.user === RAW.me), ...g.free.slice(0, 3)]
-        : [...g.mine, ...g.free, ...g.others, ...g.waiting];
-      const empty = box.dataset.kind === 'block'
-        ? t('Nothing to do right now. Thank you!')
-        : t('No open task for this person.');
-      box.querySelector('.au-embed-list').replaceChildren(list.length
+      const list = [...g.mine, ...g.free, ...g.others, ...g.waiting];
+      target.replaceChildren(list.length
         ? h('ol', { class: 'au-list' }, ...list.map(task => V.row(task, { action: takeButton(task) })))
-        : h('p', { class: 'au-empty' }, empty));
+        : h('p', { class: 'au-empty' }, t('No open task for this person.')));
     }
     draw();
   }

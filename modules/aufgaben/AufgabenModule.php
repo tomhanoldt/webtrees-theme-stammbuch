@@ -36,11 +36,13 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Dokumente\DokumenteModule;
 use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
 use function array_filter;
+use function array_unique;
 use function array_values;
 use function bin2hex;
 use function max;
@@ -211,12 +213,17 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
             ]);
         }
 
+        // the documents (uploading, my documents) as the second tab, when the Dokumente module is there
+        $docs = $this->documents()?->panel($tree, $data['people'], $data['families']) ?? ['html' => '', 'css' => '', 'js' => []];
+
         return $this->viewResponse($this->name() . '::page', [
             'title' => $this->title(),
             'tree'  => $tree,
             'json'  => $this->json($data),
-            'css'   => $this->assetUrl('css/aufgaben.css'),
-            'js'    => $this->scripts(['js/page.js']),
+            'css'   => array_values(array_filter([$this->assetUrl('css/aufgaben.css'), $docs['css']])),
+            // each script once (both parts want tasks.js)
+            'js'    => array_values(array_unique([...$this->scripts([]), ...$docs['js'], $this->assetUrl('js/page.js')])),
+            'docs'  => $docs['html'],
         ]);
     }
 
@@ -370,7 +377,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
         return view($this->name() . '::block', [
             'title' => I18N::translate('What you can do for the family'),
             'all'   => route(static::class, ['tree' => $tree->name()]),
-            'json'  => $this->json($this->pageData($tree, false)),
+            // the whole tree: the suggestions follow the member's own lines
+            'json'  => $this->json($this->pageData($tree)),
             'css'   => $this->assetUrl('css/aufgaben.css'),
             'js'    => $this->scripts(['js/embed.js']),
         ]);
@@ -455,6 +463,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
                 'person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__']),
                 'task'   => route(self::TASK, ['tree' => $tree->name(), 'xref' => '__XREF__', 'task' => '__TASK__']),
                 'all'    => route(static::class, ['tree' => $tree->name()]),
+                // photo and certificate tasks offer to upload there (modules/dokumente)
+                'upload' => $this->documents()?->uploadUrl($tree, '__XREF__', '__TASK__') ?? '',
             ],
             'i18n'   => $this->scriptTranslations(),
             'lang'   => I18N::languageTag(),
@@ -482,7 +492,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
     }
 
     /**
-     * graph.js (names and family lines), tasks.js and the page's own script.
+     * kinship.js and graph.js (names, family lines, relationships), tasks.js
+     * and the page's own script.
      *
      * @param list<string> $own
      *
@@ -490,12 +501,19 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
      */
     private function scripts(array $own): array
     {
-        $out = [$this->stammbaum()->assetUrl('js/graph.js'), $this->assetUrl('js/tasks.js'), $this->assetUrl('js/view.js')];
+        $out = [$this->stammbaum()->assetUrl('lang/kinship.js'), $this->stammbaum()->assetUrl('js/graph.js'), $this->assetUrl('js/tasks.js'), $this->assetUrl('js/view.js')];
         foreach ($own as $file) {
             $out[] = $this->assetUrl($file);
         }
 
         return $out;
+    }
+
+    private function documents(): DokumenteModule|null
+    {
+        $module = Registry::container()->get(ModuleService::class)->findByName('_dokumente_');
+
+        return $module instanceof DokumenteModule ? $module : null;
     }
 
     private function stammbaum(): StammbaumModule

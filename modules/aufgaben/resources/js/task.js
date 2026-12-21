@@ -29,6 +29,10 @@
       task.due ? h('span', {}, t('by %s', task.due.text)) : null,
       task.cost ? h('span', {}, t('Costs: %s', task.cost)) : null,
     ].filter(Boolean);
+    // why this task is for the signed-in member, when it is
+    const mine = V.suggestions().find(s => s.task.record === task.record && s.task.id === task.id);
+    const why = mine && mine.reason !== 'taken' ? V.whyForYou(mine) : '';
+    $('au-why').textContent = why ? t('Why for you: %s', why) : '';
     $('au-meta').replaceChildren(...meta.flatMap((m, i) => (i ? [h('span', { class: 'au-dot', 'aria-hidden': 'true' }, '·'), m] : [m])));
   }
 
@@ -72,6 +76,10 @@
     if (RAW.canAct) {
       if (status === 'free') actions.push(button(t('I will do this'), () => run('take', {}, t('You have taken over this task.')), true));
       if (status === 'taken') actions.push(button(t('Sent, waiting for an answer'), () => run('sent', {}, t('Marked as sent.')), true));
+      // a photo or a certificate: upload it right here (the Dokumente page, for this task)
+      if (RAW.urls.upload && (task.cat === 'photo' || task.cat === 'certificate') && status !== 'done' && status !== 'failed') {
+        actions.push(h('a', { class: 'au-btn au-btn-quiet', href: RAW.urls.upload.replace('__XREF__', task.record).replace('__TASK__', task.id) }, t('Upload')));
+      }
       if (status === 'taken' || status === 'waiting') {
         actions.push(button(t('Done …'), () => openDone(), status === 'waiting'));
         actions.push(button(t('Not possible …'), () => openFail()));

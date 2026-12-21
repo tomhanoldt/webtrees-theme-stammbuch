@@ -12,7 +12,7 @@
 const T = require('../resources/js/tasks.js');
 
 // level-2 tags a task may have: ours and webtrees', GEDCOM-L's, and those the family writes
-const KNOWN = new Set(['_CAT', '_PRTY', 'DATE', 'NOTE', 'OBJE', '_COST', '_WT_USER', 'STAT', '_SENT', '_CDATE', 'DATA', '_FAIL', '_WAY',
+const KNOWN = new Set(['_CAT', '_PRTY', '_FOR', 'DATE', 'NOTE', 'OBJE', '_COST', '_WT_USER', 'STAT', '_SENT', '_CDATE', 'DATA', '_FAIL', '_WAY',
   'TYPE', 'DESC', '_RDATE', 'REPO', '_UID']);
 const MONTH = '(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)';
 const DATE = new RegExp(`^((ABT|BEF|AFT|EST|CAL) )?((\\d{1,2} )?${MONTH} )?\\d{3,4}$`);
@@ -41,8 +41,10 @@ function parse(text) {
 function tasks(text) {
   const lines = parse(text);
   const notes = new Map();
+  const persons = new Set();
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].level === 0 && lines[i].tag === 'NOTE' && lines[i].xref) notes.set(lines[i].xref, value(lines, i, 0));
+    if (lines[i].level === 0 && lines[i].tag === 'INDI' && lines[i].xref) persons.add(lines[i].xref.replace(/@/g, ''));
   }
   const out = [];
   let record = null;
@@ -50,7 +52,7 @@ function tasks(text) {
     const l = lines[i];
     if (l.level === 0) { record = ['INDI', 'FAM'].includes(l.tag) ? l.xref.replace(/@/g, '') : null; continue; }
     if (!record || l.level !== 1 || l.tag !== '_TODO') continue;
-    const task = { record, line: l.n, title: value(lines, i, 1).trim(), tags: [], note: '', noteRef: '' };
+    const task = { record, line: l.n, title: value(lines, i, 1).trim(), tags: [], note: '', noteRef: '', for: [], forBad: [], forMissing: [] };
     for (let j = i + 1; j < lines.length && lines[j].level > 1; j++) {
       if (lines[j].level !== 2) continue;
       const tag = lines[j].tag, v = value(lines, j, 2);
@@ -59,6 +61,12 @@ function tasks(text) {
       else if (tag === '_PRTY') task.priority = v.trim();
       else if (tag === 'STAT') task.stat = v.trim();
       else if (tag === 'DATE') task.date = v.trim();
+      else if (tag === '_FOR') {
+        const m = /^@([^@\s]+)@$/.exec(v.trim());
+        if (!m) task.forBad.push(v.trim());
+        else if (!persons.has(m[1])) task.forMissing.push(m[1]);
+        else task.for.push(m[1]);
+      }
       else if (tag === 'NOTE') {
         if (/^@[^@]+@$/.test(v.trim())) { task.noteRef = v.trim(); task.note = notes.get(v.trim()) ?? null; } else task.note = v;
       }
@@ -80,6 +88,8 @@ function check(text) {
     if (t.priority !== undefined && !/^[0-8]$/.test(t.priority)) add('error', `_PRTY "${t.priority}" is not a number from 0 to 8`);
     if (t.stat !== undefined && !['open', 'completed'].includes(t.stat)) add('error', `STAT "${t.stat}" is not open or completed`);
     if (t.date !== undefined && !DATE.test(t.date)) add('warning', `DATE "${t.date}" is not a GEDCOM date`);
+    for (const v of t.forBad) add('error', `_FOR "${v}" is not a person like @I12@`);
+    for (const x of t.forMissing) add('error', `_FOR @${x}@ is no person in this file`);
     for (const tag of t.tags) {
       if (tag === '_RESULT') add('warning', 'unknown tag _RESULT (the result goes into DATA)');
       else if (!KNOWN.has(tag)) add('warning', `unknown tag ${tag}`);
