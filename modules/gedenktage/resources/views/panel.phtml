@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+
+/**
+ * The anniversaries as a part of another page (the People page's tab): the
+ * outline resources/js/gedenktage.js fills, and its data.
+ *
+ * @var string $json already escaped for a script element
+ */
+
+?>
+
+<div class="gt gt-embedded" id="gt">
+    <p class="gt-lead" id="gt-lead"></p>
+
+    <div class="gt-filters">
+        <div class="gt-chips" role="group" aria-label="<?= e(I18N::translate('Occasion')) ?>" id="gt-kinds"></div>
+        <div class="gt-chips" role="group" aria-label="<?= e(I18N::translate('Period')) ?>" id="gt-range"></div>
+    </div>
+
+    <div id="gt-list"></div>
+</div>
+
+<script id="gt-data" type="application/json"><?= $json ?></script>

@@ -106,7 +106,7 @@
     try {
       const u = new URL(location.href);
       if (state.text) u.searchParams.set('q', state.text); else u.searchParams.delete('q');
-      history.replaceState(null, '', u.pathname + u.search);
+      history.replaceState(null, '', u.pathname + u.search + u.hash); // the tab (#gedenktage) stays
     } catch (e) { /* previews may forbid it */ }
   }
 
@@ -138,15 +138,21 @@
 
   /* ---------- tabs (WAI-ARIA: arrow keys move between them) ---------- */
 
-  const tabs = [$('pz-tab-people'), $('pz-tab-media')];
-  function select(tab) {
+  // People, Pictures and (with the Gedenktage module) Anniversaries; the
+  // address keeps the tab (#bilder, #gedenktage), so links and reloads land there
+  const tabs = [$('pz-tab-people'), $('pz-tab-media'), $('pz-tab-days')].filter(Boolean);
+  const HASH = { 'pz-tab-people': '', 'pz-tab-media': '#bilder', 'pz-tab-days': '#gedenktage' };
+  function select(tab, remember = true) {
     for (const t of tabs) {
       const on = t === tab;
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
       $(t.getAttribute('aria-controls')).hidden = !on;
     }
+    if (remember) history.replaceState(null, '', location.pathname + location.search + HASH[tab.id]);
   }
+  const start = tabs.find(tb => HASH[tb.id] && HASH[tb.id] === location.hash);
+  if (start) select(start, false);
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => select(t));
     t.addEventListener('keydown', e => {

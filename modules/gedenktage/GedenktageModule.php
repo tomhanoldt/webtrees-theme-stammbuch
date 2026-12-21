@@ -19,6 +19,7 @@ use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
+use Personen\PersonenModule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -28,7 +29,9 @@ use Stammbaum\StammbaumModule;
 use Zahlen\ZahlenModule;
 
 use function json_encode;
+use function redirect;
 use function route;
+use function view;
 
 /**
  * Gedenktage: the coming birthdays, wedding days and days of death for a
@@ -84,9 +87,53 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
         return 4;
     }
 
+    /**
+     * No menu entry of its own: the anniversaries are a tab of the People
+     * page (modules/personen), see panel(). Without that module, the menu
+     * leads to the page of their own.
+     */
     public function getMenu(Tree $tree): Menu|null
     {
-        return new Menu($this->title(), route(static::class, ['tree' => $tree->name()]), 'menu-calendar');
+        return $this->personen() === null ? new Menu($this->title(), route(static::class, ['tree' => $tree->name()]), 'menu-calendar') : null;
+    }
+
+    /**
+     * The anniversaries as a part of another page: the outline, its data
+     * (the people and families the page already has) and the scripts. The
+     * page puts `html` where they belong and loads `css` and `js`.
+     *
+     * @param list<array<string,mixed>> $people
+     * @param list<array<string,mixed>> $families
+     *
+     * @return array{html: string, css: string, js: list<string>}
+     */
+    public function panel(Tree $tree, array $people, array $families): array
+    {
+        $zahlen = Registry::container()->get(ModuleService::class)->findByName('_zahlen_');
+        if (!$zahlen instanceof ZahlenModule) {
+            return ['html' => '', 'css' => '', 'js' => []];
+        }
+        $data = [
+            'people'   => $people,
+            'families' => $families,
+            'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
+            'i18n'     => $this->scriptTranslations(),
+            'lang'     => I18N::languageTag(),
+        ];
+
+        return [
+            'html' => view($this->name() . '::panel', ['json' => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]),
+            'css'  => $this->assetUrl('css/gedenktage.css'),
+            'js'   => [$zahlen->assetUrl('js/stats.js'), $this->assetUrl('js/gedenktage.js')],
+        ];
+    }
+
+    /** The People page, when it is there: the anniversaries live in its tab. */
+    private function personen(): PersonenModule|null
+    {
+        $module = Registry::container()->get(ModuleService::class)->findByName('_personen_');
+
+        return $module instanceof PersonenModule ? $module : null;
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -95,6 +142,11 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
         $user = Validator::attributes($request)->user();
 
         Auth::checkComponentAccess($this, ModuleMenuInterface::class, $tree, $user);
+
+        // the anniversaries are a tab of the People page now; old links lead there
+        if ($this->personen() !== null) {
+            return redirect(route(PersonenModule::class, ['tree' => $tree->name()]) . '#gedenktage');
+        }
 
         $modules   = Registry::container()->get(ModuleService::class);
         $stammbaum = $modules->findByName('_stammbaum_');
