@@ -210,6 +210,46 @@
     return g;
   }
 
+  // A time ruler above the map, in the gap under the page's menu, moving with
+  // the map: a tick every ten years, the fifties bigger, the centuries
+  // labelled, with a faint line down the map. The columns are generations,
+  // not years: their median birth years (G.columnYears) pin the ruler,
+  // G.timeRuler fills in between. For orientation, not as data. In full
+  // screen the ruler moves into the map, under the toolbar.
+  let YEARS = G.columnYears(net, A.gen, { step: 1 });
+  const rulerSvg = $('lupe-ruler');
+  const RULER_H = 30, RULER_BASE = 27;
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement === rootEl) stage.append(rulerSvg); else rootEl.before(rulerSvg);
+    rulerSvg.classList.toggle('is-inside', document.fullscreenElement === rootEl);
+  });
+  function yearMarks(w, hgt) {
+    const lines = sv('g', { 'aria-hidden': 'true' });
+    const ruler = [];
+    // where the map starts inside the ruler (the person column is left of it)
+    const shift = stage.getBoundingClientRect().left - rulerSvg.getBoundingClientRect().left;
+    const ticks = G.timeRuler([...YEARS].map(([c, year]) => ({ year, x: view({ x: c * COL_X, y: cam.y }, w, hgt).x })))
+      .filter(tk => tk.x > 8 && tk.x < w - 8);
+    if (ticks.length) {
+      const X = x => (x + shift).toFixed(1);
+      ruler.push(sv('line', { class: 'lupe-ruler-base', x1: X(ticks[0].x), x2: X(ticks[ticks.length - 1].x), y1: RULER_BASE, y2: RULER_BASE }));
+      const LEN = { minor: 4, mid: 7, major: 11 };
+      let lastLabel = -Infinity;
+      for (const tk of ticks) {
+        ruler.push(sv('line', { class: `lupe-ruler-tick lupe-ruler-${tk.kind}`, x1: X(tk.x), x2: X(tk.x), y1: RULER_BASE, y2: RULER_BASE - LEN[tk.kind] }));
+        // centuries always labelled, fifties when there is room
+        if (tk.kind !== 'minor' && tk.x - lastLabel >= (tk.kind === 'major' ? 44 : 70)) {
+          ruler.push(sv('text', { class: `lupe-year lupe-year-${tk.kind}`, x: X(tk.x + 4), y: RULER_BASE - 9, 'text-anchor': 'start' }, String(tk.year)));
+          lastLabel = tk.x;
+        }
+        if (tk.kind === 'major') lines.append(sv('line', { class: 'lupe-year-line', x1: tk.x.toFixed(1), x2: tk.x.toFixed(1), y1: 0, y2: hgt }));
+      }
+    }
+    rulerSvg.setAttribute('height', RULER_H);
+    rulerSvg.replaceChildren(...ruler);
+    return lines;
+  }
+
   let lanesMoving = false;
   function render() {
     lanesMoving = false;
@@ -378,7 +418,8 @@
       nodes.append(g);
     }
 
-    world.replaceChildren(cold, hot, dots, nodes);
+    // the centuries' lines behind everything
+    world.replaceChildren(yearMarks(w, hgt), cold, hot, dots, nodes);
     placePopover(P, w, hgt);
     if (lanesMoving) scheduleRender();
   }
@@ -612,6 +653,7 @@
     net = netFor(anchor);
     relCache.clear();
     A = G.analyse(net, anchor);
+    YEARS = G.columnYears(net, A.gen, { step: 1 });
     FAMS = famsOf(net);
     popFor = null;
     restAt(G.layout(net, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor }));
