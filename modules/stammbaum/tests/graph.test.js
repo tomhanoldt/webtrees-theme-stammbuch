@@ -856,3 +856,30 @@ test('kinship.yours: a relationship as "your ...", with the right word for her a
   assert.equal(K.yours('great-grandmother', 'F', 'en-GB'), 'your great-grandmother');
   assert.equal(K.yours('Tante', 'F', 'fr'), 'your Tante', 'any other language: English');
 });
+
+test('who is on the map: the direct line, with its brothers and sisters, and the rest faint around it', () => {
+  // sideBranches: ME with parents, grandparents, a brother, an aunt (TA) with family, in-laws
+  const model = sideBranches();
+  const line = G.directLine(model, 'ME');
+  const everyone = [...model.people.keys()].sort();
+  // ME's sister SI and half-brother HB (the father's other family), the father's sister TA;
+  // not their partners or children, and nobody from the partner's side
+  const sibs = ['HB', 'SI', 'TA'];
+
+  const alone = G.scope(model, 'ME', { siblings: false, surround: false });
+  assert.deepEqual([...alone.net.people.keys()].sort(), [...line].sort(), 'only the direct line');
+  assert.equal(alone.around.size, 0);
+
+  const withSibs = G.scope(model, 'ME', { siblings: true, surround: false });
+  assert.deepEqual([...withSibs.net.people.keys()].sort(), [...line, ...sibs].sort(), 'the line and its brothers and sisters, nobody else');
+  assert.equal(withSibs.around.size, 0);
+
+  const around = G.scope(model, 'ME', { siblings: false, surround: true });
+  assert.deepEqual([...around.net.people.keys()].sort(), everyone, 'everyone is on the map');
+  assert.deepEqual([...around.around].sort(), everyone.filter(id => !line.has(id)), 'faint: all but the direct line');
+
+  const both = G.scope(model, 'ME', { siblings: true, surround: true });
+  assert.deepEqual([...both.net.people.keys()].sort(), everyone);
+  assert.deepEqual([...both.around].sort(), everyone.filter(id => !line.has(id) && !sibs.includes(id)), 'the brothers and sisters are not faint');
+  assert.ok([...line].every(id => !both.around.has(id)), 'nobody of the direct line is ever faint');
+});

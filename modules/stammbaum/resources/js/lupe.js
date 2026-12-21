@@ -71,21 +71,15 @@
 
   const START = RAW.anchor;
   let anchor = START;
-  // The siblings switch: off, the map shows only the anchor's direct line
-  // with partners (G.directLine); `net` is the part of the family on the map.
-  let siblings = store.get('lupe.siblings') !== '0';
-  // The surroundings switch (only with siblings off): the rest of the family
-  // stays on the map, faint, so the anchor's line is clear and one still
-  // sees how the family goes on around it (AROUND: the faint ones).
+  // Two switches, both off at the start: a first look shows the anchor's direct
+  // line with partners alone, which is the clearest. "Siblings" adds the
+  // brothers and sisters of the anchor and of each ancestor; "surroundings"
+  // keeps everyone else on the map, faint (AROUND), so one sees how the family
+  // goes on around the line. `net` is the part of the family on the map.
+  let siblings = store.get('lupe.siblings') === '1';
   let surround = store.get('lupe.surround') === '1';
-  const netFor = id => siblings || surround ? model : G.restrict(model, G.directLine(model, id));
-  const aroundFor = id => {
-    if (siblings || !surround) return new Set();
-    const line = G.directLine(model, id);
-    return new Set([...model.people.keys()].filter(x => !line.has(x)));
-  };
-  let AROUND = aroundFor(anchor);
-  let net = netFor(anchor);
+  // who is on the map and who of them is faint (G.scope, tested)
+  let { net, around: AROUND } = G.scope(model, anchor, { siblings, surround });
   let A = G.analyse(net, anchor);
   // Rest positions: the layout around the anchor, computed once per anchor.
   // The physics below lets everybody drift from there, never jump.
@@ -661,8 +655,7 @@
 
   // Everything measured from the anchor, after it or the siblings switch changed.
   function rebuild() {
-    net = netFor(anchor);
-    AROUND = aroundFor(anchor);
+    ({ net, around: AROUND } = G.scope(model, anchor, { siblings, surround }));
     relCache.clear();
     A = G.analyse(net, anchor);
     YEARS = G.columnYears(net, A.gen, { step: 1 });
@@ -1108,21 +1101,18 @@
   $('lupe-zoom-out').addEventListener('click', () => zoomBy(1.4));
 
   const siblingsBtn = $('lupe-siblings'), aroundBtn = $('lupe-around');
-  // the surroundings only mean something while the siblings are off
-  const syncAround = () => { aroundBtn.hidden = siblings; aroundBtn.setAttribute('aria-pressed', String(surround)); };
   siblingsBtn.setAttribute('aria-pressed', String(siblings));
-  syncAround();
+  aroundBtn.setAttribute('aria-pressed', String(surround));
   siblingsBtn.addEventListener('click', () => {
     siblings = !siblings;
     siblingsBtn.setAttribute('aria-pressed', String(siblings));
     store.set('lupe.siblings', siblings ? '1' : '0');
-    syncAround();
     rebuild();
   });
   aroundBtn.addEventListener('click', () => {
     surround = !surround;
+    aroundBtn.setAttribute('aria-pressed', String(surround));
     store.set('lupe.surround', surround ? '1' : '0');
-    syncAround();
     rebuild();
   });
 

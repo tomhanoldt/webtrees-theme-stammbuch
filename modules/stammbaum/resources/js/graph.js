@@ -183,6 +183,31 @@
     return keep;
   }
 
+  /**
+   * Who is on the map for an anchor, by the two switches, which do not depend on each other:
+   * `net` is the part of the family that is laid out, `around` the people on it drawn faint.
+   *   siblings   the brothers and sisters (half ones too) of the anchor and of each ancestor join
+   *              the direct line, without their own families
+   *   surround   everyone else is on the map as well, faint
+   */
+  function scope(model, rootId, { siblings, surround }) {
+    const shown = directLine(model, rootId);
+    if (siblings) {
+      const kin = lineage(model, rootId);
+      for (const id of [...shown]) {
+        if (kin.get(id) === 'descendant' || !kin.has(id) || kin.get(id) === 'other') continue;
+        const born = model.families.get(model.people.get(id)?.famc);
+        for (const parent of born ? [born.husband, born.wife] : []) {
+          for (const f of model.people.get(parent)?.fams || []) {
+            for (const child of model.families.get(f)?.children || []) if (model.people.has(child)) shown.add(child);
+          }
+        }
+      }
+    }
+    if (!surround) return { net: restrict(model, shown), around: new Set() };
+    return { net: model, around: new Set([...model.people.keys()].filter(id => !shown.has(id))) };
+  }
+
   // The same model reduced to the people in `keep`: families lose the slots
   // of everyone else (and go when nobody is left), links between kept people stay.
   function restrict(model, keep) {
@@ -1121,7 +1146,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, directLine, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });
