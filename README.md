@@ -6,7 +6,7 @@ while you type or click, and a family tree you can zoom like a map.
 
 *Stammbuch* is the old German word for a family book.
 
-![The family tree: lens and tree view, selecting someone, hiding the side branches](docs/screenshots/stammbaum.gif)
+![The family tree: the lens glides over the family while the map rearranges itself, then the tree view: select someone, hide and show the side branches](docs/screenshots/stammbaum.gif)
 
 | Tree | Lens |
 |---|---|
