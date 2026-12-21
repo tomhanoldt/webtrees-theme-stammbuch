@@ -138,10 +138,10 @@
 
   /* ---------- tabs (WAI-ARIA: arrow keys move between them) ---------- */
 
-  // People, Pictures and (with the Gedenktage module) Anniversaries; the
-  // address keeps the tab (#bilder, #gedenktage), so links and reloads land there
-  const tabs = [$('pz-tab-people'), $('pz-tab-media'), $('pz-tab-days')].filter(Boolean);
-  const HASH = { 'pz-tab-people': '', 'pz-tab-media': '#bilder', 'pz-tab-days': '#gedenktage' };
+  // People, Pictures and (with their modules) Anniversaries and Statistics; the address
+  // keeps the tab (#bilder, #gedenktage, #statistik), so links and reloads land there
+  const tabs = [$('pz-tab-people'), $('pz-tab-media'), $('pz-tab-days'), $('pz-tab-stats')].filter(Boolean);
+  const HASH = { 'pz-tab-people': '', 'pz-tab-media': '#bilder', 'pz-tab-days': '#gedenktage', 'pz-tab-stats': '#statistik' };
   function select(tab, remember = true) {
     for (const t of tabs) {
       const on = t === tab;

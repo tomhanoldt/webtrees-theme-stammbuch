@@ -32,8 +32,10 @@ use Gedenktage\GedenktageModule;
 use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
+use Zahlen\ZahlenModule;
 
 use function array_filter;
+use function array_unique;
 use function array_values;
 use function e;
 use function json_encode;
@@ -200,11 +202,11 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             throw new HttpNotFoundException(I18N::translate('The People page needs the Stammbaum module.'));
         }
 
-        $data = (new GraphExtractor($tree))->extract();
-        $data = [
-            'people'   => $data['people'],
-            'families' => $data['families'],
-            'media'    => $data['media'],
+        $extract = (new GraphExtractor($tree))->extract();
+        $data    = [
+            'people'   => $extract['people'],
+            'families' => $extract['families'],
+            'media'    => $extract['media'],
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
             'i18n'     => $this->scriptTranslations(),
             'lang'     => I18N::languageTag(),
@@ -214,13 +216,19 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         $gedenktage = Registry::container()->get(ModuleService::class)->findByName('_gedenktage_');
         $days       = $gedenktage instanceof GedenktageModule ? $gedenktage->panel($tree, $data['people'], $data['families']) : ['html' => '', 'css' => '', 'js' => []];
 
+        // the statistics as the fourth tab, when the Zahlen module is there
+        $zahlen = Registry::container()->get(ModuleService::class)->findByName('_zahlen_');
+        $stats  = $zahlen instanceof ZahlenModule ? $zahlen->panel($tree, $extract) : ['html' => '', 'css' => '', 'js' => []];
+
         return $this->viewResponse($this->name() . '::page', [
             'title' => $this->title(),
             'tree'  => $tree,
             'json'  => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            'css'   => array_values(array_filter([$this->assetUrl('css/personen.css'), $days['css']])),
-            'js'    => [$stammbaum->assetUrl('js/graph.js'), ...$days['js'], $this->assetUrl('js/personen.js')],
+            'css'   => array_values(array_filter([$this->assetUrl('css/personen.css'), $days['css'], $stats['css']])),
+            // each script once: the tabs share graph.js and stats.js
+            'js'    => array_values(array_unique([$stammbaum->assetUrl('js/graph.js'), ...$days['js'], ...$stats['js'], $this->assetUrl('js/personen.js')])),
             'days'  => $days['html'],
+            'stats' => $stats['html'],
         ]);
     }
 }

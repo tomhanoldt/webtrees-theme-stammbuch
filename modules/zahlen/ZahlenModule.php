@@ -24,6 +24,7 @@ use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
+use Personen\PersonenModule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -32,6 +33,7 @@ use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
 
 use function json_encode;
+use function redirect;
 use function route;
 use function view;
 
@@ -96,9 +98,50 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
         return 7;
     }
 
+    /**
+     * No menu entry of its own: the statistics are a tab of the People page
+     * (modules/personen), see panel(). Without that module, the menu leads to
+     * the page of their own.
+     */
     public function getMenu(Tree $tree): Menu|null
     {
-        return new Menu($this->title(), route(static::class, ['tree' => $tree->name()]), 'menu-report');
+        return $this->personen() === null ? new Menu($this->title(), route(static::class, ['tree' => $tree->name()]), 'menu-report') : null;
+    }
+
+    /** The People page, when it is there: the statistics live in its tab. */
+    private function personen(): PersonenModule|null
+    {
+        $module = Registry::container()->get(ModuleService::class)->findByName('_personen_');
+
+        return $module instanceof PersonenModule ? $module : null;
+    }
+
+    /** Where the statistics are: the People page's tab, or the page of their own. */
+    public function pageUrl(Tree $tree): string
+    {
+        return $this->personen() !== null
+            ? route(PersonenModule::class, ['tree' => $tree->name()]) . '#statistik'
+            : route(static::class, ['tree' => $tree->name()]);
+    }
+
+    /**
+     * The statistics as a part of another page: the outline, its data (what
+     * the page already read from the tree) and the scripts. The page puts
+     * `html` where it belongs and loads `css` and `js`.
+     *
+     * @param array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: mixed} $extract
+     *
+     * @return array{html: string, css: string, js: list<string>}
+     */
+    public function panel(Tree $tree, array $extract): array
+    {
+        $assets = $this->assets($this->stammbaum(), $tree, $extract);
+
+        return [
+            'html' => view($this->name() . '::panel', ['title' => '', 'json' => $assets['json']]),
+            'css'  => $assets['css'],
+            'js'   => $assets['js'],
+        ];
     }
 
     public function chartMenuClass(): string
@@ -125,7 +168,12 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
 
         Auth::checkComponentAccess($this, ModuleChartInterface::class, $tree, $user);
 
-        return $this->viewResponse($this->name() . '::page', ['title' => $this->title(), 'tree' => $tree] + $this->assets($this->stammbaum(), $tree));
+        // the statistics are a tab of the People page now; old links lead there
+        if ($this->personen() !== null) {
+            return redirect($this->pageUrl($tree));
+        }
+
+        return $this->viewResponse($this->name() . '::page', ['title' => $this->title(), 'tree' => $tree, 'panel' => $this->name() . '::panel'] + $this->assets($this->stammbaum(), $tree));
     }
 
     public function isTreeBlock(): bool
@@ -138,7 +186,7 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
         $stammbaum = $this->stammbaum();
 
         return view($this->name() . '::home', [
-            'zahlenUrl' => route(static::class, ['tree' => $tree->name()]),
+            'zahlenUrl' => $this->pageUrl($tree),
             'treeUrl'   => $stammbaum->chartUrl($tree->significantIndividual(Auth::user())),
         ] + $this->assets($stammbaum, $tree));
     }
@@ -157,11 +205,13 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
      * The data and scripts both views need. graph.js comes from the Stammbaum
      * for the name list of the person search.
      *
+     * @param array<string,mixed>|null $extract what GraphExtractor read, when the page already has it
+     *
      * @return array{json: string, css: string, js: list<string>}
      */
-    private function assets(StammbaumModule $stammbaum, Tree $tree): array
+    private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null): array
     {
-        $data = (new GraphExtractor($tree))->extract();
+        $data = $extract ?? (new GraphExtractor($tree))->extract();
         $data = [
             'people'   => $data['people'],
             'families' => $data['families'],

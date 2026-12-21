@@ -44,6 +44,7 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
 | Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
+| Default language | tree setting `LANGUAGE` | `de` (2026-12-21, was `en-US`): `php index.php tree-setting familie LANGUAGE de`. It is what a visitor gets whose browser asks for none of the active languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All 36 language modules stay enabled |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
 
