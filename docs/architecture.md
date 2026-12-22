@@ -150,8 +150,9 @@ also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to
 Shows the stories the research repo writes (format and rules: `docs/operations.md`, "Geschichten").
 `tools/geschichten.js` checks a stories folder and copies it; the Makefile swaps it in.
 `Stories.php` (plain PHP, tested) reads `data/geschichten/geschichten.json` and narrows it to what
-one member may see (`heads()`: finished stories, none whose main person is protected, protected
-people at the side left out, related stories only those the member sees too); `StoryHtml.php` (plain PHP, tested) makes a story's text safe: it
+one member may see (`heads()`: finished stories, none with a protected person at its centre or
+beside it, protected people who are only mentioned left out, related stories only those the
+member sees too); `StoryHtml.php` (plain PHP, tested) makes a story's text safe: it
 parses it as a browser does (PHP's HTML5 parser), keeps only the tags and attributes of prose,
 rewrites pictures to the module's own route, prefixes ids, turns `@I21@` into names and links and
 `G:<schluessel>` into a link to that story (or into plain words, when the member may not read it).

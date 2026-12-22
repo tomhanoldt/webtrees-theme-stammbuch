@@ -140,7 +140,7 @@ i18n-check: ## List module texts that clash with webtrees' own German translatio
 # The stories (docs/operations.md, "Geschichten"): the research repo writes a folder with all of them
 # and calls geschichten-import; the tool (modules/geschichten/tools/geschichten.js) checks it and
 # copies it, then the new folder takes the old one's place in one step. No versions.
-GESCHICHTEN_RUN = docker run --rm -v "$(CURDIR)/modules/geschichten/tools:/tool:ro" -v "$(DIR):/in:ro"
+GESCHICHTEN_RUN = docker run --rm --network none -v "$(CURDIR)/modules/geschichten/tools:/tool:ro" -v "$(DIR):/in:ro"
 
 .PHONY: geschichten-check
 geschichten-check: ## Check a stories folder without loading it: make geschichten-check DIR=/abs/stories-folder

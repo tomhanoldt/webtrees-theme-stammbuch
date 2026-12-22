@@ -210,13 +210,17 @@ function check(dir) {
   return { errors, stories };
 }
 
-// Copies a checked folder into the empty folder `out` and returns how many stories it holds.
+// Copies a folder into the empty folder `out` and returns how many stories it holds. The copy
+// is what gets checked, so what was checked is what is there; a copy that fails is taken away.
 function importAll(dir, out) {
-  const { errors, stories } = check(dir);
-  if (errors.length) throw new Error(errors.join('\n'));
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty.`);
   fs.mkdirSync(out, { recursive: true });
-  fs.cpSync(dir, out, { recursive: true });
+  fs.cpSync(dir, out, { recursive: true, verbatimSymlinks: true });
+  const { errors, stories } = check(out);
+  if (errors.length) {
+    for (const entry of fs.readdirSync(out)) fs.rmSync(path.join(out, entry), { recursive: true, force: true });
+    throw new Error(errors.join('\n'));
+  }
   return stories.length;
 }
 

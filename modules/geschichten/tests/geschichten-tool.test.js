@@ -188,6 +188,14 @@ test('import copies a checked folder into an empty one and refuses a broken one'
   assert.throws(() => T.importAll(folder(good()), out), /not empty/);
 });
 
+test('import checks what it copied, not what it was shown: a link in the folder ends the import with nothing written', () => {
+  const dir = folder(good());
+  fs.symlinkSync('/etc/hostname', path.join(dir, 'texte', 'die-muehle-2.html'));
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'geschichten-out-'));
+  assert.throws(() => T.importAll(dir, out), /symlink/);
+  assert.deepEqual(fs.readdirSync(out), []);
+});
+
 test('the demo stories pass the check', () => {
   assert.deepEqual(T.check(path.join(__dirname, 'demo-geschichten')).errors, []);
 });

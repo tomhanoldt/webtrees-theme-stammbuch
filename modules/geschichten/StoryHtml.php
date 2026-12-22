@@ -18,7 +18,6 @@ use function implode;
 use function in_array;
 use function iterator_to_array;
 use function preg_match;
-use function preg_match_all;
 use function preg_split;
 use function substr;
 use function trim;
@@ -113,9 +112,14 @@ final class StoryHtml
      */
     public static function terms(string $clean): array
     {
-        preg_match_all('/ data-term="([a-z0-9-]+)"/', $clean, $m);
+        // read as the page will read it: a text that merely says data-term="..." marks nothing
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><html><body>' . $clean . '</body></html>', LIBXML_NOERROR, 'UTF-8');
+        $terms    = [];
+        foreach ($document->querySelectorAll('a.' . self::TERM_CLASS . '[data-term]') as $word) {
+            $terms[] = (string) $word->getAttribute('data-term');
+        }
 
-        return array_values(array_unique($m[1]));
+        return array_values(array_unique($terms));
     }
 
     private static function walk(Node $parent, callable $picture, callable $story, callable $term): void

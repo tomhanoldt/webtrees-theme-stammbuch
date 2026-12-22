@@ -319,14 +319,25 @@ So `varianten` should hold the forms that occur in the tree's occupations.
 ### Who sees what (signed-in members only)
 
 - Every member reads every story with `status` `fertig`; managers also see drafts and outdated
-  ones, labelled.
-- A story with a main person (`haupt`) the member may not see is, for that member, not there:
-  not in the index, not as a page, and its pictures are not served. The tree's privacy rules
-  decide, also for managers.
-- Protected people at the side (`neben`, `genannt`) are left out of the lists, with the links
-  (`kanten`) that lead to them. The text itself is the research repo's: it must not tell what the
-  tree protects.
-- Pictures come only from `bilder/` and only when a story the member may read shows them.
+  ones, labelled, and the research state (`stand`).
+- The access level an administrator sets for the menu entry "Geschichten" (control panel,
+  modules, menus) holds for every way to the stories: the pages, the pictures, the lexicon, and
+  what the tree, a person, a family, a place and an occupation show of them.
+- A story is, for a member, not there when the member may not see someone it is about (`haupt`)
+  or someone who is part of what it tells (`neben`): not in the index, not as a page, not as
+  something to read on with, and its pictures are not served. The tree's privacy rules decide,
+  also for managers. The same holds when an entry of `personen` cannot be read (the check
+  refuses such a folder; this is the second lock).
+- Protected people who are only mentioned (`genannt`) are left out of the lists, with the links
+  (`kanten`) that lead to protected people. The text itself is the research repo's: it must not
+  tell what the tree protects (`@I21@` in a text becomes the name webtrees gives, a name written
+  out stays as written).
+- Pictures come only from `bilder/` and only when a story the member may read shows them, or a
+  word of the lexicon. A member's browser keeps a picture for an hour.
+- What comes from the research repo is treated as text that may contain anything: the texts go
+  through `StoryHtml` (an allow-list of tags and attributes), every other field reaches the page
+  as text, never as HTML (`make test` holds the scripts to that). The import checks the copy it
+  made, not the folder it was shown, follows no links, and runs without network.
 
 `modules/geschichten/tests/demo-geschichten/` holds nine stories in this format about the made-up
 family of `docs/screenshots/`: the tests check them, and they are the stories to look at the

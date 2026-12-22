@@ -68,12 +68,35 @@ check('heads: a story about someone the member may not see is not there at all',
     same([], $keys(Stories::heads([$story()], $without, true)), 'for managers too: the tree decides, not the role');
 });
 
-check('heads: protected people at the side are left out, with the links that lead to them', function () use ($story, $everyone): void {
+check('heads: protected people who are only mentioned are left out, with the links that lead to protected people', function () use ($story, $everyone): void {
     $without = $everyone;
-    unset($without['I22'], $without['I16']);
+    unset($without['I25'], $without['I16']);
     $head = Stories::heads([$story()], $without, false)[0];
-    same([['id' => 'I21', 'rolle' => 'haupt'], ['id' => 'I25', 'rolle' => 'genannt']], $head['personen']);
-    same([], $head['kanten']);
+    same([['id' => 'I21', 'rolle' => 'haupt'], ['id' => 'I22', 'rolle' => 'neben']], $head['personen']);
+    same(['I21=I22'], $head['kanten']);
+});
+
+check('heads: a story with someone beside the main person whom the member may not see is not there either', function () use ($story, $everyone, $keys): void {
+    $without = $everyone;
+    unset($without['I22']);
+    same([], $keys(Stories::heads([$story()], $without, false)), 'I22 is "neben": part of what the story tells');
+    unset($everyone['I25']);
+    same(['die-muehle'], $keys(Stories::heads([$story()], $everyone, false)), 'someone only mentioned is left out, the story stays');
+});
+
+check('heads: a person entry that cannot be read counts as someone the member may not see', function () use ($story, $everyone, $keys): void {
+    same([], $keys(Stories::heads([$story(['personen' => [['id' => 'I21', 'rolle' => 'Haupt']]])], $everyone, false)), 'a role that is none');
+    same([], $keys(Stories::heads([$story(['personen' => [['id' => 21, 'rolle' => 'haupt']]])], $everyone, false)), 'an id that is none');
+    same([], $keys(Stories::heads([$story(['personen' => ['I21']])], $everyone, false)), 'no entry at all');
+});
+
+check('heads: the research state is for managers; a key ends where it ends', function () use ($story, $everyone, $keys): void {
+    same('', Stories::heads([$story()], $everyone, false)[0]['stand']);
+    same('abc1234', Stories::heads([$story()], $everyone, true)[0]['stand']);
+    same([], $keys(Stories::heads([$story(['schluessel' => "die-muehle\n"])], $everyone, false)), 'no line break after it');
+    same(null, Stories::heads([$story(['bild' => ['datei' => "bilder/brief.png\n"]])], $everyone, false)[0]['bild']);
+    same(0, preg_match(Stories::PICTURE, "bilder/a\0.png"), 'no control characters in a file name: the file system would refuse to be asked');
+    same(1, preg_match(Stories::PICTURE, 'bilder/Brief März 1926 (Seite 1).jpeg'));
 });
 
 check('heads: entries that could not be a story are skipped, missing fields get quiet defaults', function () use ($story, $keys): void {
@@ -158,6 +181,18 @@ check('explain: the words of a short text (an occupation) that the lexicon expla
     same([['text' => 'Bäcker (K+B.)', 'key' => '']], Stories::explain('Bäcker (K+B.)', $words));
     same([], Stories::explain('', $words));
     same([['text' => 'Bäcker', 'key' => '']], Stories::explain('Bäcker', []));
+});
+
+check('explain: an old long s reads as an s, and a lexicon of thousands of words is no trouble', function (): void {
+    $words = Stories::lexicon([['schluessel' => 'schmied', 'begriff' => 'Schmied', 'text' => '<p>x</p>'], ['schluessel' => 'kossaeth', 'begriff' => 'Kossäth', 'text' => '<p>x</p>']], [], []);
+    same([['text' => "\u{017F}chmied", 'key' => 'schmied']], Stories::explain("\u{017F}chmied", $words));
+    same([['text' => "Ko\u{017F}\u{017F}äth", 'key' => 'kossaeth'], ['text' => ' und Bauer', 'key' => '']], Stories::explain("Ko\u{017F}\u{017F}äth und Bauer", $words));
+    $many = [];
+    for ($i = 0; $i < 3000; $i++) {
+        $many[] = ['schluessel' => 'wort-' . $i, 'begriff' => 'Handwerksmeisterberuf' . $i, 'varianten' => ['Handwerksmeisterberufin' . $i], 'text' => '<p>x</p>'];
+    }
+    $many[] = ['schluessel' => 'schmied', 'begriff' => 'Schmied', 'text' => '<p>x</p>'];
+    same([['text' => 'Schmied', 'key' => 'schmied'], ['text' => ' in Eichental', 'key' => '']], Stories::explain('Schmied in Eichental', Stories::lexicon($many, [], [])));
 });
 
 check('read: any of the folder\'s lists by its file name', function (): void {
@@ -277,6 +312,12 @@ check('text: the words a cleaned text explains, each once, in the order they com
     $text = $clean('<p><a href="L:vollspaenner">Vollspänner</a>, <a href="L:halbspaenner">Halbspänner</a>, noch ein <a href="L:vollspaenner">Vollspänner</a>.</p>');
     same(['vollspaenner'], StoryHtml::terms($text));
     same([], StoryHtml::terms('<p>Nichts.</p>'));
+});
+
+check('text: only the cleaner marks a word; what a text merely says does not', function () use ($clean): void {
+    same([], StoryHtml::terms($clean('<p>Im Quelltext stand data-term="nope" und class="gs-term".</p>')));
+    same([], StoryHtml::terms($clean('<p title=\' data-term="nope"\'><a title=\' data-term="auch-nicht"\' href="https://example.org">x</a></p>')));
+    same(['vollspaenner'], StoryHtml::terms($clean('<p>Erst der Text data-term="nope", dann der <a href="L:vollspaenner">Vollspänner</a>.</p>')));
 });
 
 check('text: ids and the links to them get a prefix, so a text cannot take a name the page uses', function () use ($clean): void {

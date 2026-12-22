@@ -172,7 +172,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
      */
     public function occupation(Tree $tree, string $value): string|null
     {
-        if (!Auth::check() || str_contains($value, "\n")) {
+        if (!$this->allowed($tree) || str_contains($value, "\n")) {
             return null;
         }
         $words = $this->lexicon[$tree->id()] ??= $this->words($this->heads($tree));
@@ -268,7 +268,29 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     /** @return list<array<string,mixed>> */
     private function heads(Tree $tree): array
     {
-        return $this->heads[$tree->id()] ??= Auth::check() ? $this->visible($tree, Stories::read($this->root()))[0] : [];
+        return $this->heads[$tree->id()] ??= $this->allowed($tree) ? $this->visible($tree, Stories::read($this->root()))[0] : [];
+    }
+
+    /**
+     * Whether the signed-in member may use the stories at all. An administrator can set who sees
+     * the menu entry; that holds for every way to the stories: the pages (handle()), and what
+     * other pages show of them (the tree, a person, a family, a place, an occupation).
+     */
+    private function allowed(Tree $tree): bool
+    {
+        return Auth::check() && $this->accessLevel($tree, ModuleMenuInterface::class) >= Auth::accessLevel($tree, Auth::user());
+    }
+
+    /**
+     * A story's text as the research repo wrote it, '' without one. Read only when the file
+     * lies in texte/ itself: a link that leads out of the folder is not followed.
+     */
+    private function rawText(string $key): string
+    {
+        $dir  = realpath($this->root() . 'texte');
+        $file = realpath($this->root() . 'texte/' . $key . '.html');
+
+        return $dir !== false && $file !== false && str_starts_with($file, $dir . '/') ? (string) file_get_contents($file) : '';
     }
 
     /**
@@ -429,6 +451,8 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     {
         $tree  = Validator::attributes($request)->tree();
         $route = $request->getAttribute('route');
+        // the access level set for the menu entry holds for the pages behind it, the pictures included
+        Auth::checkComponentAccess($this, ModuleMenuInterface::class, $tree, Validator::attributes($request)->user());
 
         return match ($route instanceof Route ? $route->name : '') {
             static::class . self::ROUTE_STORY => $this->storyPage($request, $tree),
@@ -547,7 +571,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
         $byKey = array_column($stories, null, 'schluessel');
         $words = $this->words($stories);
-        $raw   = (string) @file_get_contents($this->root() . 'texte/' . $key . '.html');
+        $raw   = $this->rawText($key);
         $text  = $this->clean($tree, $raw, $byKey, $words);
         // the words the text marks, with what the lexicon says: for the note at the word, and for the list on paper
         $terms = array_map(fn (string $word): array => [
@@ -711,37 +735,44 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     /**
      * A picture of the stories, only from bilder/, and only when a story this member may read
-     * shows it (as its tile or in its text).
+     * shows it (as its tile or in its text), or a word of the lexicon.
      */
     private function file(ServerRequestInterface $request, Tree $tree): ResponseInterface
     {
         $path = Validator::queryParams($request)->string('pfad', '');
-        $dir  = realpath($this->root());
-        $file = realpath($this->root() . $path);
-        if (preg_match(Stories::PICTURE, $path, $m) !== 1 || $dir === false || $file === false || !str_starts_with($file, $dir . '/') || !$this->mayShow($tree, $path)) {
+        // (the name is checked before the file system is asked: it must be nothing but bilder/<name>)
+        $named = preg_match(Stories::PICTURE, $path, $m) === 1;
+        $dir   = $named ? realpath($this->root() . 'bilder') : false;
+        $file  = $named ? realpath($this->root() . $path) : false;
+        if ($dir === false || $file === false || !str_starts_with($file, $dir . '/') || !$this->mayShow($tree, $path)) {
             throw new HttpNotFoundException(I18N::translate('This picture does not exist.'));
         }
 
         return response((string) file_get_contents($file), 200, [
             'content-type'           => self::MIME[strtolower($m[1])],
-            'cache-control'          => 'private, max-age=86400',
+            // an hour in this member's browser only: who may see a picture can change
+            'cache-control'          => 'private, max-age=3600',
             'x-content-type-options' => 'nosniff',
         ]);
     }
 
     private function mayShow(Tree $tree, string $path): bool
     {
-        $raw     = array_values(array_filter(Stories::read($this->root()), 'is_array'));
-        $visible = fn (array $story): bool => $this->visible($tree, [$story])[0] !== [];
+        $stories = $this->heads($tree);
         // the tiles' pictures first: they are asked for most, and need no text to be read
-        foreach ($raw as $story) {
-            if (($story['bild']['datei'] ?? null) === $path && $visible($story)) {
+        foreach ($stories as $story) {
+            if (($story['bild']['datei'] ?? '') === $path) {
                 return true;
             }
         }
-        foreach ($raw as $story) {
-            $key = $story['schluessel'] ?? null;
-            if (is_string($key) && preg_match(Stories::KEY, $key) === 1 && str_contains((string) @file_get_contents($this->root() . 'texte/' . $key . '.html'), $path) && $visible($story)) {
+        foreach ($stories as $story) {
+            if (str_contains($this->rawText($story['schluessel']), $path)) {
+                return true;
+            }
+        }
+        // a picture in a word's explanation: the lexicon is every member's
+        foreach (Stories::read($this->root(), 'lexikon.json') as $word) {
+            if (is_array($word) && is_string($word['text'] ?? null) && str_contains($word['text'], $path)) {
                 return true;
             }
         }

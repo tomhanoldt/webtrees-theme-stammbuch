@@ -22,6 +22,7 @@ use function is_float;
 use function is_int;
 use function is_string;
 use function json_decode;
+use function mb_convert_case;
 use function mb_strlen;
 use function mb_strtolower;
 use function preg_match;
@@ -31,6 +32,7 @@ use function str_contains;
 use function trim;
 use function usort;
 
+use const MB_CASE_FOLD_SIMPLE;
 use const PREG_SPLIT_DELIM_CAPTURE;
 
 /**
@@ -42,8 +44,9 @@ use const PREG_SPLIT_DELIM_CAPTURE;
  */
 final class Stories
 {
-    public const string KEY     = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
-    public const string PICTURE = '/^bilder\/[^\/]+\.(jpe?g|png|gif|webp|pdf)$/';
+    // (D: the end is the end, not the place before a last line break)
+    public const string KEY     = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
+    public const string PICTURE = '/^bilder\/[^\/\x00-\x1f]+\.(jpe?g|png|gif|webp|pdf)$/D';
 
     private const array KINDS = ['szene', 'leben', 'muster', 'ort', 'zeit', 'raetsel', 'legende'];
     private const array BASES = ['belegt', 'erschlossen', 'erinnert', 'ueberliefert', 'gemischt'];
@@ -85,9 +88,11 @@ final class Stories
 
     /**
      * The stories one member sees, as the pages get them. Members read finished stories;
-     * `$all` (managers) adds drafts and outdated ones. A story whose main person is protected
-     * is not there at all; protected people at the side are left out, with their links. The
-     * stories to read on with (`verwandt`) are those the member sees too.
+     * `$all` (managers) adds drafts and outdated ones, and the research state. A story is not
+     * there at all when the member may not see someone it is about (`haupt`) or someone who is
+     * part of what it tells (`neben`), or when an entry of its people cannot be read; someone
+     * only mentioned (`genannt`) is left out, with the links to protected people. The stories
+     * to read on with (`verwandt`) are those the member sees too.
      *
      * @param list<mixed>        $raw
      * @param array<string,bool> $visible id => true for everyone the member may see
@@ -120,11 +125,13 @@ final class Stories
                 $id   = is_array($person) ? ($person['id'] ?? null) : null;
                 $role = is_array($person) ? ($person['rolle'] ?? null) : null;
                 if (!is_string($id) || !in_array($role, self::ROLES, true)) {
+                    // who this is cannot be told: not shown, to be on the safe side
+                    $hidden = true;
                     continue;
                 }
                 if (isset($visible[$id])) {
                     $people[] = ['id' => $id, 'rolle' => $role];
-                } elseif ($role === 'haupt') {
+                } elseif ($role !== 'genannt') {
                     $hidden = true;
                 }
             }
@@ -161,7 +168,7 @@ final class Stories
                 'kurz'         => self::text($story['kurz'] ?? null),
                 'woerter'      => is_int($story['woerter'] ?? null) ? $story['woerter'] : 0,
                 'status'       => $state,
-                'stand'        => self::text($story['stand'] ?? null),
+                'stand'        => $all ? self::text($story['stand'] ?? null) : '',
             ];
         }
 
@@ -249,25 +256,32 @@ final class Stories
      */
     public static function explain(string $text, array $words): array
     {
+        if ($text === '') {
+            return [];
+        }
+        // upper and lower case, and letters that only look different (an old long s), count as the same
+        $fold = static fn (string $s): string => mb_convert_case($s, MB_CASE_FOLD_SIMPLE);
+        $low  = $fold($text);
+        // only the forms that are in this text: the search stays small, however many words the lexicon has
         $keys = [];
         foreach ($words as $word) {
             foreach ([$word['begriff'], ...$word['varianten']] as $form) {
-                $keys[mb_strtolower($form)] ??= $word['schluessel'];
+                $form = $fold($form);
+                if ($form !== '' && str_contains($low, $form)) {
+                    $keys[$form] ??= $word['schluessel'];
+                }
             }
-        }
-        if ($text === '') {
-            return [];
         }
         if ($keys === []) {
             return [['text' => $text, 'key' => '']];
         }
-        $forms = array_keys($keys);
+        $forms = array_map('strval', array_keys($keys));
         usort($forms, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
         $pattern = '/(?<![\p{L}\p{N}])(' . implode('|', array_map(static fn (string $form): string => preg_quote($form, '/'), $forms)) . ')(?![\p{L}\p{N}])/iu';
         $parts   = [];
         foreach (preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text] as $i => $part) {
             if ($part !== '') {
-                $parts[] = ['text' => $part, 'key' => $i % 2 === 1 ? $keys[mb_strtolower($part)] : ''];
+                $parts[] = ['text' => $part, 'key' => $i % 2 === 1 ? ($keys[$fold($part)] ?? '') : ''];
             }
         }
 
