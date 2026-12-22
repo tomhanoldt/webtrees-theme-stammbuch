@@ -202,14 +202,18 @@ its own copy that adds the section). `resources/views/at.phtml` draws all three.
 
 ## Aufgaben (`modules/aufgaben/`)
 
-The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). Page with
-groups (mine, free, with others, waiting, finished), filter chips by kind, importance and the
-user's four grandparent lines (`lines()`/`lineOf()`), search while typing; a task view with the
+The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). The page shows no task twice: above, "Für dich", the few tasks put before the member as cards
+(`personal()`); below, every other task under what there is to do (`byKind()`: ask the family,
+write to an archive, ...), one state at a time (free, with others, waiting, finished: chips from
+`groups()`), narrowed by importance, the user's four grandparent lines (`lines()`/`lineOf()`)
+and search while typing. Only the cards carry a filled button; a row's action is quiet; a task view with the
 note's sections, one card per way (first way and alternatives) to copy, print (`#au-print`, a
 letter with the sender from the account) or open as e-mail (mailto built on click); actions
 take, sent, done (result, which way, files), not possible, release, open again. Personal
-suggestions ("Für dich" on the page and the home-page block): `personal()` in tasks.js (taken
-over, `_FOR`, the member's lines; rules in docs/operations.md). Also the home-page
+suggestions ("Für dich" on the page and the home-page block): `personal()` in tasks.js (what
+the member took over and what is meant for them, filled up to three with free tasks; rules in
+docs/operations.md); `concern()` says for any one task why it concerns the member ("dein
+Urgroßvater" in a row). Also the home-page
 block "Was du für die Familie tun kannst", the person-page section "Offene Aufgaben" and
 `accountMenu()` for the theme ("Meine Aufgaben (n)").
 

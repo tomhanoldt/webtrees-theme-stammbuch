@@ -43,16 +43,21 @@ use Fisharebest\Webtrees\View;
     <section id="au-tasks" role="tabpanel" aria-labelledby="au-tab-tasks">
     <p class="au-intro"><?= e(I18N::translate('The research needs help it cannot get online: a letter to an archive, a photo of a grave, a question to the family. Every task is written out; take one over and report back.')) ?></p>
 
-    <div class="au-filters">
-        <label class="visually-hidden" for="au-search"><?= e(I18N::translate('Search tasks')) ?></label>
-        <input type="search" id="au-search" class="au-search" placeholder="<?= e(I18N::translate('Search tasks, people, places …')) ?>" autocomplete="off">
-        <div class="au-chips" role="group" aria-label="<?= e(I18N::translate('Kind of task')) ?>" id="au-kinds"></div>
-        <div class="au-chips" role="group" aria-label="<?= e(I18N::translate('Family line')) ?>" id="au-lines"></div>
-    </div>
-
     <p class="visually-hidden" role="status" aria-live="polite" id="au-status"></p>
-    <div id="au-foryou"></div>
-    <div id="au-groups"></div>
+    <?php /* the few tasks put before the member, as cards (page.js) */ ?>
+    <div id="au-foryou" hidden></div>
+
+    <?php /* every other task, once: narrowed by what has become of it, importance, line and typed words; listed under what there is to do */ ?>
+    <div id="au-rest" hidden>
+        <h3 class="au-part" id="au-rest-title"></h3>
+        <div class="au-filters">
+            <label class="visually-hidden" for="au-search"><?= e(I18N::translate('Search tasks')) ?></label>
+            <input type="search" id="au-search" class="au-search" placeholder="<?= e(I18N::translate('Search tasks, people, places …')) ?>" autocomplete="off">
+            <div class="au-chips" role="group" aria-label="<?= e(I18N::translate('What has become of the tasks')) ?>" id="au-states"></div>
+            <div class="au-chips" role="group" aria-label="<?= e(I18N::translate('Importance and family line')) ?>" id="au-narrow"></div>
+        </div>
+        <div id="au-groups"></div>
+    </div>
     </section>
 
     <?php if ($docs !== '') : ?>

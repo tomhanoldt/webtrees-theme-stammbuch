@@ -425,11 +425,13 @@ CONT for line breaks (CONC only splits long lines). Example with the demo family
 
 ### Suggestions for each member
 
-The home page ("Was du für die Familie tun kannst") and the top of the Aufgaben page ("Für dich")
-show only the tasks that fit the signed-in member; the full list stays visible to everyone. The
-member is the person their account is linked to (user-tree setting `gedcomid`); without that
-link there are no personal suggestions, only a hint to link the account. In this order, each
-group important first (`_PRTY`), then by deadline:
+The home page ("Was du für die Familie tun kannst", the first two) and the top of the Aufgaben
+page ("Für dich") put a few tasks before the signed-in member: what is theirs (rules 1 and 2,
+all of it), and when that is fewer than three, free tasks fill up to three: the most important
+first (`_PRTY`), of equal importance those of the member's lines (rule 3), then by deadline. A
+task shown there is not in the list below again; that list has every other task, for everyone.
+The member is the person their account is linked to (user-tree setting `gedcomid`); without
+that link rule 3 cannot apply, and a hint says to link the account.
 
 1. **Taken over by them** (`_WT_USER`), whatever else applies.
 2. **Meant for them:** the task has `2 _FOR @I…@` naming their person (one line per person, as

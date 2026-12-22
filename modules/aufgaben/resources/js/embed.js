@@ -1,7 +1,7 @@
 /*
  * Aufgaben on other pages: the home page ("Tasks you could take on": the
- * member's first suggestions, as many as data-limit says, as plain links when
- * data-actions is "no") and the section on the person page (the person's open
+ * first of the tasks put before the member, as many as data-limit says, as
+ * plain links when data-actions is "no") and the section on the person page (the person's open
  * tasks). Each comes with its own JSON.
  */
 (function () {
@@ -24,7 +24,7 @@
       }, t('I will do this'))
       : null);
 
-    // the home page: the member's own suggestions (taken over, meant for them, their lines);
+    // the home page: the first of the tasks put before the member (theirs, filled up with free ones);
     // the person page: that person's open tasks
     function draw() {
       const target = box.querySelector('.au-embed-list');
@@ -35,7 +35,7 @@
         target.replaceChildren(...[
           mine.length ? h('ol', { class: 'au-list' }, ...mine.map(s => V.row(s.task, { action: act ? takeButton(s.task) : null, why: V.whyForYou(s) }))) : null,
           hint,
-          !mine.length && RAW.myself ? h('p', { class: 'au-empty' }, t('Nothing from your lines right now. All tasks are open to everyone.')) : null,
+          !mine.length ? h('p', { class: 'au-empty' }, t('No open task at the moment.')) : null,
         ].filter(Boolean));
         return;
       }
