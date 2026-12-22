@@ -141,11 +141,13 @@ fails the check changes nothing. The checks are `modules/geschichten/tools/gesch
 
 `DIR` holds exactly:
 - `geschichten.json`, a list with one entry per story (below);
+- optionally `epochen.json` (the times the stories name) and `lexikon.json` (words explained),
+  both below under "Epochs, pictures of a time, the lexicon";
 - `texte/<schluessel>.html`, the text of each story as HTML (below), no other texts;
 - `bilder/` with `jpg jpeg png gif webp pdf`, no subfolders.
 Anything else (other files, symlinks, a text without a story, a picture or link in a text that
-is not `bilder/<name>`, `http(s):`, `mailto:`, `#…` or `G:<schluessel>` of a story in the folder)
-makes the import stop with a message.
+is not `bilder/<name>`, `http(s):`, `mailto:`, `#…`, `G:<schluessel>` of a story in the folder
+or `L:<schluessel>` of a word in `lexikon.json`) makes the import stop with a message.
 
 One entry of `geschichten.json`:
 
@@ -165,6 +167,7 @@ One entry of `geschichten.json`:
   "zeit": {"von": "1902-03", "bis": "1910", "von_jahr": 1902, "bis_jahr": 1910},
   "epochen": ["Kaiserreich"],
   "belege": ["K86", "S7"],
+  "quellen": [{"titel": "A book about the time", "url": "https://example.org/book"}],
   "verwandt": ["das-haus", "der-weg"],
   "bild": {"datei": "bilder/brief.png", "text": "The first page of the letter."},
   "kurz": "Three or four sentences.",
@@ -184,7 +187,9 @@ One entry of `geschichten.json`:
 | `gewicht` | | `1`, `2` or `3`; the order "Nach Gewicht" puts 3 first (taken to mean: the heavier, the more important). Default 1 |
 | `personen` | yes (may be empty) | `id` without `@`, `rolle` `haupt` `neben` `genannt` |
 | `kanten` | | links the story is about: `parent>child`, `husband=wife` (for the tree, see below) |
-| `familien`, `linien`, `epochen` | | lists; the lines are a filter of the index |
+| `familien`, `linien` | | lists; the lines are a filter of the index |
+| `epochen` | | the times the story happens in, as names. With `epochen.json` in the folder only names from it. A filter of the index; on the story's page each leads to the stories of that time |
+| `quellen` | | general sources, `titel` and `url` (`http(s)://`): listed beside the text under "Zum Nachlesen" |
 | `orte` | | `ort` (key of the spot), `name` (what readers see; the place filter and the place pages go by it, so several spots with one name are one choice), optional `land` and `region` (the country and, inside it, the state or province, as readers call them; no `region` without `land`. They group the place filter: the country with the most places is listed by its regions, every other country as one group, places without `land` last under "Weitere Orte"), optional `jahr`, `text`, and `lat` with `lon` (both or neither; without them the place is listed but not on the map) |
 | `zeit` | | `von_jahr`, `bis_jahr` as numbers place the story on the time line; `von`/`bis` are kept as written. Without `zeit` a story is in the index but not on the time line |
 | `verwandt` | | keys of other stories of the folder (not the story itself, none twice), in the order to offer them: "Weiterlesen" under the text shows them all as tiles, the story's box in the Stammbaum the first three. A reader only gets those they may read |
@@ -216,6 +221,50 @@ draft, a protected main person) the link is taken away and its words stay.
 In the GEDCOM the research repo also writes a shared note per story (`0 @N…@ NOTE` with
 `1 REFN G:<schluessel>`, linked at the people and families), so a story shows at its people even
 without these pages.
+
+### Epochs, pictures of a time, the lexicon
+
+The stories also teach what the times were like. Three things carry that, all optional.
+
+`epochen.json`, the times the stories name:
+
+```json
+[{"schluessel": "kaiserreich", "name": "Kaiserreich", "von": 1871, "bis": 1918, "region": "Nordland", "kurz": "One sentence."}]
+```
+
+`schluessel` and `name` are unique, `von` and `bis` are years (`von` first), `region` and `kurz`
+may be left out. On the index the epochs that a story names lie as bands above the time line,
+overlapping ones in rows of their own; a band, or the field "Welche Zeit?", narrows to the
+stories of that time (`?epoche=<name>`). The bands share one tint and carry their names: with
+many epochs colours could not tell them apart.
+
+A picture of a time ("Zeitbild") is an entry of `geschichten.json` with `"art": "zeit"` and at
+least one epoch: it tells an epoch, not one family's story (its people usually only `genannt`).
+It is shown when a story that is shown names one of its epochs, whatever else narrows the
+stories ("Meine Geschichten" too); "Zeitbilder" switches them off (`?zeitbilder=0`). In the order
+to read, it stands right before the first story of its epochs. Its tile wears the bands' tint.
+An entry with `"art": "zeit"` and no epoch is a story like any other.
+
+`lexikon.json`, the words explained:
+
+```json
+[{"schluessel": "vollspaenner", "begriff": "Vollspänner", "varianten": ["Vollspänner", "Vollspännerin"],
+  "text": "<p>…</p>", "epoche": ["kaiserreich"], "region": "Nordland",
+  "quellen": [{"titel": "A dictionary", "url": "https://example.org/w"}], "geschichten": ["die-muehle"]}]
+```
+
+`schluessel` (unique), `begriff` and `text` are needed; `text` is HTML under the same rules as a
+story's text. `epoche` are keys of `epochen.json`, `geschichten` keys of stories (a reader only
+sees those they may read), `quellen` as in a story. A text marks a word with
+`<a href="L:<schluessel>">word</a>`: `L:` and the key, nothing after it (the research repo marks
+the first time a word comes up in a story). The page underlines the word quietly; pointing at it
+or tapping it opens a note with the word, its explanation and "Im Lexikon". On paper the words
+are plain and what they mean is a list at the story's end. A key the lexicon does not have
+(only possible without the check): the link goes, the word stays. With a lexicon the stories
+have two tabs, "Geschichten" and "Lexikon": every word in the order of the alphabet, a search
+that also finds `varianten`, the sources and the stories each word comes up in.
+
+Not built: occupations on a person's page explained by the lexicon.
 
 ### Where the stories show
 
@@ -486,7 +535,7 @@ Each account remembers its uploads (keys and checksums) in the user setting
   closes that, the home-page promise depends on it.
 - Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
   deployed to, after SMTP is set.
-- Geschichten, not built yet: `warum` and `epochen` are checked and kept but shown nowhere (ideas:
-  a filter of the index, a quiet line on the story page).
+- Geschichten, not built yet: `warum` is checked and kept but shown nowhere; occupations on a
+  person's page explained by the lexicon.
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).

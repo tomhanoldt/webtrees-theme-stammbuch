@@ -149,8 +149,10 @@ groups the places by region and country (`placeGroups()`), knows whose stories a
 (`own()`: the member's tree as graph.js `scope()` gives it with brothers and sisters, from the
 skeleton of the family that `GeschichtenModule::kin()` takes from `GraphExtractor`), puts the
 stories in the order to read them (`reading()`, `around()` for the story before and after,
-`mapPoints()` for the map of all places), packs the time line into rows and keeps the choices in
-the address; `index.js` draws the tiles, the time line (one bar per story, two
+`mapPoints()` for the map of all places; a picture of a time, `isEra()`, comes with the stories
+of its epoch in `chosen()` and stands before the first of them in `reading()`), lays the epochs
+as bands in rows (`epochLanes()`), packs the time line into rows and keeps the choices in the
+address; `index.js` draws the tiles, the time line (one bar per story, two
 handles for the years) and the filters; `dom.js` has what both pages share (`h()`, the
 speech-bubble sign for a story someone told), `picker()`, the field with a list that person
 and place are chosen with (a combobox with a listbox as the WAI-ARIA practices describe it; what
@@ -163,6 +165,15 @@ of facts, the sign and the map of the story's places. Beside the text, rendered 
 know; under it the story before and after (`story.js`, from the choices in the address) and
 "Weiterlesen", the related stories as the tiles of `at.phtml`. The print rules at the end of
 `geschichten.css` leave one story on paper.
+
+Words the lexicon explains: `StoryHtml` turns `L:<schluessel>` into a link to the word in the
+lexicon and marks it (`class="gs-term"`, `data-term`); the story page carries what the lexicon
+says about the marked words once (`#gs-terms`: not shown on the screen, a list on paper), and
+`story.js` shows a copy of it as a note at the word (hover, tap or Enter; the note has the way
+to the lexicon). `Stories::epochs()` and `Stories::lexicon()` read `epochen.json` and
+`lexikon.json`; the lexicon is a page of its own (`/tree/<tree>/lexikon`, `lexicon.phtml`,
+rendered in PHP; `lexicon.js` narrows it while typing) that shares the menu entry with the
+stories: `tabs.phtml` shows the two as tabs once a lexicon is loaded.
 
 The stories also show where they belong, each time through this module, so the rules of who may
 read what are in one place: `forTree()` hands the Stammbaum the stories for its map (below); the module is a tab

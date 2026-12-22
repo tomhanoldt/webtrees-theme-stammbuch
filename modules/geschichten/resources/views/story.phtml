@@ -20,6 +20,8 @@ use Fisharebest\Webtrees\View;
  * @var array<string,list<array{label:string,life:string,url:string}>> $cast     role => people
  * @var list<array{label:string,href:string}>                         $told     who remembers it
  * @var list<array{label:string,href:string}>                         $records  what proves it
+ * @var list<array{key:string,word:string,text:string,url:string}>     $terms    the words the text marks and what the lexicon says (text: cleaned by StoryHtml)
+ * @var list<array{name:string,years:string,short:string,url:string}>  $times    the times the story happens in
  * @var string                                                        $more     the stories to read on with (views/at.phtml, rendered), '' without any
  * @var string                                                        $indexUrl
  * @var string                                                        $treeUrl  '' without the Stammbaum module
@@ -84,6 +86,19 @@ $links = static function (array $sources): string {
                 <?php endif ?>
                 <?= $text ?>
             </section>
+            <?php /* What the lexicon says about the words the text marks: story.js shows one at its word; on paper they are a list at the story's end. */ ?>
+            <?php if ($terms !== []) : ?>
+                <section class="gs-terms" id="gs-terms" aria-labelledby="gs-terms-title">
+                    <h3 id="gs-terms-title"><?= e(I18N::translate('Words explained')) ?></h3>
+                    <?php foreach ($terms as $term) : ?>
+                        <div class="gs-terms-item" data-term="<?= e($term['key']) ?>">
+                            <strong class="gs-terms-word"><?= e($term['word']) ?></strong>
+                            <div class="gs-terms-text"><?= $term['text'] ?></div>
+                            <a class="gs-terms-more" href="<?= e($term['url']) ?>"><?= e(I18N::translate('In the lexicon')) ?></a>
+                        </div>
+                    <?php endforeach ?>
+                </section>
+            <?php endif ?>
             <?php /* the story before and the story after, in the order of time among the stories chosen on the index (story.js) */ ?>
             <nav class="gs-turn" id="gs-turn" aria-label="<?= e(I18N::translate('The stories one after the other')) ?>" hidden></nav>
             <?php if ($more !== '') : ?>
@@ -141,7 +156,23 @@ $links = static function (array $sources): string {
                 </section>
             <?php endif ?>
 
-            <?php if ($told !== [] || $records !== []) : ?>
+            <?php if ($times !== []) : ?>
+                <section class="gs-box">
+                    <h3><?= e(I18N::translate('In which time')) ?></h3>
+                    <ul class="gs-times">
+                        <?php foreach ($times as $time) : ?>
+                            <li>
+                                <a class="gs-time-link" href="<?= e($time['url']) ?>"<?= $time['short'] !== '' ? ' title="' . e($time['short']) . '"' : '' ?>><?= e($time['name']) ?></a>
+                                <?php if ($time['years'] !== '') : ?>
+                                    <span class="gs-life"><?= e($time['years']) ?></span>
+                                <?php endif ?>
+                            </li>
+                        <?php endforeach ?>
+                    </ul>
+                </section>
+            <?php endif ?>
+
+            <?php if ($told !== [] || $records !== [] || $story['quellen'] !== []) : ?>
                 <section class="gs-box">
                     <h3><?= e(I18N::translate('How we know')) ?></h3>
                     <?php if ($told !== []) : ?>
@@ -149,6 +180,14 @@ $links = static function (array $sources): string {
                     <?php endif ?>
                     <?php if ($records !== []) : ?>
                         <p class="gs-sources"><span class="gs-role"><?= e(I18N::translate('On record')) ?></span> <?= $links($records) ?></p>
+                    <?php endif ?>
+                    <?php if ($story['quellen'] !== []) : ?>
+                        <p class="gs-role"><?= e(I18N::translate('To read more')) ?></p>
+                        <ul class="gs-further">
+                            <?php foreach ($story['quellen'] as $source) : ?>
+                                <li><a href="<?= e($source['url']) ?>" rel="noopener noreferrer"><?= e($source['titel']) ?></a></li>
+                            <?php endforeach ?>
+                        </ul>
                     <?php endif ?>
                 </section>
             <?php endif ?>

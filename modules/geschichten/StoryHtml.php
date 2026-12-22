@@ -10,12 +10,15 @@ use Dom\Node;
 use Dom\Text;
 
 use function array_filter;
+use function array_unique;
+use function array_values;
 use function count;
 use function ctype_digit;
 use function implode;
 use function in_array;
 use function iterator_to_array;
 use function preg_match;
+use function preg_match_all;
 use function preg_split;
 use function substr;
 use function trim;
@@ -26,8 +29,9 @@ use const PREG_SPLIT_DELIM_CAPTURE;
 /**
  * The text of a story, made safe for the page. The research repo delivers it as HTML
  * (texte/<schluessel>.html); what reaches the browser is only what this class lets through:
- * the tags of running prose, links to the web and to other stories (G:<schluessel>), pictures
- * from the story's own bilder/ folder, and @I21@ turned into the person's name and link. It parses as a browser does (PHP's HTML5
+ * the tags of running prose, links to the web, to other stories (G:<schluessel>) and to words of
+ * the lexicon (L:<schluessel>, marked so the page can explain them), pictures from the story's
+ * own bilder/ folder, and @I21@ turned into the person's name and link. It parses as a browser does (PHP's HTML5
  * parser), so nothing is read differently here and there. Plain PHP without webtrees, so it
  * can be tested (tests/StoriesTest.php): where a picture, a record or another story lives comes in
  * as functions.
@@ -58,6 +62,10 @@ final class StoryHtml
     private const string XREF    = '/@([A-Za-z0-9_]{1,20})@/';
     /** A link to another story: G: and its schluessel (Stories::KEY). */
     private const string STORY   = '/^G:([a-z0-9]+(?:-[a-z0-9]+)*)$/';
+    /** A word the lexicon explains: L: and its schluessel. */
+    private const string TERM    = '/^L:([a-z0-9]+(?:-[a-z0-9]+)*)$/';
+    /** How a word of the lexicon is marked in a cleaned text. */
+    private const string TERM_CLASS = 'gs-term';
     /** Ids of a text get this prefix, so a text cannot take a name the page itself uses. */
     private const string PREFIX  = 'g-';
 
@@ -65,8 +73,9 @@ final class StoryHtml
      * @param callable(string): string                              $picture bilder/name.jpg => its address
      * @param callable(string): (array{href:string,text:string}|null) $record  xref => name and address ('' when protected), null when unknown
      * @param callable(string): (string|null)                       $story   schluessel => the story's address, null when the reader may not read it or there is none
+     * @param callable(string): (string|null)                       $term    schluessel => where the lexicon explains the word, null when it does not
      */
-    public static function clean(string $html, callable $picture, callable $record, callable $story): string
+    public static function clean(string $html, callable $picture, callable $record, callable $story, callable $term): string
     {
         $document = HTMLDocument::createFromString('<!DOCTYPE html><html><body>' . $html . '</body></html>', LIBXML_NOERROR, 'UTF-8');
         $body     = $document->body;
@@ -80,7 +89,7 @@ final class StoryHtml
             $first->remove();
         }
 
-        self::walk($body, $picture, $story);
+        self::walk($body, $picture, $story, $term);
         self::people($body, $record);
 
         return $body->innerHTML;
@@ -97,7 +106,19 @@ final class StoryHtml
         return $text;
     }
 
-    private static function walk(Node $parent, callable $picture, callable $story): void
+    /**
+     * The words of the lexicon a cleaned text marks, each once, in the order they come.
+     *
+     * @return list<string>
+     */
+    public static function terms(string $clean): array
+    {
+        preg_match_all('/ data-term="([a-z0-9-]+)"/', $clean, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    private static function walk(Node $parent, callable $picture, callable $story, callable $term): void
     {
         foreach (iterator_to_array($parent->childNodes) as $node) {
             if ($node instanceof Text) {
@@ -110,14 +131,24 @@ final class StoryHtml
             if ($node->localName === 'h1') {
                 $node = self::rename($node, 'h2');
             }
-            self::walk($node, $picture, $story);
-            // a link to a story the reader cannot open is no link: its words stay
-            $tale = $node->localName === 'a' && preg_match(self::STORY, trim((string) $node->getAttribute('href')), $m) === 1 ? $story($m[1]) : '';
-            if (!in_array($node->localName, self::KEEP, true) || $tale === null) {
+            self::walk($node, $picture, $story, $term);
+            // a link to a story the reader cannot open, or to a word the lexicon does not have, is no link: its words stay
+            $href = $node->localName === 'a' ? trim((string) $node->getAttribute('href')) : '';
+            $word = preg_match(self::TERM, $href, $m) === 1 ? $m[1] : '';
+            $to   = match (true) {
+                $word !== ''                               => $term($word),
+                preg_match(self::STORY, $href, $m) === 1 => $story($m[1]),
+                default                                    => '',
+            };
+            if (!in_array($node->localName, self::KEEP, true) || $to === null) {
                 $node->replaceWith(...iterator_to_array($node->childNodes));
                 continue;
             }
-            self::attributes($node, $picture, (string) $tale);
+            self::attributes($node, $picture, (string) $to);
+            if ($word !== '') {
+                $node->setAttribute('class', self::TERM_CLASS);
+                $node->setAttribute('data-term', $word);
+            }
             if ($node->localName === 'img') {
                 $src = (string) $node->getAttribute('src');
                 if (preg_match(self::PICTURE, $src) !== 1) {
@@ -138,8 +169,8 @@ final class StoryHtml
         return $new;
     }
 
-    /** `$tale`: where the element's G: link leads ('' when it has none). */
-    private static function attributes(Element $element, callable $picture, string $tale): void
+    /** `$to`: where the element's G: or L: link leads ('' when it has none). */
+    private static function attributes(Element $element, callable $picture, string $to): void
     {
         $tag = $element->localName;
         foreach (iterator_to_array($element->attributes) as $attribute) {
@@ -149,7 +180,7 @@ final class StoryHtml
                 $name === 'id'    => preg_match(self::ID, $value) === 1 ? self::PREFIX . $value : null,
                 $name === 'class' => implode(' ', array_filter(preg_split('/\s+/', $value) ?: [], static fn (string $c): bool => in_array($c, self::CLASSES, true))),
                 $name === 'href' && $tag === 'a' => match (true) {
-                    $tale !== ''                         => $tale,
+                    $to !== ''                           => $to,
                     $value !== '' && $value[0] === '#' => preg_match(self::ID, substr($value, 1)) === 1 ? '#' . self::PREFIX . substr($value, 1) : null,
                     preg_match(self::WEB, $value) === 1  => $value,
                     // a document of the story, e.g. a scan as PDF

@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+
+/**
+ * The stories and the lexicon are two pages under one menu entry: links that look like tabs.
+ *
+ * @var string                                 $active the tab of this page
+ * @var array<string,array{0:string,1:string}> $tabs   key => name and address
+ */
+
+?>
+
+<nav class="gs-tabs" aria-label="<?= e(I18N::translate('Stories and lexicon')) ?>">
+    <?php foreach ($tabs as $key => [$name, $url]) : ?>
+        <a class="gs-tab" href="<?= e($url) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= e($name) ?></a>
+    <?php endforeach ?>
+</nav>

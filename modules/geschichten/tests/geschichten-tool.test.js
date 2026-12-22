@@ -111,6 +111,60 @@ test('stories lead to each other: G:<schluessel> in a text and "verwandt" must n
   assert.ok(both({ verwandt: ['das-haus', 'das-haus'] }).some(e => e.includes('verwandt') && e.includes('twice')));
 });
 
+/* ---------- epochs, pictures of a time, the lexicon ---------- */
+
+const EPOCHS = [
+  { schluessel: 'kaiserreich', name: 'Kaiserreich', von: 1871, bis: 1918, region: 'Nordland', kurz: 'Ein Kaiser, viele Uniformen.' },
+  { schluessel: 'republik', name: 'Erste Republik', von: 1918, bis: 1933 },
+];
+const TERMS = [
+  { schluessel: 'vollspaenner', begriff: 'Vollspänner', varianten: ['Vollspänner', 'Vollspännerin'], text: '<p>Ein Bauer mit ganzem Gespann, siehe auch <a href="L:kossat">Kossat</a>.</p>',
+    epoche: ['kaiserreich'], region: 'Nordland', quellen: [{ titel: 'Ein Wörterbuch', url: 'https://example.org/vollspaenner' }], geschichten: ['die-muehle'] },
+  { schluessel: 'kossat', begriff: 'Kossat', text: '<p>Ein Kleinbauer.</p>' },
+];
+const taught = (story = {}, epochs = EPOCHS, terms = TERMS, text) => T.check(folder(good([{ ...STORY, epochen: ['Kaiserreich'], ...story }], {
+  ...(epochs ? { 'epochen.json': JSON.stringify(epochs) } : {}),
+  ...(terms ? { 'lexikon.json': JSON.stringify(terms) } : {}),
+  ...(text ? { 'texte/die-muehle.html': text } : {}),
+}))).errors;
+
+test('epochs: epochen.json names the times, and the stories only use these names', () => {
+  assert.deepEqual(taught(), []);
+  assert.deepEqual(taught({ epochen: ['Irgendwann'] }, null, null), [], 'without epochen.json the stories may name any time');
+  assert.ok(taught({ epochen: ['Irgendwann'] }).some(e => e.includes('epochen') && e.includes('Irgendwann')));
+  assert.ok(taught({}, [{ ...EPOCHS[0], von: 1918, bis: 1871 }]).some(e => e.includes('epochen.json') && e.includes('von')));
+  assert.ok(taught({}, [{ ...EPOCHS[0], schluessel: 'Kaiser Reich' }]).some(e => e.includes('epochen.json') && e.includes('schluessel')));
+  assert.ok(taught({}, [EPOCHS[0], { ...EPOCHS[1], schluessel: 'kaiserreich' }]).some(e => e.includes('twice')));
+  assert.ok(taught({}, [EPOCHS[0], { ...EPOCHS[1], name: 'Kaiserreich' }]).some(e => e.includes('twice')));
+  assert.ok(taught({}, [{ schluessel: 'kaiserreich', von: 1871, bis: 1918 }]).some(e => e.includes('name')));
+  assert.ok(taught({}, { kaiserreich: {} }).some(e => e.includes('epochen.json') && e.includes('list')));
+});
+
+test('general sources: "quellen" is a list of titles with addresses on the web', () => {
+  assert.deepEqual(taught({ art: 'zeit', quellen: [{ titel: 'Ein Buch über die Zeit', url: 'https://example.org/buch' }] }), []);
+  assert.ok(taught({ quellen: [{ titel: 'Ohne Adresse' }] }).some(e => e.includes('quellen')));
+  assert.ok(taught({ quellen: [{ titel: 'Böse', url: 'javascript:alert(1)' }] }).some(e => e.includes('quellen')));
+  assert.ok(taught({ quellen: 'https://example.org' }).some(e => e.includes('quellen')));
+});
+
+test('the lexicon: lexikon.json explains words; its epochs, stories and links must be there', () => {
+  assert.deepEqual(taught({}, EPOCHS, TERMS, '<p>Er war <a href="L:vollspaenner">Vollspänner</a>.</p>'), []);
+  assert.ok(taught({}, EPOCHS, TERMS, '<p>Er war <a href="L:halbspaenner">Halbspänner</a>.</p>').some(e => e.includes('L:halbspaenner') && e.includes('lexikon')));
+  assert.ok(taught({}, EPOCHS, null, '<p>Er war <a href="L:vollspaenner">Vollspänner</a>.</p>').some(e => e.includes('L:vollspaenner')), 'no lexicon, no words to explain');
+  const one = change => taught({}, EPOCHS, [{ ...TERMS[0], ...change }, TERMS[1]]);
+  assert.ok(one({ begriff: '' }).some(e => e.includes('begriff')));
+  assert.ok(one({ text: '' }).some(e => e.includes('text')));
+  assert.ok(one({ schluessel: 'Voll Spänner' }).some(e => e.includes('schluessel')));
+  assert.ok(one({ schluessel: 'kossat' }).some(e => e.includes('twice')));
+  assert.ok(one({ varianten: 'Vollspännerin' }).some(e => e.includes('varianten')));
+  assert.ok(one({ epoche: ['mittelalter'] }).some(e => e.includes('epoche') && e.includes('mittelalter')));
+  assert.ok(one({ geschichten: ['gibt-es-nicht'] }).some(e => e.includes('geschichten') && e.includes('gibt-es-nicht')));
+  assert.ok(one({ quellen: [{ titel: 'x', url: 'ftp://example.org' }] }).some(e => e.includes('quellen')));
+  assert.ok(one({ text: '<p><a href="L:gibt-es-nicht">x</a></p>' }).some(e => e.includes('L:gibt-es-nicht')));
+  assert.ok(one({ text: '<p><a href="/etc/passwd">x</a></p>' }).some(e => e.includes('leads out')));
+  assert.ok(taught({}, null, [{ ...TERMS[0] }, TERMS[1]]).some(e => e.includes('epoche')), 'an epoch needs epochen.json');
+});
+
 test('only the known kinds of files, no symlinks, no text without a story', () => {
   for (const bad of ['notiz.txt', 'texte/die-muehle.md', 'bilder/logo.svg', 'bilder/unter/tief.jpg', 'meta.json']) {
     assert.ok(T.check(folder(good([STORY], { [bad]: 'x' }))).errors.some(e => e.includes(bad)), `${bad} should be refused`);

@@ -7,8 +7,10 @@
  *
  * A stories folder holds geschichten.json (the list: who, where, when, how we
  * know), one text per story in texte/<schluessel>.html and pictures in
- * bilder/. Nothing else, no symlinks, and links in the texts stay inside the
- * folder: to its pictures, or to another of its stories (G:<schluessel>).
+ * bilder/; it may hold epochen.json (the times the stories name) and
+ * lexikon.json (words explained). Nothing else, no symlinks, and links in the
+ * texts stay inside the folder: to its pictures, to another of its stories
+ * (G:<schluessel>) or to a word of its lexicon (L:<schluessel>).
  * The format is in docs/operations.md, "Geschichten".
  */
 'use strict';
@@ -22,6 +24,8 @@ const LINK = /^[A-Za-z0-9_]+[>=][A-Za-z0-9_]+$/;
 const PICTURE = /^bilder\/[^/]+\.(jpe?g|png|gif|webp|pdf)$/;
 const TEXT = /^texte\/([^/]+)\.html$/;
 const STORY_LINK = /^G:/;
+const TERM_LINK = /^L:/;
+const EXTRA = ['epochen.json', 'lexikon.json'];
 const KINDS = ['szene', 'leben', 'muster', 'ort', 'zeit', 'raetsel', 'legende'];
 const BASES = ['belegt', 'erschlossen', 'erinnert', 'ueberliefert', 'gemischt'];
 const ROLES = ['haupt', 'neben', 'genannt'];
@@ -44,6 +48,30 @@ const targetsIn = html => [...html.matchAll(/\s(?:src|href)\s*=\s*(?:"([^"]*)"|'
 const isList = (v, test) => Array.isArray(v) && v.every(test);
 const isText = v => typeof v === 'string' && v !== '';
 const isYear = v => Number.isInteger(v);
+// general sources: a title and where to find it on the web
+const isSources = v => isList(v, q => isText(q?.titel) && /^https?:\/\/\S+$/i.test(q?.url ?? ''));
+const SOURCES = 'must be a list of {titel, url}, the url starting with http:// or https://';
+
+// An optional list file of the folder: [] without the file, null (and an error) when it is not a list.
+function listFile(dir, name, present, errors) {
+  if (!present.has(name)) return [];
+  let list;
+  try { list = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); } catch (e) { errors.push(`${name} is not valid JSON: ${e.message}`); return null; }
+  if (!Array.isArray(list)) { errors.push(`${name} must be a list.`); return null; }
+  return list;
+}
+
+// The keys of a list file's entries, each checked by `faults(entry)`; a key twice is an error.
+function keyed(name, list, errors, faults) {
+  const keys = new Set();
+  (list || []).forEach((entry, i) => {
+    if (!KEY.test(entry?.schluessel ?? '')) { errors.push(`${name}, entry ${i + 1}: "schluessel" must be lower-case words with hyphens.`); return; }
+    if (keys.has(entry.schluessel)) errors.push(`${name}: the schluessel ${entry.schluessel} is there twice.`);
+    keys.add(entry.schluessel);
+    for (const fault of faults(entry)) errors.push(`${name}, ${entry.schluessel}: ${fault}`);
+  });
+  return keys;
+}
 
 // What is wrong with one entry of geschichten.json, as texts without the story's name.
 function faults(s, present) {
@@ -68,6 +96,7 @@ function faults(s, present) {
   optional('zeit', v => isYear(v.von_jahr) && isYear(v.bis_jahr) && v.von_jahr <= v.bis_jahr, 'needs von_jahr and bis_jahr as numbers, von_jahr first');
   optional('woerter', v => Number.isInteger(v) && v >= 0, 'must be a number');
   optional('verwandt', v => isList(v, k => KEY.test(k)), 'must be a list of the keys of other stories');
+  optional('quellen', isSources, SOURCES);
   optional('orte', v => isList(v, o => {
     const both = typeof o?.lat === 'number' && typeof o?.lon === 'number';
     const none = o?.lat == null && o?.lon == null;
@@ -115,24 +144,68 @@ function check(dir) {
     });
   }
 
-  for (const f of files) {
-    const text = TEXT.exec(f);
-    if (f === 'geschichten.json' || PICTURE.test(f)) continue;
-    if (!text) errors.push(`${f}: this file does not belong here (allowed: geschichten.json, texte/<schluessel>.html, bilder/*.jpg|png|gif|webp|pdf).`);
-    else if (!keys.has(text[1])) errors.push(`${f}: no story has this schluessel.`);
-    else {
-      for (const target of targetsIn(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-        if (/^(https?:|mailto:|#)/i.test(target)) continue;
-        if (STORY_LINK.test(target)) {
-          if (!keys.has(target.slice(2))) errors.push(`${f}: the link "${target}" leads to no story (a link to a story is G:<schluessel>, nothing after it).`);
-          continue;
-        }
-        let clean = target.split('#')[0];
-        try { clean = decodeURIComponent(clean); } catch { /* checked as written */ }
-        if (!PICTURE.test(clean)) errors.push(`${f}: the link "${target}" leads out of the folder (pictures are bilder/name.jpg).`);
-        else if (!present.has(clean)) errors.push(`${f}: "${target}" is not in the folder.`);
+  // the times the stories name (optional): with epochen.json a story's "epochen" are names from it
+  const epochs = listFile(dir, 'epochen.json', present, errors);
+  const names = new Set();
+  const epochKeys = keyed('epochen.json', epochs, errors, e => {
+    const out = [];
+    if (!isText(e.name)) out.push('"name" is missing.');
+    else if (names.has(e.name)) out.push(`the name "${e.name}" is there twice.`);
+    else names.add(e.name);
+    if (!isYear(e.von) || !isYear(e.bis) || e.von > e.bis) out.push('needs "von" and "bis" as years, von first.');
+    for (const k of ['region', 'kurz']) if (e[k] != null && typeof e[k] !== 'string') out.push(`"${k}" must be a text.`);
+    return out;
+  });
+  if (present.has('epochen.json') && epochs) {
+    for (const s of stories) {
+      for (const name of isList(s?.epochen, isText) ? s.epochen : []) {
+        if (!names.has(name)) errors.push(`${s.schluessel}: "epochen" names "${name}", which is not a name in epochen.json.`);
       }
     }
+  }
+
+  // the words explained (optional)
+  const terms = listFile(dir, 'lexikon.json', present, errors);
+  const termKeys = keyed('lexikon.json', terms, errors, t => {
+    const out = [];
+    if (!isText(t.begriff)) out.push('"begriff" is missing.');
+    if (!isText(t.text)) out.push('"text" (the explanation as HTML) is missing.');
+    if (t.varianten != null && !isList(t.varianten, isText)) out.push('"varianten" must be a list of texts.');
+    if (t.region != null && typeof t.region !== 'string') out.push('"region" must be a text.');
+    if (t.quellen != null && !isSources(t.quellen)) out.push(`"quellen" ${SOURCES}.`);
+    if (t.epoche != null && !isList(t.epoche, isText)) out.push('"epoche" must be a list of the keys of epochs.');
+    else for (const k of t.epoche || []) if (!epochKeys.has(k)) out.push(`"epoche" names ${k}, which is not a schluessel in epochen.json.`);
+    if (t.geschichten != null && !isList(t.geschichten, isText)) out.push('"geschichten" must be a list of the keys of stories.');
+    else for (const k of t.geschichten || []) if (!keys.has(k)) out.push(`"geschichten" names ${k}, but no story has this schluessel.`);
+    return out;
+  });
+
+  // where the links of a text lead: the web, its own page, a picture, a story or a word of this folder
+  const linkFaults = (where, html) => {
+    for (const target of targetsIn(html)) {
+      if (/^(https?:|mailto:|#)/i.test(target)) continue;
+      if (STORY_LINK.test(target)) {
+        if (!keys.has(target.slice(2))) errors.push(`${where}: the link "${target}" leads to no story (a link to a story is G:<schluessel>, nothing after it).`);
+        continue;
+      }
+      if (TERM_LINK.test(target)) {
+        if (!termKeys.has(target.slice(2))) errors.push(`${where}: the link "${target}" leads to no word of lexikon.json (a link to a word is L:<schluessel>, nothing after it).`);
+        continue;
+      }
+      let clean = target.split('#')[0];
+      try { clean = decodeURIComponent(clean); } catch { /* checked as written */ }
+      if (!PICTURE.test(clean)) errors.push(`${where}: the link "${target}" leads out of the folder (pictures are bilder/name.jpg).`);
+      else if (!present.has(clean)) errors.push(`${where}: "${target}" is not in the folder.`);
+    }
+  };
+  for (const t of terms || []) if (KEY.test(t?.schluessel ?? '') && isText(t.text)) linkFaults(`lexikon.json, ${t.schluessel}`, t.text);
+
+  for (const f of files) {
+    const text = TEXT.exec(f);
+    if (f === 'geschichten.json' || EXTRA.includes(f) || PICTURE.test(f)) continue;
+    if (!text) errors.push(`${f}: this file does not belong here (allowed: geschichten.json, epochen.json, lexikon.json, texte/<schluessel>.html, bilder/*.jpg|png|gif|webp|pdf).`);
+    else if (!keys.has(text[1])) errors.push(`${f}: no story has this schluessel.`);
+    else linkFaults(f, fs.readFileSync(path.join(dir, f), 'utf8'));
   }
   return { errors, stories };
 }

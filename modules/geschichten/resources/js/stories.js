@@ -32,9 +32,12 @@
     return { from: Math.min(...timed.map(s => s.zeit.von_jahr)), to: Math.max(...timed.map(s => s.zeit.bis_jahr)) };
   }
 
+  // A picture of a time: it tells an epoch, not one family's story, and comes with the stories of that epoch.
+  const isEra = s => s.art === 'zeit' && (s.epochen || []).length > 0;
+
   /**
-   * The stories that fit all choices: {line, place, from, to, person, kind, basis, own}; an empty
-   * choice does not narrow. `own` is a set of people (own()): only the stories with one of them
+   * The stories that fit all choices: {line, place, from, to, person, kind, basis, epoch, own}; an
+   * empty choice does not narrow. `own` is a set of people (own()): only the stories with one of them
    * at the centre or beside it. `place` is a place's name: a town with several spots (each its own
    * `ort`) is one place to choose. `basis` is 'erinnert' (only what was told) or 'belegt' (only
    * what is on paper). With a time window, stories without years drop out.
@@ -47,6 +50,7 @@
       && (!f.person || (s.personen || []).some(p => p.id === f.person))
       && (!f.own || (s.personen || []).some(p => p.rolle !== 'genannt' && f.own.has(p.id)))
       && (!f.kind || s.art === f.kind)
+      && (!f.epoch || (s.epochen || []).includes(f.epoch))
       && (!f.basis || (f.basis === 'erinnert' ? TOLD : ON_PAPER).includes(s.grundlage))
       && (!window || (hasYears(s) && s.zeit.von_jahr <= (f.to ?? Infinity) && s.zeit.bis_jahr >= (f.from ?? -Infinity))));
   }
@@ -78,10 +82,34 @@
     return filter(stories, { own: mine }).length ? mine : null;
   }
 
-  // The stories that fit the choices (filter()); the member's own ones (`mine`: own()) unless `state.all`.
-  const chosen = (stories, state, mine) => filter(stories, { ...state, own: state.all ? null : mine });
-  // ... in the order to read them one after the other
-  const reading = (stories, state, mine) => sort(chosen(stories, state, mine), 'zeit');
+  /**
+   * What is shown for the choices: the stories that fit (filter()), the member's own ones
+   * (`mine`: own()) unless `state.all`; and with them, unless `state.noEras`, the pictures of
+   * the times these stories happen in (of the chosen epoch only, when one is chosen). In the
+   * order of `stories`.
+   */
+  function chosen(stories, state, mine) {
+    const tales = filter(stories.filter(s => !isEra(s)), { ...state, own: state.all ? null : mine });
+    const times = new Set(tales.flatMap(s => s.epochen || []));
+    const shown = new Set(tales);
+    if (!state.noEras) {
+      for (const s of stories) if (isEra(s) && s.epochen.some(e => times.has(e)) && (!state.epoch || s.epochen.includes(state.epoch))) shown.add(s);
+    }
+    return stories.filter(s => shown.has(s));
+  }
+
+  // ... in the order to read them one after the other: by time, each picture of a time right before the first story of its epoch
+  function reading(stories, state, mine) {
+    const all = sort(chosen(stories, state, mine), 'zeit');
+    const tales = all.filter(s => !isEra(s));
+    const before = new Map();
+    for (const era of all.filter(isEra)) {
+      const first = tales.find(s => (s.epochen || []).some(e => era.epochen.includes(e)));
+      if (!before.has(first)) before.set(first, []);
+      before.get(first).push(era);
+    }
+    return tales.flatMap(s => [...(before.get(s) || []), s]);
+  }
 
   // Where the story `key` stands in a reading order: {index, count, prev, next}; null when it is not in it.
   function around(order, key) {
@@ -136,12 +164,19 @@
     }, []);
   }
 
-  /** What the filters offer: lines, places (with country and region) and kinds with their numbers, the people, the bases. */
+  /**
+   * What the filters offer: lines, places (with country and region), epochs and kinds with their
+   * numbers, the people, the bases; `eras`: how many pictures of a time there are (they are not
+   * counted among the rest: they come with the stories).
+   */
   function facets(stories) {
     const count = (map, key, more) => map.set(key, { ...more, count: (map.get(key)?.count || 0) + 1 });
-    const lines = new Map(), places = new Map(), kinds = new Map(), people = new Set();
+    const lines = new Map(), places = new Map(), kinds = new Map(), epochs = new Map(), people = new Set();
     const bases = { erinnert: 0, belegt: 0 };
+    let eras = 0;
     for (const s of stories) {
+      if (isEra(s)) { eras++; continue; }
+      for (const e of new Set(s.epochen || [])) count(epochs, e, { value: e });
       for (const l of new Set(s.linien || [])) count(lines, l, { value: l });
       // a place is its name; where it lies (country, region) is what any of its spots says
       for (const name of new Set((s.orte || []).map(o => o.name))) {
@@ -156,10 +191,30 @@
     return {
       lines: [...lines.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)),
       places: [...places.values()].sort((a, b) => a.value.localeCompare(b.value)),
+      epochs: [...epochs.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value)),
       kinds: KINDS.filter(k => kinds.has(k)).map(k => kinds.get(k)),
       people: [...people],
       bases,
+      eras,
     };
+  }
+
+  /**
+   * The epochs as bands over the time line from the year `first` to the year `last`: each cut
+   * to these years (`from`, `to`), in a row (`lane`), overlapping ones in different rows. An
+   * epoch may begin in the year another ends. Epochs outside the years are left out.
+   */
+  function epochLanes(epochs, first, last) {
+    const free = [];
+    const bands = epochs.filter(e => e.von <= last && e.bis >= first)
+      .sort((a, b) => a.von - b.von || b.bis - a.bis)
+      .map(epoch => {
+        let lane = free.findIndex(year => year <= epoch.von);
+        if (lane < 0) lane = free.length;
+        free[lane] = epoch.bis;
+        return { epoch, lane, from: Math.max(epoch.von, first), to: Math.min(epoch.bis, last) };
+      });
+    return { bands, count: free.length };
   }
 
   /**
@@ -215,7 +270,7 @@
 
   const kindNames = t => ({
     szene: t('Scene'), leben: t('Life story'), muster: t('Pattern'), ort: t('Place story'),
-    zeit: t('Era'), raetsel: t('Riddle'), legende: t('Legend'),
+    zeit: t('Picture of a time'), raetsel: t('Riddle'), legende: t('Legend'),
   });
   // how we know, said in a few words where the story itself does not say it
   const basisNames = t => ({
@@ -225,7 +280,7 @@
 
   /* ---------- the address keeps the choices ---------- */
 
-  const PARAMS = { line: 'linie', place: 'ort', from: 'von', to: 'bis', person: 'person', kind: 'art', basis: 'grundlage', all: 'alle', sort: 'sort' };
+  const PARAMS = { line: 'linie', place: 'ort', from: 'von', to: 'bis', person: 'person', kind: 'art', basis: 'grundlage', epoch: 'epoche', all: 'alle', noEras: 'zeitbilder', sort: 'sort' };
 
   // `sort: false` leaves the order of the tiles out: a story's address carries only what narrows
   function toQuery(state, { sort: withSort = true } = {}) {
@@ -233,6 +288,7 @@
     for (const [key, name] of Object.entries(PARAMS)) {
       const v = state[key];
       if (key === 'all') { if (v) out.set(name, '1'); continue; }
+      if (key === 'noEras') { if (v) out.set(name, '0'); continue; }
       if (key === 'sort' && (!withSort || v === 'zeit')) continue;
       if (v != null && v !== '') out.set(name, v);
     }
@@ -251,10 +307,12 @@
       person: /^[A-Za-z0-9_]+$/.test(q.get(PARAMS.person) || '') ? q.get(PARAMS.person) : '',
       kind: one(PARAMS.kind, KINDS),
       basis: one(PARAMS.basis, ['erinnert', 'belegt']),
+      epoch: q.get(PARAMS.epoch) || '',
       all: q.get(PARAMS.all) === '1',
+      noEras: q.get(PARAMS.noEras) === '0',
       sort: one(PARAMS.sort, ['zeit', 'gewicht']) || 'zeit',
     };
   }
 
-  return { KINDS, span, mark, extent, filter, sort, facets, placeGroups, own, chosen, reading, around, mapPoints, bundle, linkRefs, lanes, ticks, minutes, kindNames, basisNames, toQuery, fromQuery };
+  return { KINDS, span, mark, extent, isEra, filter, sort, facets, epochLanes, placeGroups, own, chosen, reading, around, mapPoints, bundle, linkRefs, lanes, ticks, minutes, kindNames, basisNames, toQuery, fromQuery };
 });

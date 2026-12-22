@@ -10,6 +10,7 @@ use Fisharebest\Webtrees\View;
  * and filters while you click or type, no form to send.
  *
  * @var string       $title
+ * @var string       $tabs  views/tabs.phtml, rendered ('' without a lexicon)
  * @var string       $json the stories and the people in them as JSON, already escaped for a script element
  * @var string       $css
  * @var list<string> $js
@@ -22,6 +23,7 @@ use Fisharebest\Webtrees\View;
 <?php View::endpush() ?>
 
 <article class="gs" id="gs">
+    <?= $tabs ?>
     <header class="gs-head">
         <h2 class="gs-title"><?= e($title) ?></h2>
         <div class="gs-head-side">
@@ -32,6 +34,8 @@ use Fisharebest\Webtrees\View;
     </header>
 
     <section class="gs-time" id="gs-time" aria-label="<?= e(I18N::translate('When the stories happened')) ?>" hidden>
+        <?php /* the times the stories happen in, as bands above them; a band narrows to its time (index.js) */ ?>
+        <div class="gs-epochs" id="gs-epochs" role="group" aria-label="<?= e(I18N::translate('The times the stories happen in')) ?>" hidden></div>
         <div class="gs-track" id="gs-track">
             <div class="gs-window" id="gs-window"></div>
             <div class="gs-bars" id="gs-bars"></div>
@@ -48,6 +52,7 @@ use Fisharebest\Webtrees\View;
             <div class="gs-chips gs-whose" role="group" aria-label="<?= e(I18N::translate('Whose stories')) ?>" id="gs-whose" hidden></div>
             <div class="gs-pick gs-pick-person" id="gs-person"></div>
             <div class="gs-pick gs-pick-place" id="gs-place"></div>
+            <div class="gs-pick gs-pick-epoch" id="gs-epoch"></div>
             <div class="gs-chips gs-sort" role="group" aria-label="<?= e(I18N::translate('Order of the stories')) ?>" id="gs-sort"></div>
         </div>
         <div class="gs-row gs-row-chips">
@@ -56,6 +61,7 @@ use Fisharebest\Webtrees\View;
         <div class="gs-row gs-row-chips">
             <div class="gs-chips" role="group" aria-label="<?= e(I18N::translate('Kind of story')) ?>" id="gs-kinds"></div>
             <div class="gs-chips" role="group" aria-label="<?= e(I18N::translate('How we know')) ?>" id="gs-basis"></div>
+            <div class="gs-chips" id="gs-eras" hidden></div>
             <button type="button" class="gs-reset" id="gs-reset" hidden><?= e(I18N::translate('Reset filters')) ?></button>
         </div>
     </div>

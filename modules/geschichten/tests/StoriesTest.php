@@ -105,6 +105,52 @@ check('heads: related stories are those the member reads too, in the order given
     same([], Stories::heads($raw, $everyone, false)[2]['verwandt'], 'not a list');
 });
 
+check('heads: general sources keep a title and an address on the web, nothing else', function () use ($story, $everyone): void {
+    $head = Stories::heads([$story(['quellen' => [
+        ['titel' => 'Ein Buch', 'url' => 'https://example.org/buch', 'mehr' => 'x'], ['titel' => 'Böse', 'url' => 'javascript:alert(1)'], ['url' => 'https://example.org'], 'kein Eintrag',
+    ]])], $everyone, false)[0];
+    same([['titel' => 'Ein Buch', 'url' => 'https://example.org/buch']], $head['quellen']);
+    same([], Stories::heads([$story()], $everyone, false)[0]['quellen']);
+});
+
+check('epochs: the times as epochen.json names them; what could not be one is skipped', function (): void {
+    $raw = [
+        ['schluessel' => 'kaiserreich', 'name' => 'Kaiserreich', 'von' => 1871, 'bis' => 1918, 'region' => 'Nordland', 'kurz' => 'Ein Kaiser.', 'mehr' => 'x'],
+        ['schluessel' => 'republik', 'name' => 'Erste Republik', 'von' => 1918, 'bis' => 1933],
+        ['schluessel' => 'Falsch', 'name' => 'Falsch', 'von' => 1, 'bis' => 2], ['schluessel' => 'ohne-jahre', 'name' => 'Ohne'], ['schluessel' => 'verkehrt', 'name' => 'Verkehrt', 'von' => 1900, 'bis' => 1800], 'kein Eintrag',
+    ];
+    same([
+        ['schluessel' => 'kaiserreich', 'name' => 'Kaiserreich', 'von' => 1871, 'bis' => 1918, 'region' => 'Nordland', 'kurz' => 'Ein Kaiser.'],
+        ['schluessel' => 'republik', 'name' => 'Erste Republik', 'von' => 1918, 'bis' => 1933, 'region' => '', 'kurz' => ''],
+    ], Stories::epochs($raw));
+});
+
+check('lexicon: the words in order of the alphabet, with the names of their epochs and the stories the member reads', function (): void {
+    $epochs = Stories::epochs([['schluessel' => 'kaiserreich', 'name' => 'Kaiserreich', 'von' => 1871, 'bis' => 1918]]);
+    $raw    = [
+        ['schluessel' => 'vollspaenner', 'begriff' => 'Vollspänner', 'varianten' => ['Vollspänner', 'Vollspännerin', 7], 'text' => '<p>Ein Bauer.</p>', 'epoche' => ['kaiserreich', 'gibt-es-nicht'],
+            'region' => 'Nordland', 'quellen' => [['titel' => 'Ein Wörterbuch', 'url' => 'https://example.org/w'], ['titel' => 'x', 'url' => 'ftp://example.org']], 'geschichten' => ['die-muehle', 'der-entwurf']],
+        ['schluessel' => 'aelteste', 'begriff' => 'Älteste', 'text' => '<p>Die Erstgeborene.</p>'],
+        ['schluessel' => 'kossat', 'begriff' => 'Kossat', 'text' => '<p>Ein Kleinbauer.</p>'],
+        ['schluessel' => 'ohne-text', 'begriff' => 'Leer'], ['schluessel' => '../x', 'begriff' => 'Falsch', 'text' => 'x'], 'kein Eintrag',
+    ];
+    $words = Stories::lexicon($raw, $epochs, ['die-muehle' => true]);
+    same(['aelteste', 'kossat', 'vollspaenner'], array_column($words, 'schluessel'), 'Ä sorts with A');
+    same([
+        'schluessel' => 'vollspaenner', 'begriff' => 'Vollspänner', 'varianten' => ['Vollspänner', 'Vollspännerin'], 'text' => '<p>Ein Bauer.</p>',
+        'epochen' => ['Kaiserreich'], 'region' => 'Nordland', 'quellen' => [['titel' => 'Ein Wörterbuch', 'url' => 'https://example.org/w']], 'geschichten' => ['die-muehle'],
+    ], $words[2]);
+    same(['varianten' => [], 'epochen' => [], 'region' => '', 'quellen' => [], 'geschichten' => []], array_intersect_key($words[1], ['varianten' => 1, 'epochen' => 1, 'region' => 1, 'quellen' => 1, 'geschichten' => 1]));
+});
+
+check('read: any of the folder\'s lists by its file name', function (): void {
+    $dir = sys_get_temp_dir() . '/geschichten-' . bin2hex(random_bytes(4));
+    mkdir($dir);
+    file_put_contents($dir . '/epochen.json', json_encode([['schluessel' => 'kaiserreich']]));
+    same('kaiserreich', Stories::read($dir . '/', 'epochen.json')[0]['schluessel']);
+    same([], Stories::read($dir . '/', 'lexikon.json'));
+});
+
 check('ids: everyone the stories name, once', function () use ($story): void {
     same(['I21', 'I22', 'I25', 'I16'], Stories::ids([$story(), $story(['schluessel' => 'zwei'])]));
 });
@@ -165,7 +211,8 @@ $record  = static fn (string $xref): array|null => match ($xref) {
     default => null,
 };
 $tale   = static fn (string $key): string|null => $key === 'das-haus' ? '/geschichten/das-haus' : null;
-$clean  = static fn (string $html): string => StoryHtml::clean($html, $picture, $record, $tale);
+$word   = static fn (string $key): string|null => $key === 'vollspaenner' ? '/lexikon#vollspaenner' : null;
+$clean  = static fn (string $html): string => StoryHtml::clean($html, $picture, $record, $tale, $word);
 
 check('text: plain prose stays as it is, umlauts and all', function () use ($clean): void {
     same('<p>Im März kaufte er die <em>Mühle</em> – für 300 Mark.</p><h2>Der Umzug</h2><blockquote><p>„Es reicht nicht.“</p></blockquote>',
@@ -200,6 +247,19 @@ check('text: G:<schluessel> leads to that story; a story the member may not read
     same('<p>Siehe den <em>Entwurf</em> und das hier.</p>', $clean('<p>Siehe <a href="G:der-entwurf">den <em>Entwurf</em></a> und <a href="G:gibt-es-nicht">das hier</a>.</p>'));
     same('<p><a>x</a> <a>y</a> <a>z</a> <a>kein Ziel</a></p>', $clean('<p><a href="G:../das-haus">x</a> <a href="G:das-haus#oben">y</a> <a href="g:Das-Haus">z</a> <a href="javascript:G:das-haus">kein Ziel</a></p>'),
         'only G: and a key as it is written; anything else leads nowhere, like every address the text may not have');
+});
+
+check('text: L:<schluessel> marks a word the lexicon explains; a word it does not know is a word like any other', function () use ($clean): void {
+    same('<p>Er war <a href="/lexikon#vollspaenner" class="gs-term" data-term="vollspaenner">Vollspänner</a> und kein Halbspänner.</p>',
+        $clean('<p>Er war <a href="L:vollspaenner" class="x" onclick="y()">Vollspänner</a> und kein <a href="L:halbspaenner">Halbspänner</a>.</p>'));
+    same('<p><a>x</a> <a>y</a></p>', $clean('<p><a href="L:vollspaenner#oben">x</a> <a href="l:Vollspaenner">y</a></p>'));
+    same('<p><span>Wort</span></p>', $clean('<p><span data-term="vollspaenner" class="gs-term">Wort</span></p>'), 'only the cleaner marks words');
+});
+
+check('text: the words a cleaned text explains, each once, in the order they come', function () use ($clean): void {
+    $text = $clean('<p><a href="L:vollspaenner">Vollspänner</a>, <a href="L:halbspaenner">Halbspänner</a>, noch ein <a href="L:vollspaenner">Vollspänner</a>.</p>');
+    same(['vollspaenner'], StoryHtml::terms($text));
+    same([], StoryHtml::terms('<p>Nichts.</p>'));
 });
 
 check('text: ids and the links to them get a prefix, so a text cannot take a name the page uses', function () use ($clean): void {

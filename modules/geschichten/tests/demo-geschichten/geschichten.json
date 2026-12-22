@@ -289,7 +289,10 @@
    "von_jahr": 1924,
    "bis_jahr": 1993
   },
-  "epochen": [],
+  "epochen": [
+   "Weimarer Republik",
+   "Nachkriegszeit"
+  ],
   "belege": [
    "S2"
   ],
@@ -322,21 +325,18 @@
   "personen": [
    {
     "id": "I33",
-    "rolle": "haupt"
+    "rolle": "genannt"
    },
    {
     "id": "I34",
-    "rolle": "neben"
+    "rolle": "genannt"
    },
    {
     "id": "I5",
-    "rolle": "neben"
+    "rolle": "genannt"
    }
   ],
-  "kanten": [
-   "I33=I34",
-   "I33>I5"
-  ],
+  "kanten": [],
   "familien": [
    "F13"
   ],
@@ -379,7 +379,13 @@
   "woerter": 980,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/nach-dem-krieg-in-lindenberg.html"
+  "text": "texte/nach-dem-krieg-in-lindenberg.html",
+  "quellen": [
+   {
+    "titel": "Eine Chronik der Nachkriegsjahre (erfunden)",
+    "url": "https://example.org/chronik/1945-1955"
+   }
+  ]
  },
  {
   "schluessel": "wer-war-frieda",
@@ -429,7 +435,9 @@
    "von_jahr": 1853,
    "bis_jahr": 1919
   },
-  "epochen": [],
+  "epochen": [
+   "Kaiserreich"
+  ],
   "belege": [
    "S1"
   ],
@@ -601,5 +609,44 @@
   "status": "entwurf",
   "stand": "abc1234",
   "text": "texte/der-umzug-nach-birkenhain.html"
+ },
+ {
+  "schluessel": "das-kaiserreich-auf-dem-land",
+  "titel": "Das Kaiserreich auf dem Land",
+  "untertitel": "Was sich nach 1871 im Dorf änderte, und was nicht",
+  "art": "zeit",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "belegt",
+  "erinnert_von": [],
+  "herkunft": "",
+  "gewicht": 2,
+  "personen": [],
+  "kanten": [],
+  "familien": [],
+  "linien": [],
+  "orte": [],
+  "zeit": {
+   "von": "1871",
+   "bis": "1918",
+   "von_jahr": 1871,
+   "bis_jahr": 1918
+  },
+  "epochen": [
+   "Kaiserreich"
+  ],
+  "belege": [],
+  "kurz": "Ein Kaiser in der Hauptstadt, im Dorf der Schulze, der Pfarrer und der Schmied: wie die große Zeit im Kleinen aussah.",
+  "woerter": 120,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/das-kaiserreich-auf-dem-land.html",
+  "quellen": [
+   {
+    "titel": "Dorfleben im Kaiserreich (erfunden)",
+    "url": "https://example.org/dorfleben"
+   }
+  ]
  }
 ]

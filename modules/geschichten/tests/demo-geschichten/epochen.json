@@ -1,0 +1,34 @@
+[
+ {
+  "schluessel": "kaiserreich",
+  "name": "Kaiserreich",
+  "von": 1871,
+  "bis": 1918,
+  "region": "Nordland",
+  "kurz": "Ein Kaiser, viele Uniformen, und auf dem Land ändert sich wenig."
+ },
+ {
+  "schluessel": "weimarer-republik",
+  "name": "Weimarer Republik",
+  "von": 1918,
+  "bis": 1933,
+  "region": "Nordland",
+  "kurz": "Die erste Republik: neue Rechte, wenig Geld."
+ },
+ {
+  "schluessel": "inflation",
+  "name": "Inflation",
+  "von": 1921,
+  "bis": 1923,
+  "region": "Nordland",
+  "kurz": "Das Geld verliert in Monaten seinen Wert."
+ },
+ {
+  "schluessel": "nachkriegszeit",
+  "name": "Nachkriegszeit",
+  "von": 1945,
+  "bis": 1955,
+  "region": "Nordland",
+  "kurz": "Trümmer, Lebensmittelkarten, Neuanfang."
+ }
+]

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Geschichten;
 
+use Collator;
+
 use function array_column;
 use function array_fill_keys;
 use function array_filter;
@@ -24,10 +26,12 @@ use function preg_match;
 use function preg_split;
 use function str_contains;
 use function trim;
+use function usort;
 
 /**
- * The stories as the research repo delivers them (data/geschichten/geschichten.json,
- * docs/operations.md "Geschichten"), read and narrowed to what one member may see. Plain PHP
+ * The stories as the research repo delivers them (data/geschichten/geschichten.json, with
+ * epochen.json and lexikon.json beside it; docs/operations.md "Geschichten"), read and narrowed
+ * to what one member may see. Plain PHP
  * without webtrees, so it can be tested (tests/StoriesTest.php): who is visible comes in as a
  * list of ids.
  */
@@ -41,11 +45,11 @@ final class Stories
     private const array ROLES = ['haupt', 'neben', 'genannt'];
 
     /**
-     * @return list<mixed> the entries of geschichten.json, unchecked; empty without the file
+     * @return list<mixed> the entries of one of the folder's lists (geschichten.json, epochen.json, lexikon.json), unchecked; empty without the file
      */
-    public static function read(string $dir): array
+    public static function read(string $dir, string $file = 'geschichten.json'): array
     {
-        $raw = json_decode((string) @file_get_contents($dir . 'geschichten.json'), true);
+        $raw = json_decode((string) @file_get_contents($dir . $file), true);
 
         return is_array($raw) ? array_values($raw) : [];
     }
@@ -146,6 +150,7 @@ final class Stories
                 'zeit'         => is_int($time['von_jahr'] ?? null) && is_int($time['bis_jahr'] ?? null) ? ['von_jahr' => $time['von_jahr'], 'bis_jahr' => $time['bis_jahr']] : null,
                 'epochen'      => self::texts($story['epochen'] ?? null),
                 'belege'       => self::texts($story['belege'] ?? null),
+                'quellen'      => self::sources($story['quellen'] ?? null),
                 'verwandt'     => self::texts($story['verwandt'] ?? null),
                 'bild'         => is_string($picture['datei'] ?? null) && preg_match(self::PICTURE, $picture['datei']) === 1 ? ['datei' => $picture['datei'], 'text' => self::text($picture['text'] ?? null)] : null,
                 'kurz'         => self::text($story['kurz'] ?? null),
@@ -161,6 +166,71 @@ final class Stories
         }
 
         return $heads;
+    }
+
+    /* ---------- the times the stories name, and the words explained ---------- */
+
+    /**
+     * @param list<mixed> $raw the entries of epochen.json
+     *
+     * @return list<array{schluessel:string,name:string,von:int,bis:int,region:string,kurz:string}>
+     */
+    public static function epochs(array $raw): array
+    {
+        $epochs = [];
+        foreach ($raw as $epoch) {
+            if (!is_array($epoch) || !self::isKey($epoch['schluessel'] ?? null) || !is_string($epoch['name'] ?? null) || $epoch['name'] === '') {
+                continue;
+            }
+            if (!is_int($epoch['von'] ?? null) || !is_int($epoch['bis'] ?? null) || $epoch['von'] > $epoch['bis']) {
+                continue;
+            }
+            $epochs[] = [
+                'schluessel' => $epoch['schluessel'], 'name' => $epoch['name'], 'von' => $epoch['von'], 'bis' => $epoch['bis'],
+                'region' => self::text($epoch['region'] ?? null), 'kurz' => self::text($epoch['kurz'] ?? null),
+            ];
+        }
+
+        return $epochs;
+    }
+
+    /**
+     * The words of lexikon.json in the order of the alphabet. `text` is still the research repo's
+     * HTML (StoryHtml cleans it for the page); epochs come as their names, and of the stories a
+     * word comes up in only those the member reads (`$shown`: schluessel => true).
+     *
+     * @param list<mixed>               $raw
+     * @param list<array<string,mixed>> $epochs as epochs() gives them
+     * @param array<string,bool>        $shown
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function lexicon(array $raw, array $epochs, array $shown): array
+    {
+        $names = array_column($epochs, 'name', 'schluessel');
+        $words = [];
+        foreach ($raw as $word) {
+            if (!is_array($word) || !self::isKey($word['schluessel'] ?? null)) {
+                continue;
+            }
+            if (!is_string($word['begriff'] ?? null) || $word['begriff'] === '' || !is_string($word['text'] ?? null) || $word['text'] === '') {
+                continue;
+            }
+            $words[] = [
+                'schluessel'  => $word['schluessel'],
+                'begriff'     => $word['begriff'],
+                'varianten'   => self::texts($word['varianten'] ?? null),
+                'text'        => $word['text'],
+                'epochen'     => array_values(array_filter(array_map(static fn (string $key): string => $names[$key] ?? '', self::texts($word['epoche'] ?? null)))),
+                'region'      => self::text($word['region'] ?? null),
+                'quellen'     => self::sources($word['quellen'] ?? null),
+                'geschichten' => array_values(array_filter(self::texts($word['geschichten'] ?? null), static fn (string $key): bool => isset($shown[$key]))),
+            ];
+        }
+        $collator = new Collator('de');
+        usort($words, static fn (array $a, array $b): int => (int) $collator->compare($a['begriff'], $b['begriff']));
+
+        return $words;
     }
 
     /* ---------- the stories at a person, a family, a place (`$heads` as heads() gives them) ---------- */
@@ -274,6 +344,28 @@ final class Stories
         }
 
         return $places;
+    }
+
+    private static function isKey(mixed $value): bool
+    {
+        return is_string($value) && preg_match(self::KEY, $value) === 1;
+    }
+
+    /**
+     * General sources: a title and an address on the web.
+     *
+     * @return list<array{titel:string,url:string}>
+     */
+    private static function sources(mixed $value): array
+    {
+        $sources = [];
+        foreach (self::listOf($value) as $source) {
+            if (is_array($source) && is_string($source['titel'] ?? null) && $source['titel'] !== '' && is_string($source['url'] ?? null) && preg_match('/^https?:\/\/\S+$/i', $source['url']) === 1) {
+                $sources[] = ['titel' => $source['titel'], 'url' => $source['url']];
+            }
+        }
+
+        return $sources;
     }
 
     private static function text(mixed $value): string

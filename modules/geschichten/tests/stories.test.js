@@ -176,6 +176,67 @@ test('mapPoints: every place of the stories with its story\'s number in the read
   ]);
 });
 
+/* ---------- epochs and pictures of a time ---------- */
+
+const in_ = (key, von, epochen, extra = {}) => story(key, { zeit: years(von, von), epochen, ...extra });
+const era = (key, von, epochen, extra = {}) => in_(key, von, epochen, { art: 'zeit', ...extra });
+const TIMES = [
+  in_('hochzeit', 1880, ['Kaiserreich'], { linien: ['Becker'] }),
+  in_('brief', 1926, ['Republik'], { linien: ['Becker'] }),
+  in_('wende', 1918, ['Kaiserreich', 'Republik'], { linien: ['Roth'] }),
+  in_('markt', 1890, [], { linien: ['Roth'] }),
+  era('bild-kaiserreich', 1871, ['Kaiserreich']),
+  era('bild-republik', 1918, ['Republik']),
+  era('bild-nachkrieg', 1945, ['Nachkrieg']),
+  story('alte-zeit', { art: 'zeit', zeit: years(1850, 1850), linien: ['Roth'] }),
+];
+
+test('a picture of a time comes with the stories of its epoch, whatever else narrows them', () => {
+  assert.equal(S.isEra(TIMES[4]), true);
+  assert.equal(S.isEra(TIMES[7]), false, 'without an epoch it is a story like any other');
+  assert.deepEqual(keys(S.chosen(TIMES, {}, null)), ['hochzeit', 'brief', 'wende', 'markt', 'bild-kaiserreich', 'bild-republik', 'alte-zeit'], 'no story of the Nachkrieg, no picture of it');
+  assert.deepEqual(keys(S.chosen(TIMES, { line: 'Becker', from: 1870, to: 1900 }, null)), ['hochzeit', 'bild-kaiserreich']);
+  assert.deepEqual(keys(S.chosen(TIMES, { noEras: true }, null)), ['hochzeit', 'brief', 'wende', 'markt', 'alte-zeit']);
+  assert.deepEqual(keys(S.chosen(TIMES, { kind: 'szene', line: 'Roth' }, null)), ['wende', 'markt', 'bild-kaiserreich', 'bild-republik']);
+});
+
+test('filter by epoch: the stories of that time, and only its picture', () => {
+  assert.deepEqual(keys(S.chosen(TIMES, { epoch: 'Kaiserreich' }, null)), ['hochzeit', 'wende', 'bild-kaiserreich']);
+  assert.deepEqual(keys(S.chosen(TIMES, { epoch: 'Nachkrieg' }, null)), []);
+});
+
+test('my stories take the pictures of the times my stories happen in', () => {
+  const mine = new Set(['ME']);
+  const list = [in_('meine', 1926, ['Republik'], { personen: [{ id: 'ME', rolle: 'haupt' }] }), in_('fremde', 1880, ['Kaiserreich'], { personen: [{ id: 'XX', rolle: 'haupt' }] }), TIMES[4], TIMES[5]];
+  assert.deepEqual(keys(S.chosen(list, {}, mine)), ['meine', 'bild-republik']);
+  assert.deepEqual(keys(S.chosen(list, { all: true }, mine)), ['meine', 'fremde', 'bild-kaiserreich', 'bild-republik']);
+});
+
+test('reading: a picture of a time stands right before the first story of its epoch', () => {
+  assert.deepEqual(keys(S.reading(TIMES, {}, null)), ['alte-zeit', 'bild-kaiserreich', 'hochzeit', 'markt', 'bild-republik', 'wende', 'brief']);
+  assert.deepEqual(keys(S.reading(TIMES, { line: 'Becker' }, null)), ['bild-kaiserreich', 'hochzeit', 'bild-republik', 'brief']);
+  const two = [in_('eins', 1900, ['A', 'B']), era('bild-b', 1890, ['B']), era('bild-a', 1880, ['A']), era('bild-ab', 1885, ['A', 'B'])];
+  assert.deepEqual(keys(S.reading(two, {}, null)), ['bild-a', 'bild-ab', 'bild-b', 'eins'], 'several before one story: in order of time');
+});
+
+test('facets: the epochs with how many stories each; a picture of a time is not a kind to choose', () => {
+  const f = S.facets(TIMES);
+  assert.deepEqual(f.epochs, [{ value: 'Kaiserreich', count: 2 }, { value: 'Republik', count: 2 }]);
+  assert.deepEqual(f.kinds, [{ value: 'szene', count: 4 }, { value: 'zeit', count: 1 }]);
+  assert.equal(f.eras, 3);
+});
+
+test('epochLanes: the epochs as bands in rows, overlapping ones in different rows; one ends in the year the next begins', () => {
+  const E = (schluessel, von, bis) => ({ schluessel, name: schluessel, von, bis });
+  const rows = S.epochLanes([E('republik', 1918, 1933), E('kaiserreich', 1871, 1918), E('gruenderzeit', 1871, 1890), E('krieg', 1914, 1918), E('spaeter', 2050, 2060), E('frueher', 1700, 1750)], 1860, 1950);
+  assert.deepEqual(rows.bands.map(b => [b.epoch.schluessel, b.lane, b.from, b.to]), [
+    ['kaiserreich', 0, 1871, 1918], ['gruenderzeit', 1, 1871, 1890], ['krieg', 1, 1914, 1918], ['republik', 0, 1918, 1933],
+  ]);
+  assert.equal(rows.count, 2);
+  assert.deepEqual(S.epochLanes([E('lang', 1800, 2000)], 1860, 1950).bands.map(b => [b.from, b.to]), [[1860, 1950]], 'cut to the years of the time line');
+  assert.deepEqual(S.epochLanes([], 1860, 1950), { bands: [], count: 0 });
+});
+
 test('bundle: points at the same place are one pin with all their numbers, in order', () => {
   const at = (lat, lng, nummer, name) => ({ lat, lng, nummer, name });
   const groups = S.bundle([at(51.9, 11.5, 5, 'Eichental 1946'), at(52.1, 11.7, 2, 'Rosenau'), at(51.9, 11.5, 3, 'Eichental 1902'), at(51.90001, 11.5, 3, 'Eichental, die Mühle')]);
@@ -245,12 +306,12 @@ test('minutes: about how long a story reads, never less than one', () => {
 });
 
 test('the address keeps the choices: written and read back, unknown values dropped', () => {
-  const state = { line: 'Becker', place: 'Mühlbach', from: 1900, to: 1950, person: 'I9', kind: 'szene', basis: 'erinnert', all: true, sort: 'gewicht' };
+  const state = { line: 'Becker', place: 'Mühlbach', from: 1900, to: 1950, person: 'I9', kind: 'szene', basis: 'erinnert', epoch: 'Kaiserreich', all: true, noEras: true, sort: 'gewicht' };
   const query = S.toQuery(state);
-  assert.equal(query, 'linie=Becker&ort=M%C3%BChlbach&von=1900&bis=1950&person=I9&art=szene&grundlage=erinnert&alle=1&sort=gewicht');
+  assert.equal(query, 'linie=Becker&ort=M%C3%BChlbach&von=1900&bis=1950&person=I9&art=szene&grundlage=erinnert&epoche=Kaiserreich&alle=1&zeitbilder=0&sort=gewicht');
   assert.deepEqual(S.fromQuery(query), state);
   assert.equal(S.toQuery({ sort: 'zeit' }), '', 'the usual order is not written');
-  assert.deepEqual(S.fromQuery('art=roman&grundlage=x&von=abc&sort=quer&linie=Roth'), { line: 'Roth', place: '', from: null, to: null, person: '', kind: '', basis: '', all: false, sort: 'zeit' });
+  assert.deepEqual(S.fromQuery('art=roman&grundlage=x&von=abc&sort=quer&linie=Roth'), { line: 'Roth', place: '', from: null, to: null, person: '', kind: '', basis: '', epoch: '', all: false, noEras: false, sort: 'zeit' });
   assert.equal(S.toQuery({ all: false, sort: 'zeit' }), '');
   assert.equal(S.toQuery({ line: 'Roth', all: true, sort: 'gewicht' }, { sort: false }), 'linie=Roth&alle=1', 'for a story\'s address: what narrows, not how the tiles lie');
 });

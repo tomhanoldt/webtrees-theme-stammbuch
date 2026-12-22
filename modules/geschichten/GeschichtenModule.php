@@ -70,7 +70,11 @@ use function view;
  * data/geschichten/ (tools/geschichten.js checks them there); this module
  * shows them: an index with filters, a time line and a map, and a page per
  * story that reads like a chapter of a book and leads on to the next story
- * and to the stories related to it. The stories also show where they belong:
+ * and to the stories related to it. The stories also teach: they name the
+ * times they happen in (epochen.json: bands on the time line, a filter, and
+ * pictures of a time that come with the stories of an epoch), and words the
+ * lexicon explains (lexikon.json: a note at the word, and a page of all
+ * words). The stories also show where they belong:
  * on the Stammbaum's map (forTree()), at each person (a section of the person
  * page), at a family and at a place (atFamily(), atPlace()). Every member reads the finished stories,
  * except those about people the member may not see (Stories::heads()).
@@ -87,6 +91,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     private const string ROUTE_INDEX = '/tree/{tree}/geschichten';
     private const string ROUTE_STORY = '/tree/{tree}/geschichten/{schluessel}';
     private const string ROUTE_FILE  = '/tree/{tree}/geschichten-bild';
+    private const string ROUTE_WORDS = '/tree/{tree}/lexikon';
 
     private const array MIME = [
         'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png',
@@ -102,7 +107,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         View::registerCustomView('::modules/place-hierarchy/page', $this->name() . '::place-page');
 
         $map = Registry::routeFactory()->routeMap();
-        foreach ([self::ROUTE_INDEX, self::ROUTE_STORY, self::ROUTE_FILE] as $path) {
+        foreach ([self::ROUTE_INDEX, self::ROUTE_STORY, self::ROUTE_FILE, self::ROUTE_WORDS] as $path) {
             $map->get(static::class . $path, $path, $this)->extras(['middleware' => [AuthLoggedIn::class]]);
         }
     }
@@ -334,7 +339,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             'leben'   => I18N::translate('Life story'),
             'muster'  => I18N::translate('Pattern'),
             'ort'     => I18N::translate('Place story'),
-            'zeit'    => I18N::translate('Era'),
+            'zeit'    => I18N::translate('Picture of a time'),
             'raetsel' => I18N::translate('Riddle'),
             'legende' => I18N::translate('Legend'),
         ];
@@ -372,6 +377,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         return match ($route instanceof Route ? $route->name : '') {
             static::class . self::ROUTE_STORY => $this->storyPage($request, $tree),
             static::class . self::ROUTE_FILE  => $this->file($request, $tree),
+            static::class . self::ROUTE_WORDS => $this->lexiconPage($tree),
             default                           => $this->indexPage($tree),
         };
     }
@@ -386,6 +392,65 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         return route(static::class . self::ROUTE_FILE, ['tree' => $tree->name(), 'pfad' => $path]);
     }
 
+    private function indexUrl(Tree $tree, array $choices = []): string
+    {
+        return route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()] + $choices);
+    }
+
+    /** Where the lexicon explains a word (the whole lexicon without a word). */
+    private function lexiconUrl(Tree $tree, string $key = ''): string
+    {
+        return route(static::class . self::ROUTE_WORDS, ['tree' => $tree->name()]) . ($key !== '' ? '#lx-' . $key : '');
+    }
+
+    /** @return list<array{schluessel:string,name:string,von:int,bis:int,region:string,kurz:string}> the times the stories name */
+    private function epochs(): array
+    {
+        return Stories::epochs(Stories::read($this->root(), 'epochen.json'));
+    }
+
+    /**
+     * The words of the lexicon, as Stories::lexicon() gives them, by their schluessel.
+     *
+     * @param list<array<string,mixed>> $stories the stories the member may read
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function words(array $stories): array
+    {
+        $words = Stories::lexicon(Stories::read($this->root(), 'lexikon.json'), $this->epochs(), array_fill_keys(array_column($stories, 'schluessel'), true));
+
+        return array_column($words, null, 'schluessel');
+    }
+
+    /**
+     * A text of the research repo (a story's, a word's explanation), safe for the page.
+     *
+     * @param array<string,array<string,mixed>> $stories the stories the member may read, by schluessel
+     * @param array<string,array<string,mixed>> $words   the words of the lexicon, by schluessel
+     */
+    private function clean(Tree $tree, string $html, array $stories, array $words): string
+    {
+        return StoryHtml::clean(
+            $html,
+            fn (string $path): string => $this->pictureUrl($tree, $path),
+            fn (string $xref): array|null => $this->record($tree, $xref),
+            // a link to another story (G:<schluessel>), when the member may read that one too
+            fn (string $key): string|null => isset($stories[$key]) ? $this->storyUrl($tree, $key) : null,
+            // a word the lexicon explains (L:<schluessel>)
+            fn (string $key): string|null => isset($words[$key]) ? $this->lexiconUrl($tree, $key) : null,
+        );
+    }
+
+    /** The two pages of the stories as tabs, '' while there is no lexicon (then there is one page). */
+    private function tabs(Tree $tree, string $active): string
+    {
+        return Stories::read($this->root(), 'lexikon.json') === [] ? '' : view($this->name() . '::tabs', [
+            'active' => $active,
+            'tabs'   => ['index' => [$this->title(), $this->indexUrl($tree)], 'lexicon' => [I18N::translate('Lexicon'), $this->lexiconUrl($tree)]],
+        ]);
+    }
+
     private function indexPage(Tree $tree): ResponseInterface
     {
         [$stories, $people] = $this->visible($tree, Stories::read($this->root()));
@@ -398,9 +463,11 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         return $this->viewResponse($this->name() . '::index', [
             'title' => $this->title(),
             'tree'  => $tree,
+            'tabs'  => $this->tabs($tree, 'index'),
             'json'  => json_encode([
                 'stories' => $stories,
                 'people'  => $people,
+                'epochs'  => $this->epochs(),
                 'kin'     => $this->kin($tree),
                 'leaflet' => $map ? Registry::container()->get(LeafletJsService::class)->config() : null,
                 'urls'    => ['story' => $this->storyUrl($tree, '__KEY__'), 'picture' => $this->pictureUrl($tree, '__PATH__')],
@@ -423,14 +490,24 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         }
 
         $byKey = array_column($stories, null, 'schluessel');
+        $words = $this->words($stories);
         $raw   = (string) @file_get_contents($this->root() . 'texte/' . $key . '.html');
-        $text  = StoryHtml::clean(
-            $raw,
-            fn (string $path): string => $this->pictureUrl($tree, $path),
-            fn (string $xref): array|null => $this->record($tree, $xref),
-            // a link to another story (G:<schluessel>), when the member may read that one too
-            fn (string $other): string|null => isset($byKey[$other]) ? $this->storyUrl($tree, $other) : null,
-        );
+        $text  = $this->clean($tree, $raw, $byKey, $words);
+        // the words the text marks, with what the lexicon says: for the note at the word, and for the list on paper
+        $terms = array_map(fn (string $word): array => [
+            'key'  => $word,
+            'word' => $words[$word]['begriff'],
+            'text' => $this->clean($tree, $words[$word]['text'], $byKey, []),
+            'url'  => $this->lexiconUrl($tree, $word),
+        ], StoryHtml::terms($text));
+        // the times the story happens in, each leading to the stories of that time
+        $known = array_column($this->epochs(), null, 'name');
+        $times = array_map(fn (string $name): array => [
+            'name'  => $name,
+            'years' => isset($known[$name]) ? $known[$name]['von'] . '–' . $known[$name]['bis'] : '',
+            'short' => $known[$name]['kurz'] ?? '',
+            'url'   => $this->indexUrl($tree, ['epoche' => $name]),
+        ], $story['epochen']);
 
         $stammbaum = Registry::container()->get(ModuleService::class)->findByName('_stammbaum_');
         $personUrl = static fn (string $id): string => $stammbaum instanceof StammbaumModule ? route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => $id]) : '';
@@ -453,9 +530,11 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             'cast'     => $cast,
             'told'     => array_map(fn (string $id): array => $this->source($tree, $id, $refs), $story['erinnert_von']),
             'records'  => array_map(fn (string $id): array => $this->source($tree, $id, $refs), $story['belege']),
+            'terms'    => $terms,
+            'times'    => $times,
             // the stories to read on with, as at a person: picture, title, subtitle
             'more'     => $this->section($tree, array_map(static fn (string $other): array => $byKey[$other], $story['verwandt']), []),
-            'indexUrl' => route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()]),
+            'indexUrl' => $this->indexUrl($tree),
             'treeUrl'  => $story['personen'] !== [] ? $this->treeUrl($tree, $key) : '',
             'manager'  => Auth::isManager($tree),
             'data'     => json_encode([
@@ -463,11 +542,11 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
                 // every story the member may read, with what the filters and the reading order go by
                 'stories' => array_map(static fn (array $s): array => [
                     'schluessel' => $s['schluessel'], 'titel' => $s['titel'], 'art' => $s['art'], 'grundlage' => $s['grundlage'], 'gewicht' => $s['gewicht'],
-                    'personen' => $s['personen'], 'linien' => $s['linien'], 'zeit' => $s['zeit'],
+                    'personen' => $s['personen'], 'linien' => $s['linien'], 'zeit' => $s['zeit'], 'epochen' => $s['epochen'],
                     'orte' => array_map(static fn (array $o): array => ['name' => $o['name']], $s['orte']),
                 ], $stories),
                 'kin'     => $this->kin($tree),
-                'urls'    => ['story' => $this->storyUrl($tree, '__KEY__'), 'index' => route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()])],
+                'urls'    => ['story' => $this->storyUrl($tree, '__KEY__'), 'index' => $this->indexUrl($tree)],
                 'refs'    => $refs,
                 'leaflet' => $places !== [] ? Registry::container()->get(LeafletJsService::class)->config() : null,
                 'i18n'    => $this->scriptTranslations(),
@@ -475,6 +554,42 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             ], self::JSON),
             'css'      => $this->assetUrl('css/geschichten.css'),
             'js'       => [...$this->logicScripts(), $this->assetUrl('js/story.js')],
+        ]);
+    }
+
+    /**
+     * The lexicon: every word the research repo explains, in the order of the alphabet, with its
+     * sources and the stories it comes up in. resources/js/lexicon.js narrows it while you type.
+     */
+    private function lexiconPage(Tree $tree): ResponseInterface
+    {
+        [$stories] = $this->visible($tree, Stories::read($this->root()));
+        $byKey = array_column($stories, null, 'schluessel');
+        $words = $this->words($stories);
+        $personen = Registry::container()->get(ModuleService::class)->findByName('_personen_');
+
+        return $this->viewResponse($this->name() . '::lexicon', [
+            'title' => I18N::translate('Lexicon'),
+            'tree'  => $tree,
+            'tabs'  => $this->tabs($tree, 'lexicon'),
+            'words' => array_map(fn (array $word): array => [
+                'key'      => $word['schluessel'],
+                'word'     => $word['begriff'],
+                'variants' => array_values(array_filter($word['varianten'], static fn (string $v): bool => $v !== $word['begriff'])),
+                'text'     => $this->clean($tree, $word['text'], $byKey, $words),
+                'times'    => array_map(fn (string $name): array => ['name' => $name, 'url' => $this->indexUrl($tree, ['epoche' => $name])], $word['epochen']),
+                'region'   => $word['region'],
+                'sources'  => $word['quellen'],
+                'stories'  => array_map(fn (string $key): array => ['title' => $byKey[$key]['titel'], 'url' => $this->storyUrl($tree, $key)], $word['geschichten']),
+            ], array_values($words)),
+            'json'  => json_encode([
+                // what the search goes by: the word and its other forms
+                'words' => array_map(static fn (array $word): array => ['id' => $word['schluessel'], 'label' => $word['begriff'], 'aka' => $word['varianten']], array_values($words)),
+                'i18n'  => $this->scriptTranslations(),
+                'lang'  => I18N::languageTag(),
+            ], self::JSON),
+            'css'   => $this->assetUrl('css/geschichten.css'),
+            'js'    => [...($personen instanceof PersonenModule ? [$personen->assetUrl('js/suggest.js')] : []), $this->assetUrl('js/dom.js'), $this->assetUrl('js/lexicon.js')],
         ]);
     }
 

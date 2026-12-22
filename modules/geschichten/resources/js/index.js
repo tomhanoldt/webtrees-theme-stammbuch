@@ -6,7 +6,9 @@
  * member with a person in the tree starts with their own stories. The stories
  * shown have a number, their place in the order of time: "read from the
  * start" opens the first, each story leads on to the next, and the map shows
- * their places under these numbers. Nothing to send; the address keeps the
+ * their places under these numbers. The times the stories happen in lie as
+ * bands over the time line; a picture of a time comes with the stories of its
+ * epoch and stands before the first of them. Nothing to send; the address keeps the
  * choices. What to show is decided in stories.js (tested); this file only
  * draws. Everything built from data goes through h(), which only sets text.
  */
@@ -39,6 +41,8 @@
   if (!facets.people.includes(state.person) || !name(state.person)) state.person = '';
   if (!range) state.from = state.to = null;
   if (!mine) state.all = false;
+  if (!facets.epochs.some(e => e.value === state.epoch)) state.epoch = '';
+  if (!facets.eras) state.noEras = false;
 
   /* ---------- filters ---------- */
 
@@ -103,8 +107,27 @@
     },
   });
 
+  // in which time: the epochs the stories name, the earliest first; those epochen.json knows with their years
+  const known = new Map((RAW.epochs || []).map(e => [e.name, e]));
+  const times = facets.epochs.map(e => ({ id: e.value, label: e.value, aka: [known.get(e.value)?.region].filter(Boolean), epoch: known.get(e.value) }))
+    .sort((a, b) => (a.epoch?.von ?? Infinity) - (b.epoch?.von ?? Infinity) || a.label.localeCompare(b.label));
+  $('gs-epoch').hidden = !times.length;
+  const drawEpoch = () => choice($('gs-epoch'), 'epoch', state.epoch, {
+    label: t('Stories of this time'), placeholder: t('Which time?'), empty: t('No time fits.'), caret: true,
+    options: typed => {
+      const keep = typed ? new Set(suggest(times, typed, { limit: times.length }).map(e => e.id)) : null;
+      return [{ label: '', items: times.filter(e => !keep || keep.has(e.id)).map(e => ({ value: e.id, label: e.label, hint: e.epoch ? `${e.epoch.von}–${e.epoch.bis}` : '' })) }];
+    },
+  });
+
+  // the pictures of the times: with the stories, or left out
+  $('gs-eras').hidden = !facets.eras;
+  const drawEras = () => $('gs-eras').replaceChildren(h('button', {
+    type: 'button', class: 'gs-chip', 'aria-pressed': String(!state.noEras), onclick: () => { state.noEras = !state.noEras; update(); },
+  }, t('Pictures of the times'), h('span', {}, num.format(facets.eras))));
+
   $('gs-reset').addEventListener('click', () => {
-    Object.assign(state, { line: '', place: '', from: null, to: null, person: '', kind: '', basis: '' });
+    Object.assign(state, { line: '', place: '', from: null, to: null, person: '', kind: '', basis: '', epoch: '' });
     update();
   });
 
@@ -115,6 +138,7 @@
   const end = range ? range.to + 1 : 1;
   const at = year => `${(year - first) / (end - first) * 100}%`;
   const bars = new Map();
+  const bands = new Map();
   const from = $('gs-from'), to = $('gs-to');
 
   if (range) {
@@ -129,6 +153,24 @@
       bars.set(story.schluessel, bar);
       return bar;
     }));
+    // the times as bands above the stories, only those a story names; a band is a button that narrows to its time
+    const strip = S.epochLanes((RAW.epochs || []).filter(e => times.some(x => x.id === e.name)), first, end);
+    if (strip.bands.length) {
+      $('gs-epochs').hidden = false;
+      $('gs-epochs').style.setProperty('--gs-rows', strip.count);
+      $('gs-epochs').replaceChildren(...strip.bands.map(({ epoch, lane, from: start, to: stop }) => {
+        const band = h('button', {
+          type: 'button', class: 'gs-epoch', 'aria-pressed': 'false',
+          title: [`${epoch.name} ${epoch.von}–${epoch.bis}`, epoch.kurz].filter(Boolean).join(': '),
+          onclick: () => { state.epoch = state.epoch === epoch.name ? '' : epoch.name; update(); },
+        }, h('span', {}, epoch.name));
+        band.style.left = at(start);
+        band.style.width = `calc(${at(stop)} - ${at(start)})`;
+        band.style.setProperty('--gs-row', lane);
+        bands.set(epoch.name, band);
+        return band;
+      }));
+    }
     // as many years under the line as there is room for
     $('gs-axis').replaceChildren(...S.ticks(first, range.to, Math.max(2, Math.floor($('gs-track').clientWidth / 90))).map(year => {
       const tick = h('span', {}, String(year));
@@ -175,13 +217,14 @@
   function tile(s, number, query) {
     const mark = S.mark(s.grundlage);
     const lines = s.linien || [];
-    return h('li', { class: 'gs-tile' },
+    const era = S.isEra(s);
+    return h('li', { class: era ? 'gs-tile gs-tile-era' : 'gs-tile' },
       h('a', { class: 'gs-tile-link', href: storyUrl(s) + query },
         s.bild && !/\.pdf$/i.test(s.bild.datei) ? h('img', { class: 'gs-tile-pic', src: pictureUrl(s.bild.datei), alt: s.bild.text || '', title: s.bild.text || null, loading: 'lazy' }) : null,
         h('span', { class: 'gs-tile-body' },
           h('span', { class: 'gs-tile-meta' },
             h('span', { class: 'gs-tile-number' }, num.format(number)),
-            [KIND[s.art], S.span(s)].filter(Boolean).join(' · '),
+            [KIND[s.art], era ? s.epochen.join(', ') : '', S.span(s)].filter(Boolean).join(' · '),
             mark ? bubble(mark, s.herkunft || BASIS[s.grundlage]) : null,
             STATE[s.status] ? h('span', { class: 'gs-state' }, STATE[s.status]) : null),
           h('span', { class: 'gs-tile-title' }, s.titel),
@@ -216,7 +259,8 @@
   function update() {
     const order = S.reading(all, state, mine);
     const place = new Map(order.map((s, i) => [s.schluessel, i + 1]));
-    const shown = S.sort(order, state.sort);
+    // by time the tiles lie in the order to read them; by weight, the weightiest first
+    const shown = state.sort === 'zeit' ? order : S.sort(order, state.sort);
     // a story's address carries the choices, so reading goes on among the stories shown
     const choices = S.toQuery(state, { sort: false });
     const query = choices ? `?${choices}` : '';
@@ -230,9 +274,12 @@
     for (const draw of redraw) draw();
     drawPerson();
     drawPlace();
+    drawEpoch();
+    drawEras();
+    for (const [name, band] of bands) band.setAttribute('aria-pressed', String(state.epoch === name));
     drawRange();
 
-    const narrowed = Boolean(state.line || state.place || state.person || state.kind || state.basis || state.from != null || state.to != null);
+    const narrowed = Boolean(state.line || state.place || state.person || state.kind || state.basis || state.epoch || state.from != null || state.to != null);
     $('gs-reset').hidden = !narrowed;
     const years = state.from != null || state.to != null ? S.span({ zeit: { von_jahr: state.from ?? first, bis_jahr: state.to ?? range.to } }) : '';
     $('gs-count').textContent = all.length ? [count(shown.length), years].filter(Boolean).join(' \u00b7 ') : '';
