@@ -306,13 +306,8 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         if ($me === '') {
             return null;
         }
-        $extract = (new GraphExtractor($tree))->extract();
 
-        return [
-            'me'       => $me,
-            'people'   => array_map(static fn (array $p): array => ['id' => $p['id'], 'famc' => $p['famc'], 'fams' => $p['fams']], $extract['people']),
-            'families' => array_map(static fn (array $f): array => ['id' => $f['id'], 'husband' => $f['husband'], 'wife' => $f['wife'], 'children' => $f['children']], $extract['families']),
-        ];
+        return ['me' => $me] + (new GraphExtractor($tree))->skeleton();
     }
 
     /**
@@ -596,7 +591,9 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             $cast[$person['rolle']][] = $people[$person['id']] + ['url' => $personUrl($person['id'])];
         }
 
-        $refs   = $this->refs($tree);
+        // the chain and method notes this story names: in its text (K23, METHODIK) and as its sources
+        preg_match_all('/(?<![\p{L}\p{N}])(K\d+|METHODIK)(?![\p{L}\p{N}])/u', $raw, $named);
+        $refs   = $this->refs($tree, array_fill_keys([...$named[1], ...$story['belege'], ...$story['erinnert_von']], true));
         $places = array_values(array_filter($story['orte'], static fn (array $o): bool => $o['lat'] !== null));
 
         return $this->viewResponse($this->name() . '::story', [
@@ -689,13 +686,19 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     }
 
     /**
-     * The shared notes with a REFN the member may see (the research repo's chains and method
-     * notes): REFN (K23, METHODIK) => the note's address.
+     * Of the shared notes with a REFN (the research repo's chains and method notes) those a
+     * story names and the member may see: REFN (K23, METHODIK) => the note's address. There are
+     * hundreds of such notes and a story names a few: only those are looked at.
+     *
+     * @param array<string,bool> $wanted REFN => true
      *
      * @return array<string,string>
      */
-    private function refs(Tree $tree): array
+    private function refs(Tree $tree, array $wanted): array
     {
+        if ($wanted === []) {
+            return [];
+        }
         $refs = [];
         $rows = DB::table('other')
             ->where('o_file', '=', $tree->id())
@@ -703,9 +706,14 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             ->where('o_gedcom', 'LIKE', '%1 REFN %')
             ->get(['o_id', 'o_gedcom']);
         foreach ($rows as $row) {
+            preg_match_all('/\n1 REFN (\S+)/', (string) $row->o_gedcom, $m);
+            $named = array_filter($m[1], static fn (string $refn): bool => isset($wanted[$refn]));
+            if ($named === []) {
+                continue;
+            }
             $note = Registry::noteFactory()->make((string) $row->o_id, $tree);
-            if ($note !== null && $note->canShow() && preg_match_all('/\n1 REFN (\S+)/', (string) $row->o_gedcom, $m) > 0) {
-                foreach ($m[1] as $refn) {
+            if ($note !== null && $note->canShow()) {
+                foreach ($named as $refn) {
                     $refs[$refn] = $note->url();
                 }
             }

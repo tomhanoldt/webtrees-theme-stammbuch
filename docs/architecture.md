@@ -139,7 +139,9 @@ writes at people and events are most of it (three of four megabytes on 2026-12-2
 Stammbaum embeds it whole. `GraphExtractor::facts()` is the same without the notes, for pages
 that count and list (statistics, people, anniversaries); `GraphExtractor::outline()` is who is
 who and whose child with the years of a life, for pages that only name people and follow how
-they are related (tasks, documents). Both are tested (`tests/OutlineTest.php`).
+they are related (tasks, documents). Both are tested (`tests/OutlineTest.php`). A page that only
+has to know who belongs to whom (whose stories are "mine") does not call `extract()` at all:
+`skeleton()` reads the same people and families, only their links, in a fraction of the time.
 
 All pages read `Stammbaum\GraphExtractor`, so the Stammbaum module must be enabled; Gedenktage
 also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to the day a

@@ -100,6 +100,41 @@ final class GraphExtractor
     }
 
     /**
+     * Who is whose child and partner, and nothing else: for a page that only has to know who
+     * belongs to whom (whose stories are "mine"). Read as extract() reads it, so the same people
+     * and families are there; without names, dates, events and notes it takes a fraction of the
+     * time.
+     *
+     * @return array{people: list<array{id:string,famc:string,status:string,fams:list<string>}>, families: list<array{id:string,husband:string,wife:string,children:list<string>}>}
+     */
+    public function skeleton(): array
+    {
+        $people = DB::table('individuals')
+            ->where('i_file', '=', $this->tree->id())
+            ->get()
+            ->map(fn (object $row): Individual => Registry::individualFactory()->new($row->i_id, $row->i_gedcom, null, $this->tree))
+            ->map(fn (Individual $i): array => ['id' => $i->xref()] + $this->links($i))
+            ->values()
+            ->all();
+
+        $families = DB::table('families')
+            ->where('f_file', '=', $this->tree->id())
+            ->get()
+            ->map(fn (object $row): Family => Registry::familyFactory()->new($row->f_id, $row->f_gedcom, null, $this->tree))
+            ->filter(static fn (Family $f): bool => $f->canShow())
+            ->map(static fn (Family $f): array => [
+                'id'       => $f->xref(),
+                'husband'  => $f->husband()?->xref() ?? '',
+                'wife'     => $f->wife()?->xref() ?? '',
+                'children' => $f->children()->map(static fn (Individual $i): string => $i->xref())->values()->all(),
+            ])
+            ->values()
+            ->all();
+
+        return ['people' => $people, 'families' => $families];
+    }
+
+    /**
      * The family as an outline, from what extract() read: who is who and whose child, with the
      * years of a life. For pages that only name people and follow how they are related (tasks,
      * documents): without events, notes, sources and pictures it is a fraction of the size, and
@@ -243,6 +278,27 @@ final class GraphExtractor
     /**
      * @return array<string,mixed>
      */
+    /**
+     * How a person is tied into the family: the family they are a child of (the first one, the
+     * one the chart follows, with how sure that is) and the families they are a partner in.
+     *
+     * @return array{famc:string,status:string,fams:list<string>}
+     */
+    private function links(Individual $individual): array
+    {
+        $links = ['famc' => '', 'status' => '', 'fams' => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all()];
+        foreach ($individual->facts(['FAMC']) as $fact) {
+            $family = $fact->target();
+            if ($family instanceof Family) {
+                $links['famc']   = $family->xref();
+                $links['status'] = strtoupper($fact->attribute('STAT'));
+                break;
+            }
+        }
+
+        return $links;
+    }
+
     private function person(Individual $individual): array
     {
         $names   = $individual->getAllNames();
@@ -265,22 +321,11 @@ final class GraphExtractor
             'events'     => [],
             'media'      => [],
             'citations'  => [],
-            'famc'       => '',
-            'status'     => '',
-            'fams'       => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all(),
+            ...$this->links($individual),
             'url'        => $individual->url(),
             // the research repo's markers (e.g. WIDERLEGT, HILFSPERSON: not a person of the lines)
             'refn'       => $individual->facts(['REFN'])->map(static fn (Fact $f): string => trim($f->value()))->values()->all(),
         ];
-
-        foreach ($individual->facts(['FAMC']) as $fact) {
-            $family = $fact->target();
-            if ($family instanceof Family) {
-                $person['famc']   = $family->xref();
-                $person['status'] = strtoupper($fact->attribute('STAT'));
-                break; // the first parent family is the one the chart follows
-            }
-        }
 
         if (!$individual->canShow()) {
             return $person;
