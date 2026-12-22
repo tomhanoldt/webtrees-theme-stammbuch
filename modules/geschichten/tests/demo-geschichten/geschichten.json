@@ -57,7 +57,8 @@
    "bis_jahr": 1872
   },
   "epochen": [
-   "Kaiserreich"
+   "Kaiserreich",
+   "Gründerjahre"
   ],
   "belege": [
    "S1"
@@ -291,7 +292,8 @@
   },
   "epochen": [
    "Weimarer Republik",
-   "Nachkriegszeit"
+   "Nachkriegszeit",
+   "Bergrepublik"
   ],
   "belege": [
    "S2"
@@ -602,7 +604,9 @@
    "von_jahr": 1957,
    "bis_jahr": 1959
   },
-  "epochen": [],
+  "epochen": [
+   "Bergrepublik"
+  ],
   "belege": [],
   "kurz": "Ein Entwurf: Warum zog die Familie 1957 nach Birkenhain?",
   "woerter": 120,

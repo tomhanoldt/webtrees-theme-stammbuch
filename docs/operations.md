@@ -235,14 +235,18 @@ The stories also teach what the times were like. Three things carry that, all op
 `schluessel` and `name` are unique, `von` and `bis` are years (`von` first), `region` and `kurz`
 may be left out. On the index the epochs that a story names lie as bands above the time line,
 overlapping ones in rows of their own; a band, or the field "Welche Zeit?", narrows to the
-stories of that time (`?epoche=<name>`). The bands share one tint and carry their names: with
-many epochs colours could not tell them apart.
+stories of that time (`?epoche=<name>`). A band carries its name and wears the colour of its
+`region`, with a legend above: the regions in the order of the alphabet get the first eight
+colours, a ninth region and an epoch without region the theme's plain tint. Eight colours are
+what eyes can tell apart, so the fewer regions the epochs name, the better the line reads (on
+2026-12-22 there were ten). With fewer than two regions no colours are used.
 
 A picture of a time ("Zeitbild") is an entry of `geschichten.json` with `"art": "zeit"` and at
 least one epoch: it tells an epoch, not one family's story (its people usually only `genannt`).
 It is shown when a story that is shown names one of its epochs, whatever else narrows the
 stories ("Meine Geschichten" too); "Zeitbilder" switches them off (`?zeitbilder=0`). In the order
-to read, it stands right before the first story of its epochs. Its tile wears the bands' tint.
+to read, it stands right before the first story of its epochs. Its tile wears the colour of its
+epoch's region.
 An entry with `"art": "zeit"` and no epoch is a story like any other.
 
 `lexikon.json`, the words explained:
@@ -264,7 +268,10 @@ are plain and what they mean is a list at the story's end. A key the lexicon doe
 have two tabs, "Geschichten" and "Lexikon": every word in the order of the alphabet, a search
 that also finds `varianten`, the sources and the stories each word comes up in.
 
-Not built: occupations on a person's page explained by the lexicon.
+An occupation at a person (`INDI:OCCU`) is explained too: where its text has a word of the
+lexicon (`begriff` or one of `varianten`, as a whole word, upper or lower case), the word is
+marked wherever webtrees shows the occupation, and on the person's page it opens the same note.
+So `varianten` should hold the forms that occur in the tree's occupations.
 
 ### Where the stories show
 
@@ -535,7 +542,6 @@ Each account remembers its uploads (keys and checksums) in the user setting
   closes that, the home-page promise depends on it.
 - Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
   deployed to, after SMTP is set.
-- Geschichten, not built yet: `warum` is checked and kept but shown nowhere; occupations on a
-  person's page explained by the lexicon.
+- Geschichten, not built yet: `warum` is checked and kept but shown nowhere.
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).

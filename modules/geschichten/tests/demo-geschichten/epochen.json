@@ -30,5 +30,21 @@
   "bis": 1955,
   "region": "Nordland",
   "kurz": "Trümmer, Lebensmittelkarten, Neuanfang."
+ },
+ {
+  "schluessel": "bergrepublik",
+  "name": "Bergrepublik",
+  "von": 1949,
+  "bis": 1975,
+  "region": "Südland",
+  "kurz": "Im Südland entsteht nach dem Krieg ein eigener Staat."
+ },
+ {
+  "schluessel": "gruenderjahre",
+  "name": "Gründerjahre",
+  "von": 1871,
+  "bis": 1890,
+  "region": "Nordland",
+  "kurz": "Fabriken, Eisenbahnen und viel geliehenes Geld."
  }
 ]

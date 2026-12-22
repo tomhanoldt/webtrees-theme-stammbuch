@@ -6,7 +6,9 @@ server in `docs/operations.md`.
 ## Stammbuch, the theme (`modules/stammbuch/`)
 
 The Stammbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on `:root`, dark
-mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`); view
+mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`; a script a tab brings
+along moves to the end of the page, so it finds the page's scripts, as the map of the places tab
+needs Leaflet); view
 overrides only register while Stammbuch is the active theme (webtrees boots only the active theme).
 It also gives the menu its first entry, "Start", and arranges the header: one row from 1200px
 (title, menu, search, account), below that the menu in a second row, wrapping on phones (never scrolling: that would clip its dropdowns).
@@ -173,7 +175,18 @@ says about the marked words once (`#gs-terms`: not shown on the screen, a list o
 to the lexicon). `Stories::epochs()` and `Stories::lexicon()` read `epochen.json` and
 `lexikon.json`; the lexicon is a page of its own (`/tree/<tree>/lexikon`, `lexicon.phtml`,
 rendered in PHP; `lexicon.js` narrows it while typing) that shares the menu entry with the
-stories: `tabs.phtml` shows the two as tabs once a lexicon is loaded.
+stories: `tabs.phtml` shows the two as tabs once a lexicon is loaded. The note at a word is
+`dom.js` `wordNotes()`, for a story and for a person's page alike: `OccupationWord.php` takes
+the place of webtrees' element for `INDI:OCCU` (registered in `boot()`), `Stories::explain()`
+(tested) finds the lexicon's words in an occupation, and on a person's page the module adds its
+styles and `person.js` (`ModuleGlobalInterface`), which builds the note from the text that
+comes with the word.
+
+Colours of the epochs: `stories.js` `regionSlots()` gives each region of the epochs one of eight
+colours (`--gs-series-1` to `-8` in `geschichten.css`, with their own values for the dark
+theme; both sets checked against the theme's surfaces for colour-vision deficiencies), in the
+order of the alphabet so a region keeps its colour. A band is a tint with the colour as its
+left edge and its name in the text colour; a legend names the regions.
 
 The stories also show where they belong, each time through this module, so the rules of who may
 read what are in one place: `forTree()` hands the Stammbaum the stories for its map (below); the module is a tab

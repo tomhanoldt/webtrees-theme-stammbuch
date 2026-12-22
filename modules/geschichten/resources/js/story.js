@@ -15,7 +15,7 @@
   if (!text) return;
   const DATA = JSON.parse(document.getElementById('gs-data').textContent);
   const S = window.StoryCore;
-  const { h, translator, bubble, refLinks, figures, map, canDraw } = window.StoryDom;
+  const { h, translator, bubble, refLinks, figures, map, canDraw, wordNotes } = window.StoryDom;
   const t = translator(DATA.i18n || {});
   const story = DATA.story;
 
@@ -59,57 +59,13 @@
 
   /* ---------- words the lexicon explains ---------- */
 
-  // The page has what the lexicon says about each marked word (#gs-terms, for paper); a note at the word shows a copy.
+  // The page has what the lexicon says about each marked word (#gs-terms, for paper); the note at a word shows a copy.
   const notes = document.getElementById('gs-terms');
   if (notes) {
-    const note = h('div', { class: 'gs-note', id: 'gs-note', role: 'group', 'aria-label': t('Words explained'), hidden: true });
-    text.append(note);
-    let open = null, timer = 0;
-    const hide = () => {
-      clearTimeout(timer);
-      if (!open) return;
-      open.setAttribute('aria-expanded', 'false');
-      note.hidden = true;
-      open = null;
-    };
-    const show = word => {
-      clearTimeout(timer);
-      if (open === word) return;
-      hide();
+    wordNotes(text, word => {
       const said = [...notes.querySelectorAll('.gs-terms-item')].find(item => item.dataset.term === word.dataset.term);
-      if (!said) return;
-      note.replaceChildren(...[...said.children].map(part => part.cloneNode(true)));
-      note.hidden = false;
-      // under the word, inside the column of text
-      const column = text.getBoundingClientRect(), at = word.getBoundingClientRect();
-      note.style.top = `${at.bottom - column.top + 6}px`;
-      note.style.left = `${Math.max(0, Math.min(at.left - column.left, column.width - note.offsetWidth))}px`;
-      word.setAttribute('aria-expanded', 'true');
-      open = word;
-    };
-    const soon = () => { clearTimeout(timer); timer = setTimeout(hide, 250); };
-    for (const word of text.querySelectorAll('a.gs-term')) {
-      word.setAttribute('aria-expanded', 'false');
-      word.setAttribute('aria-controls', note.id);
-      // a tap or Enter opens the note instead of leaving the story; the note has the way to the lexicon
-      word.addEventListener('click', e => {
-        e.preventDefault();
-        show(word);
-        if (e.detail === 0) note.querySelector('a')?.focus();
-      });
-      word.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(word); });
-      word.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soon(); });
-    }
-    note.addEventListener('pointerenter', () => clearTimeout(timer));
-    note.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soon(); });
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' || !open) return;
-      const word = open;
-      hide();
-      word.focus();
+      return said ? [...said.children].map(part => part.cloneNode(true)) : null;
     });
-    document.addEventListener('click', e => { if (open && !note.contains(e.target) && !e.target.closest('a.gs-term')) hide(); });
-    window.addEventListener('beforeprint', hide);
   }
 
   // On paper every picture has to be there: those further down are only fetched when they come into sight.

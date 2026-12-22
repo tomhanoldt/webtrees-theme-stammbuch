@@ -4,7 +4,7 @@
  * like a chapter of a book in the evening: one column of about 65 characters,
  * generous line height, the facts beside it.
  */
-.gs, .gs-story, .gs-at {
+.gs, .gs-story, .gs-at, .gs-note {
   --gs-bg: var(--fb-bg, #f3f4f6);
   --gs-surface: var(--fb-surface, #fff);
   --gs-text: var(--fb-text, #1c2330);
@@ -16,10 +16,20 @@
   --gs-soft: var(--fb-primary-soft, #e3eef1);
   --gs-radius: var(--fb-radius, 12px);
   --gs-tap: var(--fb-tap, 44px);
+  /* the regions of the epochs: eight colours people can tell apart, also with a colour-vision
+     deficiency (checked for both surfaces); always in this order, a region keeps its colour */
+  --gs-series-1: #2a78d6;
+  --gs-series-2: #eb6834;
+  --gs-series-3: #1baf7a;
+  --gs-series-4: #eda100;
+  --gs-series-5: #e87ba4;
+  --gs-series-6: #008300;
+  --gs-series-7: #6250d6;
+  --gs-series-8: #e34948;
 }
 
 @media (prefers-color-scheme: dark) {
-  .gs, .gs-story, .gs-at {
+  .gs, .gs-story, .gs-at, .gs-note {
     --gs-bg: var(--fb-bg, #121418);
     --gs-surface: var(--fb-surface, #1b1e23);
     --gs-text: var(--fb-text, #e7e9ee);
@@ -29,8 +39,24 @@
     --gs-accent: var(--fb-primary, #7cc3d6);
     --gs-on-accent: var(--fb-on-primary, #0f1a1e);
     --gs-soft: var(--fb-primary-soft, #18323a);
+    --gs-series-1: #3987e5;
+    --gs-series-2: #d95926;
+    --gs-series-3: #199e70;
+    --gs-series-4: #c98500;
+    --gs-series-5: #d55181;
+    --gs-series-6: #008300;
+    --gs-series-7: #9085e9;
+    --gs-series-8: #e66767;
   }
 }
+.gs-series-1 { --gs-series: var(--gs-series-1); }
+.gs-series-2 { --gs-series: var(--gs-series-2); }
+.gs-series-3 { --gs-series: var(--gs-series-3); }
+.gs-series-4 { --gs-series: var(--gs-series-4); }
+.gs-series-5 { --gs-series: var(--gs-series-5); }
+.gs-series-6 { --gs-series: var(--gs-series-6); }
+.gs-series-7 { --gs-series: var(--gs-series-7); }
+.gs-series-8 { --gs-series: var(--gs-series-8); }
 
 .gs, .gs-story {
   max-width: 72rem;
@@ -74,7 +100,12 @@
   background: var(--gs-surface); border: 1px solid var(--gs-line); border-radius: var(--gs-radius);
 }
 /* the times the stories happen in: bands above the stories, each with its name, overlapping ones in rows of their own.
-   One tint for all (the name says which time it is); the chosen one in the accent. */
+   Epochs of several regions wear their region's colour: a tint with the colour itself as the left edge; the name stays
+   in the text colour and says which time it is. Without regions: the theme's tint for all, the chosen one in the accent. */
+.gs .gs-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; font-size: .75rem; color: var(--gs-muted); }
+.gs .gs-legend[hidden] { display: none; }
+.gs-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.gs-legend-item i { width: 10px; height: 10px; background: var(--gs-series); border-radius: 3px; }
 .gs-epochs { position: relative; height: calc(var(--gs-rows, 1) * 24px - 2px); margin-bottom: 14px; }
 .gs .gs-epoch {
   position: absolute; top: calc(var(--gs-row, 0) * 24px); height: 22px; min-width: 6px; padding: 0 6px; overflow: hidden;
@@ -84,6 +115,9 @@
 .gs-epoch span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .gs .gs-epoch:hover { box-shadow: inset 0 0 0 1px var(--gs-accent); }
 .gs .gs-epoch[aria-pressed="true"] { color: var(--gs-on-accent); background: var(--gs-accent); }
+.gs .gs-epoch[class*="gs-series-"] { padding-left: 5px; background: color-mix(in srgb, var(--gs-series) 22%, var(--gs-surface)); border-left: 4px solid var(--gs-series); }
+.gs .gs-epoch[class*="gs-series-"]:hover { box-shadow: inset 0 0 0 1px var(--gs-series); }
+.gs .gs-epoch[class*="gs-series-"][aria-pressed="true"] { color: var(--gs-text); background: color-mix(in srgb, var(--gs-series) 45%, var(--gs-surface)); box-shadow: inset 0 0 0 2px var(--gs-text); }
 .gs .gs-epoch:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 1px; z-index: 1; }
 .gs-track { position: relative; }
 .gs-bars { position: relative; height: calc(var(--gs-rows, 1) * 12px - 4px); min-height: 8px; }
@@ -228,6 +262,7 @@
 }
 /* a picture of a time: not one family's story, so it wears the tint of the bands on the time line */
 .gs-tile-era .gs-tile-link { background: var(--gs-soft); border-color: transparent; border-top: 4px solid var(--gs-accent); }
+.gs-tile-era[class*="gs-series-"] .gs-tile-link { background: color-mix(in srgb, var(--gs-series) 14%, var(--gs-surface)); border-top-color: var(--gs-series); }
 .gs-tile-link:hover { color: var(--gs-text); border-color: var(--gs-strong); box-shadow: var(--fb-shadow-1, 0 1px 3px rgba(16, 24, 40, .08)); }
 .gs-tile-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
 .gs-tile-pic { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--gs-bg); }
@@ -307,17 +342,19 @@
 .gs-chapter .footnotes p { margin: 0; }
 .gs-chapter .footnote-backref { margin-left: 4px; color: var(--gs-muted); text-decoration: none; }
 .gs-chapter :target { scroll-margin-top: 16px; background: color-mix(in srgb, var(--gs-accent) 12%, transparent); border-radius: 4px; }
-/* a word the lexicon explains: quietly underlined; its note opens at the word (story.js) */
-.gs-chapter .gs-term { color: inherit; text-decoration: underline dotted var(--gs-muted); text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: help; }
-.gs-chapter .gs-term:hover, .gs-chapter .gs-term[aria-expanded="true"] { text-decoration-color: var(--gs-accent); text-decoration-style: solid; }
-.gs-chapter { position: relative; }
+/* a word the lexicon explains (in a story, or an occupation on a person's page): quietly underlined;
+   its note opens at the word (dom.js wordNotes()) and lies on the page itself, so it reads its colours here */
+a.gs-term { color: inherit; text-decoration: underline dotted var(--fb-muted, #5c6675); text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: help; }
+a.gs-term:hover, a.gs-term[aria-expanded="true"] { color: inherit; text-decoration-color: var(--fb-primary, #1f5e74); text-decoration-style: solid; }
 .gs-note {
-  position: absolute; z-index: 5; width: min(22rem, 100%); padding: 14px 16px; font-size: .9375rem; line-height: 1.5;
+  position: absolute; z-index: 1050; box-sizing: border-box; width: min(22rem, calc(100vw - 16px)); padding: 14px 16px;
+  font-family: var(--fb-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); font-size: .9375rem; line-height: 1.5;
   color: var(--gs-text); background: var(--gs-surface); border: 1px solid var(--gs-strong); border-radius: var(--gs-radius);
   box-shadow: var(--fb-shadow-2, 0 4px 12px rgba(16, 24, 40, .1));
 }
+.gs-note[hidden] { display: none; }
 .gs-note .gs-terms-word { display: block; margin-bottom: 4px; font-size: 1rem; }
-.gs-chapter .gs-note p { margin: 0 0 .5em; hyphens: manual; }
+.gs-note .gs-terms-text p { margin: 0 0 .5em; hyphens: manual; }
 .gs-note .gs-terms-more { display: inline-flex; align-items: center; min-height: 32px; font-weight: 600; color: var(--gs-accent); text-decoration: none; }
 .gs-note .gs-terms-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* what the lexicon says about the marked words: on the screen only as the note at a word, on paper a list (below) */
@@ -426,7 +463,7 @@ a.gs-turn-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offs
 .gs .gs-word-also { margin: 2px 0 0; font-size: .875rem; color: var(--gs-muted); }
 .gs-word-text { max-width: 40rem; margin-top: 6px; line-height: 1.6; }
 .gs .gs-word-text p { margin: 0 0 .6em; }
-.gs-word-text .gs-term { color: var(--gs-accent); }
+.gs-word-text a.gs-term { color: var(--gs-accent); cursor: pointer; }
 .gs .gs-word-when, .gs .gs-word-more { margin: 4px 0 0; font-size: .875rem; line-height: 1.5; color: var(--gs-muted); }
 .gs-word-when > * + *::before { content: "\00b7"; margin: 0 6px; color: var(--gs-muted); font-weight: 400; }
 .gs-word-more span { margin-right: 4px; }
@@ -444,7 +481,7 @@ a.gs-turn-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offs
 @media print {
   .gs-story { max-width: none; padding: 0; }
   /* the words the lexicon explains: plain in the text, and what they mean as a list at the end */
-  .gs-chapter .gs-term { text-decoration: none; }
+  a.gs-term { text-decoration: none; }
   .gs-note { display: none; }
   .gs-terms { display: block; margin: 16pt 0 0; padding: 10pt 0 0; font-size: 9.5pt; line-height: 1.45; border-top: .5pt solid #999; }
   .gs-terms h3 { margin: 0 0 4pt; font-size: 10pt; }

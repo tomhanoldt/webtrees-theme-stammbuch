@@ -4,7 +4,8 @@
  * picker() is the field to choose one of many (a person, a place): type to
  * narrow, or open the list and pick. refLinks(), figures() and map() are what
  * a text and its places need: chain numbers as links, captions under the
- * pictures, a map with numbered pins.
+ * pictures, a map with numbered pins. wordNotes() opens the note at a word
+ * the lexicon explains.
  */
 (() => {
   'use strict';
@@ -195,7 +196,68 @@
     return drawn;
   }
 
+  /**
+   * The words the lexicon explains (a.gs-term) in `scope` each open a small note at the word:
+   * pointing at it, a tap or Enter (instead of leaving the page; the note has the way to the
+   * lexicon). `said(word)` gives what the note shows, as nodes. Escape or a click elsewhere
+   * closes it.
+   */
+  function wordNotes(scope, said) {
+    const words = [...scope.querySelectorAll('a.gs-term')];
+    if (!words.length) return;
+    const note = h('div', { class: 'gs-note', id: 'gs-note', role: 'group', hidden: true });
+    document.body.append(note);
+    let open = null, timer = 0;
+    const hide = () => {
+      clearTimeout(timer);
+      if (!open) return;
+      open.setAttribute('aria-expanded', 'false');
+      note.hidden = true;
+      open = null;
+    };
+    const show = word => {
+      clearTimeout(timer);
+      if (open === word) return;
+      hide();
+      const parts = said(word);
+      if (!parts || !parts.length) return;
+      note.replaceChildren(...parts);
+      note.setAttribute('aria-label', word.textContent);
+      note.hidden = false;
+      // under the word, inside the window
+      const at = word.getBoundingClientRect();
+      const room = document.documentElement.clientWidth;
+      note.style.top = `${at.bottom + window.scrollY + 6}px`;
+      note.style.left = `${Math.max(8, Math.min(at.left, room - note.offsetWidth - 8)) + window.scrollX}px`;
+      word.setAttribute('aria-expanded', 'true');
+      open = word;
+    };
+    const soon = () => { clearTimeout(timer); timer = setTimeout(hide, 250); };
+    for (const word of words) {
+      word.setAttribute('aria-expanded', 'false');
+      word.setAttribute('aria-controls', note.id);
+      word.addEventListener('click', e => {
+        e.preventDefault();
+        show(word);
+        // opened with the keyboard: on to the note's link
+        if (e.detail === 0) note.querySelector('a')?.focus();
+      });
+      word.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(word); });
+      word.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soon(); });
+    }
+    note.addEventListener('pointerenter', () => clearTimeout(timer));
+    note.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') soon(); });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !open) return;
+      const word = open;
+      hide();
+      word.focus();
+    });
+    document.addEventListener('click', e => { if (open && !note.contains(e.target) && !e.target.closest('a.gs-term')) hide(); });
+    window.addEventListener('beforeprint', hide);
+  }
+
   const canDraw = () => Boolean(window.webtrees?.buildLeafletJsMap && window.L);
 
-  window.StoryDom = { h, translator, bubble, picker, refLinks, figures, map, canDraw };
+  window.StoryDom = { h, translator, bubble, picker, refLinks, figures, map, canDraw, wordNotes };
 })();

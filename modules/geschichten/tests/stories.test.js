@@ -237,6 +237,15 @@ test('epochLanes: the epochs as bands in rows, overlapping ones in different row
   assert.deepEqual(S.epochLanes([], 1860, 1950), { bands: [], count: 0 });
 });
 
+test('regionSlots: each region of the epochs a colour of its own, always the same, eight at most', () => {
+  const E = (name, region) => ({ schluessel: name, name, von: 1, bis: 2, region });
+  const slots = S.regionSlots([E('a', 'Südland'), E('b', 'Nordland'), E('c', ''), E('d', 'Nordland'), E('e', 'Ostland')]);
+  assert.deepEqual([...slots], [['Nordland', 1], ['Ostland', 2], ['Südland', 3]], 'in the order of the alphabet, so a colour stays with its region');
+  const many = S.regionSlots('abcdefghij'.split('').map(r => E(r, r)));
+  assert.equal(many.size, 8, 'a ninth region gets no colour of its own');
+  assert.equal(S.regionSlots([E('a', 'Nordland'), E('b', '')]).size, 0, 'one region alone needs no colours');
+});
+
 test('bundle: points at the same place are one pin with all their numbers, in order', () => {
   const at = (lat, lng, nummer, name) => ({ lat, lng, nummer, name });
   const groups = S.bundle([at(51.9, 11.5, 5, 'Eichental 1946'), at(52.1, 11.7, 2, 'Rosenau'), at(51.9, 11.5, 3, 'Eichental 1902'), at(51.90001, 11.5, 3, 'Eichental, die Mühle')]);

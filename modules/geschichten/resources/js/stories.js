@@ -200,6 +200,16 @@
   }
 
   /**
+   * Which colour a region's epochs wear: region => slot 1 to 8, the regions in the order of the
+   * alphabet, so a colour stays with its region whatever is shown. A ninth region gets none
+   * (eight colours are what eyes can tell apart); with fewer than two regions nobody needs any.
+   */
+  function regionSlots(epochs) {
+    const regions = [...new Set(epochs.map(e => e.region).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    return new Map(regions.length < 2 ? [] : regions.slice(0, 8).map((region, i) => [region, i + 1]));
+  }
+
+  /**
    * The epochs as bands over the time line from the year `first` to the year `last`: each cut
    * to these years (`from`, `to`), in a row (`lane`), overlapping ones in different rows. An
    * epoch may begin in the year another ends. Epochs outside the years are left out.
@@ -314,5 +324,5 @@
     };
   }
 
-  return { KINDS, span, mark, extent, isEra, filter, sort, facets, epochLanes, placeGroups, own, chosen, reading, around, mapPoints, bundle, linkRefs, lanes, ticks, minutes, kindNames, basisNames, toQuery, fromQuery };
+  return { KINDS, span, mark, extent, isEra, filter, sort, facets, epochLanes, regionSlots, placeGroups, own, chosen, reading, around, mapPoints, bundle, linkRefs, lanes, ticks, minutes, kindNames, basisNames, toQuery, fromQuery };
 });

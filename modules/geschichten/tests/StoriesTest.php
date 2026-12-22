@@ -143,6 +143,23 @@ check('lexicon: the words in order of the alphabet, with the names of their epoc
     same(['varianten' => [], 'epochen' => [], 'region' => '', 'quellen' => [], 'geschichten' => []], array_intersect_key($words[1], ['varianten' => 1, 'epochen' => 1, 'region' => 1, 'quellen' => 1, 'geschichten' => 1]));
 });
 
+check('explain: the words of a short text (an occupation) that the lexicon explains, by any of their forms', function (): void {
+    $words = Stories::lexicon([
+        ['schluessel' => 'vollspaenner', 'begriff' => 'Vollspänner', 'varianten' => ['Vollspänner', 'Vollspännerin'], 'text' => '<p>x</p>'],
+        ['schluessel' => 'foerster', 'begriff' => 'Förster', 'text' => '<p>x</p>'],
+        ['schluessel' => 'hofjaeger', 'begriff' => 'Königlicher Förster', 'text' => '<p>x</p>'],
+    ], [], []);
+    same([['text' => 'Vollspänner', 'key' => 'vollspaenner']], Stories::explain('Vollspänner', $words));
+    same([['text' => 'Schmied und ', 'key' => ''], ['text' => 'vollspännerin', 'key' => 'vollspaenner'], ['text' => ' in Eichental', 'key' => '']],
+        Stories::explain('Schmied und vollspännerin in Eichental', $words), 'upper or lower case, in the middle of a text');
+    same([['text' => 'Vollspännerei', 'key' => '']], Stories::explain('Vollspännerei', $words), 'only whole words');
+    same([['text' => 'Königlicher Förster', 'key' => 'hofjaeger'], ['text' => ', später ', 'key' => ''], ['text' => 'Förster', 'key' => 'foerster']],
+        Stories::explain('Königlicher Förster, später Förster', $words), 'the longer word first');
+    same([['text' => 'Bäcker (K+B.)', 'key' => '']], Stories::explain('Bäcker (K+B.)', $words));
+    same([], Stories::explain('', $words));
+    same([['text' => 'Bäcker', 'key' => '']], Stories::explain('Bäcker', []));
+});
+
 check('read: any of the folder\'s lists by its file name', function (): void {
     $dir = sys_get_temp_dir() . '/geschichten-' . bin2hex(random_bytes(4));
     mkdir($dir);

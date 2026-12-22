@@ -12,12 +12,15 @@ use Fisharebest\Webtrees\Family;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Http\Exceptions\HttpNotFoundException;
 use Fisharebest\Webtrees\Http\Middleware\AuthLoggedIn;
+use Fisharebest\Webtrees\Http\RequestHandlers\IndividualPage;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Menu;
 use Fisharebest\Webtrees\Module\AbstractModule;
 use Fisharebest\Webtrees\Module\ModuleCustomInterface;
 use Fisharebest\Webtrees\Module\ModuleCustomTrait;
+use Fisharebest\Webtrees\Module\ModuleGlobalInterface;
+use Fisharebest\Webtrees\Module\ModuleGlobalTrait;
 use Fisharebest\Webtrees\Module\ModuleMenuInterface;
 use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Module\ModuleTabInterface;
@@ -53,6 +56,7 @@ use function is_string;
 use function json_encode;
 use function preg_match;
 use function preg_match_all;
+use function preg_replace;
 use function realpath;
 use function response;
 use function route;
@@ -74,14 +78,16 @@ use function view;
  * times they happen in (epochen.json: bands on the time line, a filter, and
  * pictures of a time that come with the stories of an epoch), and words the
  * lexicon explains (lexikon.json: a note at the word, and a page of all
- * words). The stories also show where they belong:
+ * words; an occupation at a person that the lexicon knows is explained there
+ * too, OccupationWord). The stories also show where they belong:
  * on the Stammbaum's map (forTree()), at each person (a section of the person
  * page), at a family and at a place (atFamily(), atPlace()). Every member reads the finished stories,
  * except those about people the member may not see (Stories::heads()).
  * See docs/operations.md, "Geschichten".
  */
-class GeschichtenModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, ModuleTabInterface, RequestHandlerInterface
+class GeschichtenModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, ModuleTabInterface, ModuleGlobalInterface, RequestHandlerInterface
 {
+    use ModuleGlobalTrait;
     use ModuleCustomTrait, ModuleTranslations {
         ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
     }
@@ -105,6 +111,9 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         View::registerNamespace($this->name(), $this->resourcesFolder() . 'views/');
         // the page of a place, with its stories under the place's own content
         View::registerCustomView('::modules/place-hierarchy/page', $this->name() . '::place-page');
+
+        // an occupation at a person: the words the lexicon explains are marked
+        Registry::elementFactory()->registerTags(['INDI:OCCU' => new OccupationWord($this)]);
 
         $map = Registry::routeFactory()->routeMap();
         foreach ([self::ROUTE_INDEX, self::ROUTE_STORY, self::ROUTE_FILE, self::ROUTE_WORDS] as $path) {
@@ -150,6 +159,53 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         }
 
         return new Menu($this->title(), route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()]), 'menu-stories');
+    }
+
+    /* ---------- an occupation the lexicon explains, on a person's page ---------- */
+
+    /** @var array<int,array<string,array<string,mixed>>> tree id => the words of the lexicon, read once per request */
+    private array $lexicon = [];
+
+    /**
+     * An occupation as HTML with the words the lexicon explains marked (a link to the word, and
+     * what the note at the word says); null when it has none, or for a visitor.
+     */
+    public function occupation(Tree $tree, string $value): string|null
+    {
+        if (!Auth::check() || str_contains($value, "\n")) {
+            return null;
+        }
+        $words = $this->lexicon[$tree->id()] ??= $this->words($this->heads($tree));
+        $parts = Stories::explain($value, array_values($words));
+        if (array_filter($parts, static fn (array $part): bool => $part['key'] !== '') === []) {
+            return null;
+        }
+        $html = '';
+        foreach ($parts as $part) {
+            $word  = $words[$part['key']] ?? null;
+            $html .= $word === null ? e($part['text']) : '<a class="gs-term" href="' . e($this->lexiconUrl($tree, $part['key'])) . '" data-term="' . e($part['key']) . '" data-word="' . e($word['begriff'])
+                . '" data-note="' . e((string) preg_replace('/\s+/u', ' ', self::plain($this->clean($tree, $word['text'], [], [])))) . '" data-more="' . e(I18N::translate('In the lexicon')) . '">' . e($part['text']) . '</a>';
+        }
+
+        return '<span class="ut">' . $html . '</span>';
+    }
+
+    /** Whether this is a person's page of a member, with a lexicon loaded: only there the note at a word is needed outside the stories. */
+    private function explainsHere(): bool
+    {
+        $route = Registry::container()->get(ServerRequestInterface::class)->getAttribute('route');
+
+        return Auth::check() && $route instanceof Route && $route->name === IndividualPage::class && is_file($this->root() . 'lexikon.json');
+    }
+
+    public function headContent(): string
+    {
+        return $this->explainsHere() ? '<link rel="stylesheet" href="' . e($this->assetUrl('css/geschichten.css')) . '">' : '';
+    }
+
+    public function bodyContent(): string
+    {
+        return $this->explainsHere() ? '<script src="' . e($this->assetUrl('js/dom.js')) . '"></script><script src="' . e($this->assetUrl('js/person.js')) . '"></script>' : '';
     }
 
     /* ---------- the stories one member may read ---------- */

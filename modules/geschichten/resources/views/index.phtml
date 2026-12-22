@@ -34,6 +34,8 @@ use Fisharebest\Webtrees\View;
     </header>
 
     <section class="gs-time" id="gs-time" aria-label="<?= e(I18N::translate('When the stories happened')) ?>" hidden>
+        <?php /* which colour stands for which region of the epochs (index.js; only with epochs of several regions) */ ?>
+        <p class="gs-legend" id="gs-legend" hidden></p>
         <?php /* the times the stories happen in, as bands above them; a band narrows to its time (index.js) */ ?>
         <div class="gs-epochs" id="gs-epochs" role="group" aria-label="<?= e(I18N::translate('The times the stories happen in')) ?>" hidden></div>
         <div class="gs-track" id="gs-track">

@@ -111,6 +111,9 @@
   const known = new Map((RAW.epochs || []).map(e => [e.name, e]));
   const times = facets.epochs.map(e => ({ id: e.value, label: e.value, aka: [known.get(e.value)?.region].filter(Boolean), epoch: known.get(e.value) }))
     .sort((a, b) => (a.epoch?.von ?? Infinity) - (b.epoch?.von ?? Infinity) || a.label.localeCompare(b.label));
+  // epochs of several regions wear their region's colour (a legend says which), and so does a picture of such a time
+  const slots = S.regionSlots(RAW.epochs || []);
+  const series = name => (slots.has(known.get(name)?.region) ? `gs-series-${slots.get(known.get(name).region)}` : '');
   $('gs-epoch').hidden = !times.length;
   const drawEpoch = () => choice($('gs-epoch'), 'epoch', state.epoch, {
     label: t('Stories of this time'), placeholder: t('Which time?'), empty: t('No time fits.'), caret: true,
@@ -160,8 +163,8 @@
       $('gs-epochs').style.setProperty('--gs-rows', strip.count);
       $('gs-epochs').replaceChildren(...strip.bands.map(({ epoch, lane, from: start, to: stop }) => {
         const band = h('button', {
-          type: 'button', class: 'gs-epoch', 'aria-pressed': 'false',
-          title: [`${epoch.name} ${epoch.von}–${epoch.bis}`, epoch.kurz].filter(Boolean).join(': '),
+          type: 'button', class: `gs-epoch ${series(epoch.name)}`.trim(), 'aria-pressed': 'false',
+          title: [`${epoch.name} ${epoch.von}–${epoch.bis}`, epoch.region, epoch.kurz].filter(Boolean).join(' \u00b7 '),
           onclick: () => { state.epoch = state.epoch === epoch.name ? '' : epoch.name; update(); },
         }, h('span', {}, epoch.name));
         band.style.left = at(start);
@@ -170,6 +173,10 @@
         bands.set(epoch.name, band);
         return band;
       }));
+      // the legend: only the regions whose epochs are on the line
+      const shown = [...slots].filter(([region]) => strip.bands.some(b => b.epoch.region === region));
+      $('gs-legend').hidden = shown.length < 2;
+      $('gs-legend').replaceChildren(...shown.map(([region, slot]) => h('span', { class: `gs-legend-item gs-series-${slot}` }, h('i', { 'aria-hidden': 'true' }), region)));
     }
     // as many years under the line as there is room for
     $('gs-axis').replaceChildren(...S.ticks(first, range.to, Math.max(2, Math.floor($('gs-track').clientWidth / 90))).map(year => {
@@ -218,7 +225,9 @@
     const mark = S.mark(s.grundlage);
     const lines = s.linien || [];
     const era = S.isEra(s);
-    return h('li', { class: era ? 'gs-tile gs-tile-era' : 'gs-tile' },
+    // a picture of a time wears the colour of its time's region
+    const tint = era ? s.epochen.map(series).find(Boolean) || '' : '';
+    return h('li', { class: era ? `gs-tile gs-tile-era ${tint}`.trim() : 'gs-tile' },
       h('a', { class: 'gs-tile-link', href: storyUrl(s) + query },
         s.bild && !/\.pdf$/i.test(s.bild.datei) ? h('img', { class: 'gs-tile-pic', src: pictureUrl(s.bild.datei), alt: s.bild.text || '', title: s.bild.text || null, loading: 'lazy' }) : null,
         h('span', { class: 'gs-tile-body' },

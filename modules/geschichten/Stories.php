@@ -14,6 +14,7 @@ use function array_map;
 use function array_unique;
 use function array_values;
 use function explode;
+use function implode;
 use function file_get_contents;
 use function in_array;
 use function is_array;
@@ -21,12 +22,16 @@ use function is_float;
 use function is_int;
 use function is_string;
 use function json_decode;
+use function mb_strlen;
 use function mb_strtolower;
 use function preg_match;
+use function preg_quote;
 use function preg_split;
 use function str_contains;
 use function trim;
 use function usort;
+
+use const PREG_SPLIT_DELIM_CAPTURE;
 
 /**
  * The stories as the research repo delivers them (data/geschichten/geschichten.json, with
@@ -231,6 +236,42 @@ final class Stories
         usort($words, static fn (array $a, array $b): int => (int) $collator->compare($a['begriff'], $b['begriff']));
 
         return $words;
+    }
+
+    /**
+     * A short text (an occupation) in parts: the words the lexicon explains, by any of their
+     * forms, with the word's `key`; everything else with an empty key. Only whole words count,
+     * upper or lower case; of two words that fit, the longer.
+     *
+     * @param list<array<string,mixed>> $words as lexicon() gives them
+     *
+     * @return list<array{text:string,key:string}>
+     */
+    public static function explain(string $text, array $words): array
+    {
+        $keys = [];
+        foreach ($words as $word) {
+            foreach ([$word['begriff'], ...$word['varianten']] as $form) {
+                $keys[mb_strtolower($form)] ??= $word['schluessel'];
+            }
+        }
+        if ($text === '') {
+            return [];
+        }
+        if ($keys === []) {
+            return [['text' => $text, 'key' => '']];
+        }
+        $forms = array_keys($keys);
+        usort($forms, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+        $pattern = '/(?<![\p{L}\p{N}])(' . implode('|', array_map(static fn (string $form): string => preg_quote($form, '/'), $forms)) . ')(?![\p{L}\p{N}])/iu';
+        $parts   = [];
+        foreach (preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text] as $i => $part) {
+            if ($part !== '') {
+                $parts[] = ['text' => $part, 'key' => $i % 2 === 1 ? $keys[mb_strtolower($part)] : ''];
+            }
+        }
+
+        return $parts;
     }
 
     /* ---------- the stories at a person, a family, a place (`$heads` as heads() gives them) ---------- */
