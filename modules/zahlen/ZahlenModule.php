@@ -138,12 +138,13 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
      * `html` where it belongs and loads `css` and `js`.
      *
      * @param array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: mixed} $extract
+     * @param string $host the id of the page's own data element, when it has the people and families already: then they are not sent again
      *
      * @return array{html: string, css: string, js: list<string>}
      */
-    public function panel(Tree $tree, array $extract): array
+    public function panel(Tree $tree, array $extract, string $host = ''): array
     {
-        $assets = $this->assets($this->stammbaum(), $tree, $extract);
+        $assets = $this->assets($this->stammbaum(), $tree, $extract, $host);
 
         return [
             'html' => view($this->name() . '::panel', ['title' => '', 'json' => $assets['json']]),
@@ -247,13 +248,11 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
      *
      * @return array{json: string, css: string, js: list<string>}
      */
-    private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null): array
+    private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null, string $host = ''): array
     {
         // the statistics count and list; the notes at people and events stay with the Stammbaum
         $data = GraphExtractor::facts($extract ?? (new GraphExtractor($tree))->extract());
-        $data = [
-            'people'   => $data['people'],
-            'families' => $data['families'],
+        $data = ($host !== '' ? ['tree' => $host] : ['people' => $data['people'], 'families' => $data['families']]) + [
             'pending'  => $data['pending'],
             'i18n'     => $this->scriptTranslations(),
             'lang'     => I18N::languageTag(),

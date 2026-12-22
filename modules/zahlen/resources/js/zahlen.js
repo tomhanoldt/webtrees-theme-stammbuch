@@ -9,6 +9,11 @@
   'use strict';
 
   const RAW = JSON.parse(document.getElementById('fz-data').textContent);
+  // as a part of another page: that page has the people and families already (RAW.tree: its data element)
+  if (RAW.tree) {
+    const host = JSON.parse(document.getElementById(RAW.tree).textContent);
+    Object.assign(RAW, { people: host.people, families: host.families });
+  }
   const S = window.FamilyStats.familyStats(RAW);
 
   const $ = id => document.getElementById(id);

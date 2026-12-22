@@ -7,6 +7,11 @@
   'use strict';
 
   const RAW = JSON.parse(document.getElementById('gt-data').textContent);
+  // as a part of another page: that page has the people and families already (RAW.tree: its data element)
+  if (RAW.tree) {
+    const host = JSON.parse(document.getElementById(RAW.tree).textContent);
+    Object.assign(RAW, { people: host.people, families: host.families });
+  }
   const $ = id => document.getElementById(id);
   const people = new Map(RAW.people.map(p => [p.id, p]));
   const T = RAW.i18n || {};

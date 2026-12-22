@@ -289,11 +289,11 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
         // the anniversaries as the third tab, when the Gedenktage module is there
         $gedenktage = Registry::container()->get(ModuleService::class)->findByName('_gedenktage_');
-        $days       = $gedenktage instanceof GedenktageModule ? $gedenktage->panel($tree, $data['people'], $data['families']) : ['html' => '', 'css' => '', 'js' => []];
+        $days       = $gedenktage instanceof GedenktageModule ? $gedenktage->panel($tree, $data['people'], $data['families'], 'pz-data') : ['html' => '', 'css' => '', 'js' => []];
 
         // the statistics as the fourth tab, when the Zahlen module is there
         $zahlen = Registry::container()->get(ModuleService::class)->findByName('_zahlen_');
-        $stats  = $zahlen instanceof ZahlenModule ? $zahlen->panel($tree, $extract) : ['html' => '', 'css' => '', 'js' => []];
+        $stats  = $zahlen instanceof ZahlenModule ? $zahlen->panel($tree, $extract, 'pz-data') : ['html' => '', 'css' => '', 'js' => []];
 
         return $this->viewResponse($this->name() . '::page', [
             'title' => $this->title(),

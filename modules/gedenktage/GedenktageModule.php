@@ -104,18 +104,17 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
      *
      * @param list<array<string,mixed>> $people
      * @param list<array<string,mixed>> $families
+     * @param string                    $host     the id of the page's own data element, when it has the people and families already: then they are not sent again
      *
      * @return array{html: string, css: string, js: list<string>}
      */
-    public function panel(Tree $tree, array $people, array $families): array
+    public function panel(Tree $tree, array $people, array $families, string $host = ''): array
     {
         $zahlen = Registry::container()->get(ModuleService::class)->findByName('_zahlen_');
         if (!$zahlen instanceof ZahlenModule) {
             return ['html' => '', 'css' => '', 'js' => []];
         }
-        $data = [
-            'people'   => $people,
-            'families' => $families,
+        $data = ($host !== '' ? ['tree' => $host] : ['people' => $people, 'families' => $families]) + [
             'urls'     => ['person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])],
             'i18n'     => $this->scriptTranslations(),
             'lang'     => I18N::languageTag(),
