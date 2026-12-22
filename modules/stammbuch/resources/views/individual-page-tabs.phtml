@@ -5,12 +5,18 @@ declare(strict_types=1);
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Module\ModuleTabInterface;
+use Fisharebest\Webtrees\View;
 use Illuminate\Support\Collection;
 
 /**
  * Replaces webtrees' tabbed view: every tab becomes a section, all open.
  * A section without data is greyed out (link and section) but stays usable,
  * so someone can add what is missing.
+ *
+ * webtrees loads a tab after the page, when the page's scripts are there. Here a tab is part
+ * of the page, so a script it brings along (the map of the places tab needs Leaflet) has to
+ * wait for them: it moves to the end of the page. Data for scripts (type="application/json")
+ * stays where it is.
  *
  * @var Individual                         $record
  * @var Collection<int,ModuleTabInterface> $tabs
@@ -28,7 +34,21 @@ use Illuminate\Support\Collection;
         <section id="section-<?= e($tab->name()) ?>" class="wt-stack-section<?= $tab->isGrayedOut($record) ? ' wt-stack-section--empty' : '' ?> card mb-4">
             <h3 class="wt-stack-title card-header"><?= $tab->tabTitle() ?></h3>
             <div class="wt-stack-body card-body">
-                <?= $tab->getTabContent($record) ?>
+                <?php
+                $late    = [];
+                $content = $tab->getTabContent($record);
+                $content = preg_replace_callback('#<script(?![^>]*\btype\s*=\s*["\']?application/json)[^>]*>.*?</script>#is', static function (array $m) use (&$late): string {
+                    $late[] = $m[0];
+
+                    return '';
+                }, $content) ?? $content;
+                ?>
+                <?= $content ?>
+                <?php if ($late !== []) : ?>
+                    <?php View::push('javascript') ?>
+                    <?= implode("\n", $late) ?>
+                    <?php View::endpush() ?>
+                <?php endif ?>
             </div>
         </section>
     <?php endforeach ?>
