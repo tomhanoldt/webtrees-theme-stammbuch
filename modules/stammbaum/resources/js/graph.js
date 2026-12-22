@@ -39,6 +39,50 @@
 
   const SPOUSE_WEIGHT = 0.95;
 
+  /* ---------- a person's details, fetched when someone looks ---------- */
+
+  /**
+   * Keeps what `fetcher(id)` brings, so each thing is fetched once. get(id) is a promise of it:
+   * asked again while the first asking is under way, it is the same promise. A failure is not
+   * kept: the next asking tries again. has(id) and peek(id): what has arrived.
+   */
+  function once(fetcher) {
+    const there = new Map(), waiting = new Map();
+    return {
+      has: id => there.has(id),
+      peek: id => there.get(id),
+      get(id) {
+        if (there.has(id)) return Promise.resolve(there.get(id));
+        if (!waiting.has(id)) {
+          // (through a promise, so a fetcher that throws is a failure too, not an error here)
+          waiting.set(id, Promise.resolve().then(() => fetcher(id)).then(
+            value => { there.set(id, value); waiting.delete(id); return value; },
+            error => { waiting.delete(id); throw error; }));
+        }
+        return waiting.get(id);
+      },
+    };
+  }
+
+  // Whether a person's notes, events and pictures are there (the map itself starts without them).
+  const detailed = person => Boolean(person && person.detailed);
+
+  /**
+   * Puts fetched details ({person, families, sources}) into the model: the person's notes,
+   * events and pictures, the events of the families they are a partner in, and the names of the
+   * sources these cite. The model's own objects are filled, so everything that holds them sees it.
+   */
+  function addDetails(model, details) {
+    const person = model.people.get(details.person?.id);
+    if (!person) return;
+    Object.assign(person, details.person, { detailed: true });
+    Object.assign(model.sources, details.sources || {});
+    for (const family of details.families || []) {
+      const mine = model.families.get(family.id);
+      if (mine) Object.assign(mine, family);
+    }
+  }
+
   /* ---------- model ---------- */
 
   function buildModel(raw) {
@@ -1244,6 +1288,7 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
+    once, detailed, addDetails,
     confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };

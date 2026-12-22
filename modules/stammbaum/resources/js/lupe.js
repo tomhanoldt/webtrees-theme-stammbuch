@@ -22,6 +22,34 @@
   const model = G.buildModel(RAW);
   const people = model.people;
 
+  // The page starts with what the map draws, lists and searches. What is on record about one
+  // person beyond that (notes, events with their notes and sources, pictures) is fetched when
+  // someone looks at them: resting on them, or opening them. Each person once.
+  const DETAILS = G.once(async id => {
+    const res = await fetch(RAW.urls.details.replace('__XREF__', encodeURIComponent(id)), { credentials: 'same-origin', headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(String(res.status));
+    const details = await res.json();
+    G.addDetails(model, details);
+    // (an empty list of pictures arrives as [])
+    if (details.media && !Array.isArray(details.media)) Object.assign(MEDIA, details.media);
+    return details;
+  });
+  // a protected person has nothing more on record for this member
+  const needsDetails = id => Boolean(people.get(id)) && !people.get(id).private && !G.detailed(people.get(id));
+  const failed = new Set();
+  function fetchDetails(id) {
+    failed.delete(id);
+    DETAILS.get(id).then(
+      () => { if (popFor === id) { popFor = null; scheduleRender(); } if (focus === id) renderPerson(true); },
+      () => { failed.add(id); if (focus === id) renderPerson(true); });
+  }
+  // someone resting on a person will likely open them, and the popover has a line of their notes
+  let restTimer = 0;
+  function prefetch(id) {
+    clearTimeout(restTimer);
+    if (needsDetails(id) && !failed.has(id)) restTimer = setTimeout(() => { if (hover === id) fetchDetails(id); }, 150);
+  }
+
   const $ = id => document.getElementById(id);
   const rootEl = $('lupe'), stage = $('lupe-stage'), svg = $('lupe-svg'), world = $('lupe-world'),
     lens = $('lupe-lens'), pop = $('lupe-pop'), listEl = $('lupe-list'), personEl = $('lupe-person'),
@@ -562,7 +590,7 @@
 
   function placePopover(P, w, hgt) {
     if (!hover || !P.has(hover) || P.get(hover).k < K_SHOW || dragging) { pop.hidden = true; popFor = null; return; }
-    if (popFor !== hover) { pop.replaceChildren(...buildPopover(hover).filter(Boolean)); popFor = hover; }
+    if (popFor !== hover) { pop.replaceChildren(...buildPopover(hover).filter(Boolean)); popFor = hover; prefetch(hover); }
     pop.hidden = false;
     const p = P.get(hover);
     const pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 22 * Math.max(p.k, 0.8);
@@ -898,7 +926,8 @@
 
   /* ---------- the person panel: everything on record, no clicking through tabs ---------- */
 
-  const MEDIA = RAW.media && !Array.isArray(RAW.media) ? RAW.media : {};
+  // the pictures and documents known so far: they come with a person's details
+  const MEDIA = {};
   const QUAY = {
     3: { cls: 'good', label: t('primary source') },
     2: { cls: 'mid', label: t('secondary source') },
@@ -1013,8 +1042,18 @@
       ' ' + t('Only what is sourced is shown here: once it is sourced, it appears.'));
   }
 
-  function renderPerson() {
+  // What stands where the notes and events will be, while they are fetched or when that failed.
+  function detailsState(id) {
+    return failed.has(id)
+      ? h('p', { class: 'pd-more', role: 'alert' }, t('The notes and events could not be loaded.'), ' ',
+        h('button', { type: 'button', class: 'lupe-link', onclick: () => { failed.delete(id); renderPerson(true); } }, t('Try again')))
+      : h('p', { class: 'pd-more is-loading', role: 'status' }, t('Loading notes and events …'));
+  }
+
+  // `stay`: the panel is drawn again for the same person (their details arrived): it keeps its place
+  function renderPerson(stay = false) {
     const p = people.get(focus), c = conf(focus), isAnchor = focus === anchor, rel = relatives(focus);
+    const waiting = needsDetails(focus);
     const nothing = { color: 'var(--lupe-edge)', label: '' };
     const parentSt = statusOf(p.status);
 
@@ -1030,7 +1069,8 @@
 
     const notes = !p.private && p.notes && p.notes.length ? section(t('Notes'), ...p.notes.map(t => h('div', { class: 'pd-note' }, ...paragraphs(t)))) : null;
     const media = !p.private ? section(t('Pictures and documents'), mediaStrip(p.media || [])) : null;
-    const cites = !p.private && p.citations && p.citations.length
+    // (the names of the sources come with the details)
+    const cites = !waiting && !p.private && p.citations && p.citations.length
       ? section(t('Supporting sources'), sourceChips(p.citations)) : null;
     const tales = section(t('Stories'), ...storyRows(focus));
     if (tales) tales.id = 'pd-stories';
@@ -1047,8 +1087,9 @@
           p.url ? h('a', { class: 'btn', href: p.url }, t('Open in webtrees')) : null)),
       pendingEl(focus),
       p.private ? h('p', { class: 'pd-private' }, t('Protected: a living person. Only the name and the relationship are shown.')) : null,
-      family, tales, life, notes, media, cites);
-    personEl.scrollTop = 0;
+      family, tales, life, notes, media, cites, waiting ? detailsState(focus) : null);
+    if (!stay) personEl.scrollTop = 0;
+    if (waiting && !failed.has(focus)) fetchDetails(focus);
   }
 
   // Open the details at the person's stories (a click on a story marker).

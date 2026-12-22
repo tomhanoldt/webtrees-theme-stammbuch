@@ -884,6 +884,61 @@ test('who is on the map: the direct line, with its brothers and sisters, and the
   assert.ok([...line].every(id => !both.around.has(id)), 'nobody of the direct line is ever faint');
 });
 
+/* ---------- a person's details, fetched when someone looks ---------- */
+
+test('once: what is asked for is fetched once, also when asked again before it arrived', async () => {
+  const asked = [];
+  const store = G.once(id => { asked.push(id); return new Promise(resolve => setTimeout(() => resolve({ id, n: asked.length }), 5)); });
+  assert.equal(store.has('I1'), false);
+  assert.equal(store.peek('I1'), undefined);
+  const [a, b] = await Promise.all([store.get('I1'), store.get('I1')]);
+  assert.equal(a, b, 'two askings under way share one answer');
+  assert.deepEqual(await store.get('I1'), { id: 'I1', n: 1 });
+  await store.get('I2');
+  assert.deepEqual(asked, ['I1', 'I2']);
+  assert.equal(store.has('I1'), true);
+  assert.deepEqual(store.peek('I2'), { id: 'I2', n: 2 });
+});
+
+test('once: a failure is not kept, the next asking tries again', async () => {
+  let tries = 0;
+  const store = G.once(async id => { tries++; if (tries === 1) throw new Error('no connection'); return { id }; });
+  await assert.rejects(store.get('I1'), /no connection/);
+  assert.equal(store.has('I1'), false);
+  assert.deepEqual(await store.get('I1'), { id: 'I1' });
+  assert.equal(tries, 2);
+});
+
+test('once: a fetcher that throws instead of failing politely is a failure like any other', async () => {
+  let tries = 0;
+  const store = G.once(id => { tries++; if (tries === 1) throw new TypeError('not a promise at all'); return Promise.resolve({ id }); });
+  await assert.rejects(store.get('I1'), /not a promise/);
+  assert.deepEqual(await store.get('I1'), { id: 'I1' });
+});
+
+test('addDetails: a person\'s notes and events and their marriages\' events join what the map already has', () => {
+  const model = G.buildModel({
+    people: [{ id: 'A', label: 'Anna', famc: '', fams: ['F1'] }, { id: 'B', label: 'Bert', famc: '', fams: ['F1'] }],
+    families: [{ id: 'F1', husband: 'B', wife: 'A', children: [], marriage: { year: 1902 } }],
+  });
+  const anna = model.people.get('A');
+  assert.equal(G.detailed(anna), false);
+  G.addDetails(model, {
+    person: { id: 'A', label: 'Anna', famc: '', fams: ['F1'], notes: ['Eine Notiz.'], events: [{ tag: 'BIRT', notes: [] }], media: ['M1'] },
+    families: [{ id: 'F1', husband: 'B', wife: 'A', children: [], marriage: { year: 1902 }, events: [{ tag: 'MARR', notes: [] }] }, { id: 'F9', husband: 'X', wife: 'A', children: [] }],
+    sources: { S1: 'Kirchenbuch Eichental' },
+  });
+  assert.deepEqual(model.sources, { S1: 'Kirchenbuch Eichental' }, 'the names of the sources they cite come along');
+  assert.equal(model.people.get('A'), anna, 'the same person the map holds, not a copy');
+  assert.deepEqual(anna.notes, ['Eine Notiz.']);
+  assert.equal(anna.events.length, 1);
+  assert.equal(G.detailed(anna), true);
+  assert.equal(model.families.get('F1').events.length, 1);
+  assert.equal(model.families.has('F9'), false, 'a family the map does not have stays out');
+  assert.equal(G.detailed(model.people.get('B')), false);
+  G.addDetails(model, { person: { id: 'I404' }, families: [] });
+});
+
 /* ---------- stories on the map ---------- */
 
 const STORY = {

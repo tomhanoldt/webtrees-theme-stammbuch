@@ -426,15 +426,21 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     }
 
     /**
-     * The stories for other pages (the Stammbaum's map, the sections at a person): what this
-     * member may read, and where a story opens (`__KEY__` stands for its schluessel).
+     * The stories for the Stammbaum's map: those this member may read, with what the map shows
+     * of a story (who and which links it is about, when, where, what to read on with; not its
+     * opening, its sources or its picture), and where a story opens (`__KEY__` stands for its
+     * schluessel).
      *
      * @return array{stories: list<array<string,mixed>>, url: string, index: string}
      */
     public function forTree(Tree $tree): array
     {
         return [
-            'stories' => $this->heads($tree),
+            'stories' => array_map(static fn (array $s): array => [
+                'schluessel' => $s['schluessel'], 'titel' => $s['titel'], 'untertitel' => $s['untertitel'], 'zeit' => $s['zeit'],
+                'personen'   => $s['personen'], 'kanten' => $s['kanten'], 'verwandt' => $s['verwandt'],
+                'orte'       => array_map(static fn (array $o): array => ['name' => $o['name'], 'jahr' => $o['jahr'], 'lat' => $o['lat'], 'lon' => $o['lon']], $s['orte']),
+            ], $this->heads($tree)),
             'url'     => $this->storyUrl($tree, '__KEY__'),
             'index'   => route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()]),
         ];

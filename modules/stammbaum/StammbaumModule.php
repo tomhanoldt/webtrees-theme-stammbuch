@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Stammbaum;
 
+use Aura\Router\Route;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Http\Middleware\AuthNotRobot;
 use Fisharebest\Webtrees\I18N;
@@ -28,6 +29,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 use function json_encode;
+use function response;
 use function route;
 
 /**
@@ -46,6 +48,8 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
     }
 
     protected const string ROUTE_URL = '/tree/{tree}/stammbaum/{xref}';
+    // what is on record about one person, fetched by the page when someone looks at them
+    private const string ROUTE_DETAILS = '/tree/{tree}/stammbaum-person/{xref}';
 
     // ?ansicht= in the address bar, to the view names lupe.js uses
     private const array VIEWS = ['baum' => 'tree', 'lupe' => 'lens'];
@@ -54,9 +58,9 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
     {
         View::registerNamespace($this->name(), $this->resourcesFolder() . 'views/');
 
-        Registry::routeFactory()->routeMap()
-            ->get(static::class, static::ROUTE_URL, $this)
-            ->extras(['middleware' => [AuthNotRobot::class]]);
+        $map = Registry::routeFactory()->routeMap();
+        $map->get(static::class, static::ROUTE_URL, $this)->extras(['middleware' => [AuthNotRobot::class]]);
+        $map->get(static::class . self::ROUTE_DETAILS, self::ROUTE_DETAILS, $this)->extras(['middleware' => [AuthNotRobot::class]]);
     }
 
     public function title(): string
@@ -131,9 +135,20 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
         $individual = Registry::individualFactory()->make($xref, $tree);
         $individual = Auth::checkIndividualAccess($individual, false, true);
 
-        $data = (new GraphExtractor($tree))->extract();
+        // One person's notes, events and pictures, as JSON: the page asks when someone looks at
+        // them. Who may see what is decided as for the page itself (GraphExtractor::person()).
+        $route = $request->getAttribute('route');
+        if ($route instanceof Route && $route->name === static::class . self::ROUTE_DETAILS) {
+            return response((new GraphExtractor($tree))->details($individual), 200, ['cache-control' => 'private, no-store']);
+        }
+
+        // The map gets what it draws, lists and searches; the rest comes per person (above).
+        $data = (new GraphExtractor($tree))->chart();
         $data['anchor'] = $individual->xref();
-        $data['urls']   = ['anchor' => route(static::class, ['tree' => $tree->name(), 'xref' => '__XREF__'])];
+        $data['urls']   = [
+            'anchor'  => route(static::class, ['tree' => $tree->name(), 'xref' => '__XREF__']),
+            'details' => route(static::class . self::ROUTE_DETAILS, ['tree' => $tree->name(), 'xref' => '__XREF__']),
+        ];
         $data['i18n']   = $this->scriptTranslations();
         $data['lang']   = I18N::languageTag();
 

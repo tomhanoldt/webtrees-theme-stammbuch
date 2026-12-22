@@ -59,6 +59,49 @@ final class GraphExtractor
      */
     public function extract(): array
     {
+        return $this->read(true) + ['sources' => $this->sources, 'media' => $this->media];
+    }
+
+    /**
+     * The family as the Stammbaum's map needs it to draw, list and search: everyone with name,
+     * dates, occupation, how well they are sourced and how they are tied into the family. What
+     * only shows when someone looks at one person (notes, events with their notes and sources,
+     * pictures) is not read at all: details() brings it for that person. A tenth of extract()'s
+     * size, and faster to make.
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: array<string,mixed>}
+     */
+    public function chart(): array
+    {
+        return $this->read(false);
+    }
+
+    /**
+     * Everything on record about one person, as extract() would give it, with the families they
+     * are a partner in (their marriages are part of the life story) and the names of the sources
+     * and the pictures these name. A person the member may not see comes as extract() gives
+     * them: name and place in the family, nothing else.
+     *
+     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>}
+     */
+    public function details(Individual $individual): array
+    {
+        $person   = $this->person($individual);
+        $families = $individual->canShow()
+            ? $individual->spouseFamilies()->filter(static fn (Family $f): bool => $f->canShow())->map(fn (Family $f): array => $this->family($f))->values()->all()
+            : [];
+
+        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'media' => $this->media];
+    }
+
+    /**
+     * Everyone and every family the member may see, with (`$details`) or without what only one
+     * person's panel shows, and the changes that wait to be checked.
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: array<string,mixed>}
+     */
+    private function read(bool $details): array
+    {
         $pending = DB::table('change')
             ->where('gedcom_id', '=', $this->tree->id())
             ->where('status', '=', 'pending')
@@ -70,7 +113,7 @@ final class GraphExtractor
             ->get()
             ->map(fn (object $row): Individual => Registry::individualFactory()->new($row->i_id, $row->i_gedcom, null, $this->tree))
             ->sortBy(static fn (Individual $i): string => $i->xref(), SORT_NATURAL)
-            ->map(fn (Individual $i): array => $this->person($i))
+            ->map(fn (Individual $i): array => $this->person($i, $details))
             ->values()
             ->all();
 
@@ -80,7 +123,7 @@ final class GraphExtractor
             ->map(fn (object $row): Family => Registry::familyFactory()->new($row->f_id, $row->f_gedcom, null, $this->tree))
             ->filter(static fn (Family $f): bool => $f->canShow())
             ->sortBy(static fn (Family $f): string => $f->xref(), SORT_NATURAL)
-            ->map(fn (Family $f): array => $this->family($f))
+            ->map(fn (Family $f): array => $this->family($f, $details))
             ->values()
             ->all();
 
@@ -93,8 +136,6 @@ final class GraphExtractor
         return [
             'people'   => $people,
             'families' => $families,
-            'sources'  => $this->sources,
-            'media'    => $this->media,
             'pending'  => ['xrefs' => $pending->pluck('xref')->unique()->values()->all(), 'mine' => $mine],
         ];
     }
@@ -299,7 +340,11 @@ final class GraphExtractor
         return $links;
     }
 
-    private function person(Individual $individual): array
+    /**
+     * One person. Without `$details` only what the map draws, lists and searches: the notes,
+     * events and pictures are then not read and their keys are not there.
+     */
+    private function person(Individual $individual, bool $details = true): array
     {
         $names   = $individual->getAllNames();
         $primary = $names[$individual->getPrimaryName()] ?? ['full' => '', 'surname' => '', 'givn' => ''];
@@ -317,9 +362,7 @@ final class GraphExtractor
             'birth'   => null,
             'death'   => null,
             'occupation' => '',
-            'notes'      => [],
-            'events'     => [],
-            'media'      => [],
+            ...($details ? ['notes' => [], 'events' => [], 'media' => []] : []),
             'citations'  => [],
             ...$this->links($individual),
             'url'        => $individual->url(),
@@ -347,6 +390,23 @@ final class GraphExtractor
         }
         $person['occupation'] = implode('; ', array_filter($jobs));
 
+        foreach ($individual->facts(['SOUR']) as $fact) {
+            $source = $fact->target();
+            if ($source === null || !$source->canShow()) {
+                continue;
+            }
+            $this->sources[$source->xref()] = $this->text($source->fullName());
+            $quay = $fact->attribute('QUAY');
+            $person['citations'][] = [
+                'source' => $source->xref(),
+                'quay'   => $quay === '' ? -1 : (int) $quay,
+            ];
+        }
+
+        if (!$details) {
+            return $person;
+        }
+
         foreach ($individual->facts(['NOTE']) as $fact) {
             $note = $this->noteText($fact);
             if ($note !== '') {
@@ -369,26 +429,14 @@ final class GraphExtractor
             }
         }
 
-        foreach ($individual->facts(['SOUR']) as $fact) {
-            $source = $fact->target();
-            if ($source === null || !$source->canShow()) {
-                continue;
-            }
-            $this->sources[$source->xref()] = $this->text($source->fullName());
-            $quay = $fact->attribute('QUAY');
-            $person['citations'][] = [
-                'source' => $source->xref(),
-                'quay'   => $quay === '' ? -1 : (int) $quay,
-            ];
-        }
-
         return $person;
     }
 
     /**
      * @return array<string,mixed>
      */
-    private function family(Family $family): array
+    /** One family; its events (they belong to its partners' life stories) only with `$details`. */
+    private function family(Family $family, bool $details = true): array
     {
         return [
             'id'       => $family->xref(),
@@ -396,12 +444,13 @@ final class GraphExtractor
             'wife'     => $family->wife()?->xref() ?? '',
             'children' => $family->children()->map(static fn (Individual $i): string => $i->xref())->values()->all(),
             'marriage' => $this->when($family->getMarriageDate(), $family->getMarriagePlace()->gedcomName()),
-            'events'   => $family->facts([], true)
+        ] + ($details ? [
+            'events' => $family->facts([], true)
                 ->filter(fn (Fact $f): bool => $this->isEvent($f))
                 ->map(fn (Fact $f): array => $this->event($f))
                 ->values()
                 ->all(),
-        ];
+        ] : []);
     }
 
     /**

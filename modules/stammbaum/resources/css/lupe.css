@@ -193,6 +193,10 @@
   overflow-x: hidden;
 }
 .lupe-person > * { min-width: 320px; }
+/* while a person's notes and events are fetched: a quiet line, and only when it takes a moment */
+.pd-more { margin: 16px 0 0; font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); }
+.pd-more.is-loading { animation: pd-wait 0s linear .25s both; }
+@keyframes pd-wait { from { visibility: hidden; } to { visibility: visible; } }
 .lupe-side > * { min-width: 290px; }
 .lupe-hide-person .lupe-person { width: 0; padding-left: 0; padding-right: 0; opacity: 0; border-right-width: 0; }
 .lupe-hide-side .lupe-side { width: 0; opacity: 0; border-left-width: 0; }

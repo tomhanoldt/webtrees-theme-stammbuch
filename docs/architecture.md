@@ -135,8 +135,16 @@ all stock charts except the Vorfahrenkarte (needs place coordinates), statistics
 relationships. The home page has only the "Familie in Zahlen" block in its main column.
 
 A page carries only what it shows. `extract()` reads everything, and the notes the research
-writes at people and events are most of it (three of four megabytes on 2026-12-22): only the
-Stammbaum embeds it whole. `GraphExtractor::facts()` is the same without the notes, for pages
+writes at people and events are most of it (three of four megabytes on 2026-12-22); no page
+embeds it whole any more. The Stammbaum starts with `chart()`: what its map draws, lists and
+searches (name, dates, occupation, how well sourced, the family's links), a tenth of the size
+and not read from the notes and events at all. What is on record about one person beyond that
+comes from `details()` through the route `/tree/<tree>/stammbaum-person/<xref>` when someone
+rests on that person (after 150 ms, so the click finds it there) or opens them: `lupe.js` keeps
+each answer (`graph.js` `once()`: fetched once, a failure tried again on the next asking) and
+puts it into the model (`addDetails()`); the panel shows a line while it waits, only when that
+takes a moment, and a way to try again when it failed. The lists are drawn whole: 524 people
+take 10 ms to draw, so there is nothing to gain from drawing them in parts. `GraphExtractor::facts()` is the same without the notes, for pages
 that count and list (statistics, people, anniversaries); `GraphExtractor::outline()` is who is
 who and whose child with the years of a life, for pages that only name people and follow how
 they are related (tasks, documents). Both are tested (`tests/OutlineTest.php`). A page that only
