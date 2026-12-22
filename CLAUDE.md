@@ -60,5 +60,7 @@ subtle shadows, clean typography, generous whitespace. Colours as `--fb-*` custo
 `:root` with dark-mode overrides (`prefers-color-scheme`); module CSS reads only tokens the theme
 defines (tested) and falls back to their values. One sans (Inter if available, system fonts) for
 everything, headings included; page titles share `--fb-title-size` (700, letter-spacing -0.02em),
-section headings 1.125rem/600. Mobile-first, tap targets >= 44px. Charts follow the dataviz
+section headings 1.125rem/600. A text is one of six sizes, `--fb-text-xs` to `--fb-text-xl`
+(12, 13, 14, 16, 18, 20 px: smallest labels, facts beside something, secondary text and controls,
+what is read, section headings and prose, a heading inside prose); no sizes in between. Mobile-first, tap targets >= 44px. Charts follow the dataviz
 rules: one series in the primary, colour pairs checked for colour-vision deficiencies.

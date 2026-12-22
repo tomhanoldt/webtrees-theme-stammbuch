@@ -6,7 +6,10 @@ server in `docs/operations.md`.
 ## Stammbuch, the theme (`modules/stammbuch/`)
 
 The Stammbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on `:root`, dark
-mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`; a script a tab brings
+mode overrides). Among the tokens is the type scale, `--fb-text-xs` to `--fb-text-xl`: six sizes
+for every text besides the page title. The stories module is written against it throughout; the
+older stylesheets (the theme's own and the other modules') still carry sizes of their own and
+move over when they are touched. It stacks all individual-page tabs (`views/individual-page-tabs.phtml`; a script a tab brings
 along moves to the end of the page, so it finds the page's scripts, as the map of the places tab
 needs Leaflet); view
 overrides only register while Stammbuch is the active theme (webtrees boots only the active theme).

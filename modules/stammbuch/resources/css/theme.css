@@ -38,6 +38,16 @@
     /* One title size for every page: the theme's own and the modules'. */
     --fb-title-size: clamp(1.75rem, 1.4rem + 1vw, 2.125rem);
     --fb-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    /* The type scale: a text is one of these six sizes, or the page title. xs: marks and the
+     * smallest labels; sm: facts beside something (years, counts, hints); md: secondary text and
+     * controls; base: what is read; lg: section headings and running prose; xl: a heading inside
+     * prose. Pages that pick sizes in between drift apart. */
+    --fb-text-xs: 0.75rem;
+    --fb-text-sm: 0.8125rem;
+    --fb-text-md: 0.875rem;
+    --fb-text-base: 1rem;
+    --fb-text-lg: 1.125rem;
+    --fb-text-xl: 1.25rem;
     --fb-tap: 44px;
     /* The height of the header while it stays at the top of the window (wide screens, see
      * "header"); 0 where it scrolls away. What sticks below it starts from here. */

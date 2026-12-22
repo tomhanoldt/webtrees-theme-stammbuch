@@ -255,6 +255,12 @@ test('bundle: points at the same place are one pin with all their numbers, in or
   assert.deepEqual(S.bundle([]), []);
 });
 
+test('pinLabel: the numbers on a pin, three at most, then how many more', () => {
+  assert.equal(S.pinLabel([4]), '4');
+  assert.equal(S.pinLabel([3, 7, 12]), '3 \u00b7 7 \u00b7 12');
+  assert.equal(S.pinLabel([3, 7, 12, 15, 20]), '3 \u00b7 7 \u00b7 12 +2');
+});
+
 /* ---------- a story's text ---------- */
 
 const REFS = { K3: '/note/N1', K23: '/note/N2', METHODIK: '/note/N9' };

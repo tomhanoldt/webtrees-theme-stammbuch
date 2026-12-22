@@ -169,13 +169,13 @@
   /**
    * A map with one pin per place, on webtrees' Leaflet (`leaflet`: its setup). `points`:
    * {lat, lng, nummer, name, text}; a pin shows the numbers of its points in a circle (a pill
-   * when several share the place) and opens what stands there: each point's name, its text, and
+   * when several share the place, the first three and how many more) and opens what stands there: each point's name, its text, and
    * what `more(point)` adds (a link). `small`: a map inside a column of text. Returns the
    * Leaflet map, for a page that draws it anew (remove() it first).
    */
   function map(element, points, leaflet, { maxZoom, small, more }) {
     const L = window.L;
-    const pin = numbers => L.divIcon({ className: 'gs-pin-icon', iconSize: [0, 0], html: h('span', { class: 'gs-pin' }, numbers.join(' \u00b7 ')) });
+    const pin = numbers => L.divIcon({ className: 'gs-pin-icon', iconSize: [0, 0], html: h('span', { class: 'gs-pin' }, window.StoryCore.pinLabel(numbers)) });
     const popup = group => h('div', { class: 'gs-pop' }, group.points.map(p => h('div', { class: 'gs-pop-item' },
       h('strong', {}, p.name),
       p.text ? h('p', {}, p.text) : null,

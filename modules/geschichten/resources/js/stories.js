@@ -137,6 +137,9 @@
     }).sort((a, b) => a.numbers[0] - b.numbers[0]);
   }
 
+  // What a pin says: the numbers of what happened there; more than three would be a ribbon across the map.
+  const pinLabel = numbers => numbers.slice(0, 3).join(' \u00b7 ') + (numbers.length > 3 ? ` +${numbers.length - 3}` : '');
+
   /* ---------- a story's text ---------- */
 
   /**
@@ -324,5 +327,5 @@
     };
   }
 
-  return { KINDS, span, mark, extent, isEra, filter, sort, facets, epochLanes, regionSlots, placeGroups, own, chosen, reading, around, mapPoints, bundle, linkRefs, lanes, ticks, minutes, kindNames, basisNames, toQuery, fromQuery };
+  return { KINDS, span, mark, extent, isEra, filter, sort, facets, epochLanes, regionSlots, placeGroups, own, chosen, reading, around, mapPoints, bundle, pinLabel, linkRefs, lanes, ticks, minutes, kindNames, basisNames, toQuery, fromQuery };
 });
