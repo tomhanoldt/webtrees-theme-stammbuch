@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+// Which stories a member sees, and what of their text reaches the page. Plain PHP with
+// assert, run by `make test` in the webtrees image (no extra dependencies). Made-up data only.
+
+require __DIR__ . '/../Stories.php';
+require __DIR__ . '/../StoryHtml.php';
+
+use Geschichten\Stories;
+use Geschichten\StoryHtml;
+
+$failed = 0;
+$tests  = 0;
+function check(string $name, callable $body): void
+{
+    global $failed, $tests;
+    $tests++;
+    try {
+        $body();
+        echo "✔ $name\n";
+    } catch (Throwable $e) {
+        $failed++;
+        echo "✖ $name\n  " . $e->getMessage() . "\n";
+    }
+}
+function same(mixed $expected, mixed $actual): void
+{
+    if ($expected !== $actual) {
+        throw new AssertionError("expected:\n" . var_export($expected, true) . "\nactual:\n" . var_export($actual, true));
+    }
+}
+
+$story = static fn (array $extra = []): array => $extra + [
+    'schluessel' => 'die-muehle', 'titel' => 'Die Mühle am Bach', 'untertitel' => 'Ein Kauf im März', 'art' => 'szene',
+    'warum' => ['WENDE'], 'grundlage' => 'gemischt', 'erinnert_von' => ['S80'], 'herkunft' => 'So erzählt es Anna.', 'gewicht' => 2,
+    'personen' => [['id' => 'I21', 'rolle' => 'haupt'], ['id' => 'I22', 'rolle' => 'neben'], ['id' => 'I25', 'rolle' => 'genannt']],
+    'kanten' => ['I21>I16', 'I21=I22'], 'familien' => ['F10'], 'linien' => ['Becker'],
+    'orte' => [['ort' => 'eichental', 'name' => 'Eichental', 'land' => 'Nordland', 'region' => 'Talkreis', 'jahr' => 1902, 'text' => 'Die Mühle.', 'lat' => 51.93, 'lon' => 11.74]],
+    'zeit' => ['von' => '1902-03', 'bis' => '1910', 'von_jahr' => 1902, 'bis_jahr' => 1910], 'epochen' => ['Kaiserreich'],
+    'belege' => ['K86', 'S7'], 'bild' => ['datei' => 'bilder/brief.png', 'text' => 'Der Brief.'],
+    'kurz' => 'Paul kauft die Mühle.', 'woerter' => 850, 'status' => 'fertig', 'stand' => 'abc1234', 'text' => 'texte/die-muehle.html',
+];
+$everyone = ['I16' => true, 'I21' => true, 'I22' => true, 'I25' => true];
+$keys     = static fn (array $heads): array => array_column($heads, 'schluessel');
+
+check('heads: a story as the pages get it, without the working fields', function () use ($story, $everyone): void {
+    $head = Stories::heads([$story()], $everyone, false)[0];
+    same('die-muehle', $head['schluessel']);
+    same(['von_jahr' => 1902, 'bis_jahr' => 1910], $head['zeit']);
+    same(['datei' => 'bilder/brief.png', 'text' => 'Der Brief.'], $head['bild']);
+    same([['ort' => 'eichental', 'name' => 'Eichental', 'land' => 'Nordland', 'region' => 'Talkreis', 'jahr' => 1902, 'text' => 'Die Mühle.', 'lat' => 51.93, 'lon' => 11.74]], $head['orte']);
+    same(false, isset($head['warum']), 'why a story was chosen is the research repo\'s business');
+    same(false, isset($head['text']), 'the path of the text is not for the browser');
+});
+
+check('heads: members read finished stories, managers see drafts and outdated ones too', function () use ($story, $everyone, $keys): void {
+    $raw = [$story(), $story(['schluessel' => 'der-entwurf', 'status' => 'entwurf']), $story(['schluessel' => 'von-gestern', 'status' => 'veraltet'])];
+    same(['die-muehle'], $keys(Stories::heads($raw, $everyone, false)));
+    same(['die-muehle', 'der-entwurf', 'von-gestern'], $keys(Stories::heads($raw, $everyone, true)));
+});
+
+check('heads: a story about someone the member may not see is not there at all', function () use ($story, $everyone, $keys): void {
+    $without = $everyone;
+    unset($without['I21']);
+    same([], $keys(Stories::heads([$story()], $without, false)), 'the main person is protected');
+    same([], $keys(Stories::heads([$story()], $without, true)), 'for managers too: the tree decides, not the role');
+});
+
+check('heads: protected people at the side are left out, with the links that lead to them', function () use ($story, $everyone): void {
+    $without = $everyone;
+    unset($without['I22'], $without['I16']);
+    $head = Stories::heads([$story()], $without, false)[0];
+    same([['id' => 'I21', 'rolle' => 'haupt'], ['id' => 'I25', 'rolle' => 'genannt']], $head['personen']);
+    same([], $head['kanten']);
+});
+
+check('heads: entries that could not be a story are skipped, missing fields get quiet defaults', function () use ($story, $keys): void {
+    $raw  = [$story(['schluessel' => '../etc']), $story(['schluessel' => 'ohne-titel', 'titel' => '']), 'kein Eintrag', ['schluessel' => 'karg', 'titel' => 'Karg', 'art' => 'ort', 'grundlage' => 'belegt', 'status' => 'fertig']];
+    $head = Stories::heads($raw, [], false);
+    same(['karg'], $keys($head));
+    same(null, $head[0]['zeit']);
+    same(null, $head[0]['bild']);
+    same([], $head[0]['personen']);
+    same(1, $head[0]['gewicht']);
+});
+
+check('heads: a picture outside bilder/ or a place off the globe does not get through', function () use ($story, $everyone): void {
+    $head = Stories::heads([$story(['bild' => ['datei' => '../config.ini.php'], 'orte' => [['ort' => 'x', 'name' => 'X', 'lat' => 'a', 'lon' => 1]]])], $everyone, false)[0];
+    same(null, $head['bild']);
+    same([['ort' => 'x', 'name' => 'X', 'land' => '', 'region' => '', 'jahr' => null, 'text' => '', 'lat' => null, 'lon' => null]], $head['orte']);
+});
+
+check('heads: related stories are those the member reads too, in the order given, without the story itself', function () use ($story, $everyone, $keys): void {
+    $raw = [
+        $story(['verwandt' => ['der-entwurf', 'das-haus', 'gibt-es-nicht', 'die-muehle', 'das-haus', 'der-weg', 7]]),
+        $story(['schluessel' => 'das-haus']),
+        $story(['schluessel' => 'der-weg', 'verwandt' => 'das-haus']),
+        $story(['schluessel' => 'der-entwurf', 'status' => 'entwurf']),
+    ];
+    same(['das-haus', 'der-weg'], Stories::heads($raw, $everyone, false)[0]['verwandt'], 'a draft is not there for a member');
+    same(['der-entwurf', 'das-haus', 'der-weg'], Stories::heads($raw, $everyone, true)[0]['verwandt']);
+    same([], Stories::heads($raw, $everyone, false)[1]['verwandt'], 'none given');
+    same([], Stories::heads($raw, $everyone, false)[2]['verwandt'], 'not a list');
+});
+
+check('ids: everyone the stories name, once', function () use ($story): void {
+    same(['I21', 'I22', 'I25', 'I16'], Stories::ids([$story(), $story(['schluessel' => 'zwei'])]));
+});
+
+check('read: the list from a folder, an empty list without one', function () use ($story): void {
+    $dir = sys_get_temp_dir() . '/geschichten-' . bin2hex(random_bytes(4));
+    same([], Stories::read($dir . '/'));
+    mkdir($dir);
+    file_put_contents($dir . '/geschichten.json', json_encode([$story()]));
+    same('die-muehle', Stories::read($dir . '/')[0]['schluessel']);
+    file_put_contents($dir . '/geschichten.json', '{kaputt');
+    same([], Stories::read($dir . '/'));
+});
+
+/* ---------- the stories at a person, a family, a place ---------- */
+
+$heads = Stories::heads([
+    $story(),
+    $story(['schluessel' => 'das-haus', 'personen' => [['id' => 'I22', 'rolle' => 'haupt'], ['id' => 'I21', 'rolle' => 'genannt']], 'kanten' => ['I22>I25'], 'familien' => [], 'orte' => [['ort' => 'rosenau', 'name' => 'Rosenau']]]),
+    $story(['schluessel' => 'der-weg', 'personen' => [['id' => 'I25', 'rolle' => 'haupt']], 'kanten' => ['I16>I21'], 'familien' => [], 'orte' => [], 'zeit' => ['von_jahr' => 1890, 'bis_jahr' => 1890]]),
+], $everyone, false);
+
+check('at a person: the stories they are at the centre of, and the others they come up in', function () use ($heads, $keys): void {
+    $found = Stories::forPerson($heads, 'I21');
+    same(['die-muehle'], $keys($found['main']));
+    same(['das-haus', 'der-weg'], $keys($found['also']), 'mentioned in one, an end of a link in the other');
+    same(['main' => [], 'also' => []], Stories::forPerson($heads, 'I404'));
+    same(['die-muehle'], $keys(Stories::forPerson($heads, 'I22')['also']), 'beside the main person: also');
+});
+
+check('at a family: the stories that name it, its couple, or a link from a parent to a child', function () use ($heads, $keys): void {
+    same(['die-muehle'], $keys(Stories::forFamily($heads, 'F10', 'I1', 'I2', [])), 'named in familien');
+    same(['die-muehle'], $keys(Stories::forFamily($heads, 'F99', 'I22', 'I21', [])), 'the couple, whichever way round');
+    same(['das-haus'], $keys(Stories::forFamily($heads, 'F98', 'I22', '', ['I25'])), 'parent and child');
+    same([], $keys(Stories::forFamily($heads, 'F97', 'I25', '', ['I22'])), 'not the other way round');
+    same([], $keys(Stories::forFamily($heads, 'F96', '', '', [])));
+});
+
+check('at a place: the stories that happen there, by the place\'s name', function () use ($heads, $keys): void {
+    same(['die-muehle'], $keys(Stories::forPlace($heads, 'Eichental')));
+    same(['das-haus'], $keys(Stories::forPlace($heads, ' rosenau ')), 'upper and lower case do not matter');
+    same([], $keys(Stories::forPlace($heads, 'Eichen')));
+    same([], $keys(Stories::forPlace($heads, '')));
+});
+
+check('span: the years of a story as text', function () use ($heads): void {
+    same('1902–1910', Stories::span($heads[0]));
+    same('1890', Stories::span($heads[2]));
+    same('', Stories::span(['zeit' => null]));
+});
+
+/* ---------- the text ---------- */
+
+$picture = static fn (string $path): string => '/bild?pfad=' . $path;
+$record  = static fn (string $xref): array|null => match ($xref) {
+    'I21'   => ['href' => '/person/I21', 'text' => 'Paul Becker'],
+    'I99'   => ['href' => '', 'text' => 'Privat'],
+    default => null,
+};
+$tale   = static fn (string $key): string|null => $key === 'das-haus' ? '/geschichten/das-haus' : null;
+$clean  = static fn (string $html): string => StoryHtml::clean($html, $picture, $record, $tale);
+
+check('text: plain prose stays as it is, umlauts and all', function () use ($clean): void {
+    same('<p>Im März kaufte er die <em>Mühle</em> – für 300 Mark.</p><h2>Der Umzug</h2><blockquote><p>„Es reicht nicht.“</p></blockquote>',
+        $clean('<p>Im März kaufte er die <em>Mühle</em> – für 300 Mark.</p><h2>Der Umzug</h2><blockquote><p>„Es reicht nicht.“</p></blockquote>'));
+});
+
+check('text: scripts, styles and frames go with all they hold; unknown wrappers go, their words stay', function () use ($clean): void {
+    same('<p>vorher</p><p>nachher</p>', $clean('<p>vorher</p><script>alert(1)</script><style>p{}</style><iframe src="https://example.org"></iframe><p>nachher</p>'));
+    same('<p>ein Wort</p>', $clean('<p><font color="red">ein <marquee>Wort</marquee></font></p>'));
+});
+
+check('text: no attribute gets through that could run something', function () use ($clean): void {
+    same('<p>klick</p>', $clean('<p onclick="alert(1)" style="color:red">klick</p>'));
+    same('<p><a>x</a> <a>y</a> <a>z</a></p>', $clean('<p><a href="javascript:alert(1)">x</a> <a href=" JaVaScRiPt:alert(1)">y</a> <a href="data:text/html,x">z</a></p>'));
+    same('<p><a href="https://example.org/a?b=1&amp;c=2">x</a> <a href="mailto:a@example.org">m</a></p>', $clean('<p><a href="https://example.org/a?b=1&c=2" target="_blank" onmouseover="x()">x</a> <a href="mailto:a@example.org">m</a></p>'));
+});
+
+check('text: pictures come from the story\'s own folder, through the module; any other picture is dropped', function () use ($clean): void {
+    same('<p><img src="/bild?pfad=bilder/brief.png" alt="Der Brief"></p>', $clean('<p><img src="bilder/brief.png" alt="Der Brief" onerror="x()"></p>'));
+    same('<p><a href="/bild?pfad=bilder/urkunde.pdf">Die Urkunde</a></p>', $clean('<p><a href="bilder/urkunde.pdf">Die Urkunde</a></p>'));
+    same('<p></p>', $clean('<p><img src="https://example.org/track.gif"><img src="bilder/../../config.ini.php"><img src="/bilder/x.png"></p>'));
+});
+
+check('text: @I21@ becomes the person\'s name and link; a protected person a name without link; an unknown id stays', function () use ($clean): void {
+    same('<p>Dann kam <a href="/person/I21">Paul Becker</a>, mit Privat und @I404@.</p>', $clean('<p>Dann kam @I21@, mit @I99@ und @I404@.</p>'));
+    same('<p><a href="https://example.org">@I21@</a> <code>@I21@</code></p>', $clean('<p><a href="https://example.org">@I21@</a> <code>@I21@</code></p>'), 'not inside links or code');
+});
+
+check('text: G:<schluessel> leads to that story; a story the member may not read, or none at all, leaves the words without a link', function () use ($clean): void {
+    same('<p>Mehr dazu in <a href="/geschichten/das-haus" title="Das Haus">der Geschichte vom <em>Haus</em></a>.</p>',
+        $clean('<p>Mehr dazu in <a href="G:das-haus" title="Das Haus" target="_blank">der Geschichte vom <em>Haus</em></a>.</p>'));
+    same('<p>Siehe den <em>Entwurf</em> und das hier.</p>', $clean('<p>Siehe <a href="G:der-entwurf">den <em>Entwurf</em></a> und <a href="G:gibt-es-nicht">das hier</a>.</p>'));
+    same('<p><a>x</a> <a>y</a> <a>z</a> <a>kein Ziel</a></p>', $clean('<p><a href="G:../das-haus">x</a> <a href="G:das-haus#oben">y</a> <a href="g:Das-Haus">z</a> <a href="javascript:G:das-haus">kein Ziel</a></p>'),
+        'only G: and a key as it is written; anything else leads nowhere, like every address the text may not have');
+});
+
+check('text: ids and the links to them get a prefix, so a text cannot take a name the page uses', function () use ($clean): void {
+    same('<p>Text<sup id="g-fnref:1"><a href="#g-fn:1" class="footnote-ref">1</a></sup></p><div class="footnotes"><hr><ol><li id="g-fn:1"><p>Register. <a href="#g-fnref:1" class="footnote-backref">↩</a></p></li></ol></div>',
+        $clean('<p>Text<sup id="fnref:1"><a href="#fn:1" class="footnote-ref" role="doc-noteref">1</a></sup></p><div class="footnotes" role="doc-endnotes"><hr><ol><li id="fn:1"><p>Register. <a href="#fnref:1" class="footnote-backref evil">↩</a></p></li></ol></div>'));
+});
+
+check('text: the title is the page\'s: a heading at the very top is dropped, later ones step down', function () use ($clean): void {
+    same('<p>Text</p><h2>Später</h2>', $clean('<h1>Die Mühle am Bach</h1><p>Text</p><h1>Später</h1>'));
+});
+
+check('text: tables keep their shape', function () use ($clean): void {
+    same('<table><thead><tr><th colspan="2">Jahr</th></tr></thead><tbody><tr><td>1902</td><td>Kauf</td></tr></tbody></table>',
+        $clean('<table border="1"><thead><tr><th colspan="2" width="x">Jahr</th></tr></thead><tbody><tr><td>1902</td><td>Kauf</td></tr></tbody></table>'));
+});
+
+echo "\n$tests tests, $failed failed\n";
+exit($failed > 0 ? 1 : 0);

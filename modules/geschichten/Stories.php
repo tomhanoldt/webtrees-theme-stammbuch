@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Geschichten;
+
+use function array_column;
+use function array_fill_keys;
+use function array_filter;
+use function array_keys;
+use function array_map;
+use function array_unique;
+use function array_values;
+use function explode;
+use function file_get_contents;
+use function in_array;
+use function is_array;
+use function is_float;
+use function is_int;
+use function is_string;
+use function json_decode;
+use function mb_strtolower;
+use function preg_match;
+use function preg_split;
+use function str_contains;
+use function trim;
+
+/**
+ * The stories as the research repo delivers them (data/geschichten/geschichten.json,
+ * docs/operations.md "Geschichten"), read and narrowed to what one member may see. Plain PHP
+ * without webtrees, so it can be tested (tests/StoriesTest.php): who is visible comes in as a
+ * list of ids.
+ */
+final class Stories
+{
+    public const string KEY     = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
+    public const string PICTURE = '/^bilder\/[^\/]+\.(jpe?g|png|gif|webp|pdf)$/';
+
+    private const array KINDS = ['szene', 'leben', 'muster', 'ort', 'zeit', 'raetsel', 'legende'];
+    private const array BASES = ['belegt', 'erschlossen', 'erinnert', 'ueberliefert', 'gemischt'];
+    private const array ROLES = ['haupt', 'neben', 'genannt'];
+
+    /**
+     * @return list<mixed> the entries of geschichten.json, unchecked; empty without the file
+     */
+    public static function read(string $dir): array
+    {
+        $raw = json_decode((string) @file_get_contents($dir . 'geschichten.json'), true);
+
+        return is_array($raw) ? array_values($raw) : [];
+    }
+
+    /**
+     * @param list<mixed> $raw
+     *
+     * @return list<string> the ids of everyone the stories name, as people or as the ends of links
+     */
+    public static function ids(array $raw): array
+    {
+        $ids = [];
+        foreach ($raw as $story) {
+            foreach (is_array($story) ? self::listOf($story['personen'] ?? null) : [] as $person) {
+                if (is_array($person) && is_string($person['id'] ?? null)) {
+                    $ids[$person['id']] = true;
+                }
+            }
+            foreach (is_array($story) ? self::texts($story['kanten'] ?? null) : [] as $link) {
+                foreach (preg_split('/[>=]/', $link) ?: [] as $id) {
+                    $ids[$id] = true;
+                }
+            }
+        }
+
+        return array_map('strval', array_keys($ids));
+    }
+
+    /**
+     * The stories one member sees, as the pages get them. Members read finished stories;
+     * `$all` (managers) adds drafts and outdated ones. A story whose main person is protected
+     * is not there at all; protected people at the side are left out, with their links. The
+     * stories to read on with (`verwandt`) are those the member sees too.
+     *
+     * @param list<mixed>        $raw
+     * @param array<string,bool> $visible id => true for everyone the member may see
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function heads(array $raw, array $visible, bool $all): array
+    {
+        $heads = [];
+        foreach ($raw as $story) {
+            if (!is_array($story)) {
+                continue;
+            }
+            $key   = $story['schluessel'] ?? null;
+            $title = $story['titel'] ?? null;
+            $state = $story['status'] ?? '';
+            if (!is_string($key) || preg_match(self::KEY, $key) !== 1 || !is_string($title) || $title === '') {
+                continue;
+            }
+            if (!in_array($story['art'] ?? null, self::KINDS, true) || !in_array($story['grundlage'] ?? null, self::BASES, true)) {
+                continue;
+            }
+            if ($state !== 'fertig' && !($all && in_array($state, ['entwurf', 'veraltet'], true))) {
+                continue;
+            }
+
+            $people = [];
+            $hidden = false;
+            foreach (self::listOf($story['personen'] ?? null) as $person) {
+                $id   = is_array($person) ? ($person['id'] ?? null) : null;
+                $role = is_array($person) ? ($person['rolle'] ?? null) : null;
+                if (!is_string($id) || !in_array($role, self::ROLES, true)) {
+                    continue;
+                }
+                if (isset($visible[$id])) {
+                    $people[] = ['id' => $id, 'rolle' => $role];
+                } elseif ($role === 'haupt') {
+                    $hidden = true;
+                }
+            }
+            if ($hidden) {
+                continue;
+            }
+
+            $time    = is_array($story['zeit'] ?? null) ? $story['zeit'] : [];
+            $picture = is_array($story['bild'] ?? null) ? $story['bild'] : [];
+            $heads[] = [
+                'schluessel'   => $key,
+                'titel'        => $title,
+                'untertitel'   => self::text($story['untertitel'] ?? null),
+                'art'          => $story['art'],
+                'grundlage'    => $story['grundlage'],
+                'herkunft'     => self::text($story['herkunft'] ?? null),
+                'erinnert_von' => self::texts($story['erinnert_von'] ?? null),
+                'gewicht'      => in_array($story['gewicht'] ?? null, [1, 2, 3], true) ? $story['gewicht'] : 1,
+                'personen'     => $people,
+                'kanten'       => array_values(array_filter(self::texts($story['kanten'] ?? null), static function (string $link) use ($visible): bool {
+                    $ends = preg_split('/[>=]/', $link) ?: [];
+
+                    return preg_match('/^[A-Za-z0-9_]+[>=][A-Za-z0-9_]+$/', $link) === 1 && isset($visible[$ends[0]], $visible[$ends[1]]);
+                })),
+                'familien'     => self::texts($story['familien'] ?? null),
+                'linien'       => self::texts($story['linien'] ?? null),
+                'orte'         => self::places($story['orte'] ?? null),
+                'zeit'         => is_int($time['von_jahr'] ?? null) && is_int($time['bis_jahr'] ?? null) ? ['von_jahr' => $time['von_jahr'], 'bis_jahr' => $time['bis_jahr']] : null,
+                'epochen'      => self::texts($story['epochen'] ?? null),
+                'belege'       => self::texts($story['belege'] ?? null),
+                'verwandt'     => self::texts($story['verwandt'] ?? null),
+                'bild'         => is_string($picture['datei'] ?? null) && preg_match(self::PICTURE, $picture['datei']) === 1 ? ['datei' => $picture['datei'], 'text' => self::text($picture['text'] ?? null)] : null,
+                'kurz'         => self::text($story['kurz'] ?? null),
+                'woerter'      => is_int($story['woerter'] ?? null) ? $story['woerter'] : 0,
+                'status'       => $state,
+                'stand'        => self::text($story['stand'] ?? null),
+            ];
+        }
+
+        $shown = array_fill_keys(array_column($heads, 'schluessel'), true);
+        foreach ($heads as $i => $head) {
+            $heads[$i]['verwandt'] = array_values(array_unique(array_filter($head['verwandt'], static fn (string $key): bool => isset($shown[$key]) && $key !== $head['schluessel'])));
+        }
+
+        return $heads;
+    }
+
+    /* ---------- the stories at a person, a family, a place (`$heads` as heads() gives them) ---------- */
+
+    /**
+     * @param list<array<string,mixed>> $heads
+     *
+     * @return array{main: list<array<string,mixed>>, also: list<array<string,mixed>>} the stories the person is at the centre of, and the others they come up in (beside someone, mentioned, or as an end of a link)
+     */
+    public static function forPerson(array $heads, string $id): array
+    {
+        $found = ['main' => [], 'also' => []];
+        foreach ($heads as $head) {
+            $role = '';
+            foreach ($head['personen'] as $person) {
+                if ($person['id'] === $id) {
+                    $role = $person['rolle'];
+                }
+            }
+            if ($role === 'haupt') {
+                $found['main'][] = $head;
+            } elseif ($role !== '' || self::linked($head, static fn (string $a, string $b): bool => $a === $id || $b === $id)) {
+                $found['also'][] = $head;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param list<array<string,mixed>> $heads
+     * @param list<string>              $children
+     *
+     * @return list<array<string,mixed>> the stories that name the family, its couple, or a link from one of its parents to one of its children
+     */
+    public static function forFamily(array $heads, string $family, string $husband, string $wife, array $children): array
+    {
+        $couple  = static fn (string $a, string $b, string $kind): bool => $kind === '=' && $husband !== '' && $wife !== '' && ([$a, $b] === [$husband, $wife] || [$a, $b] === [$wife, $husband]);
+        $descent = static fn (string $a, string $b, string $kind): bool => $kind === '>' && ($a === $husband || $a === $wife) && in_array($b, $children, true);
+
+        return array_values(array_filter($heads, static fn (array $head): bool => in_array($family, $head['familien'], true)
+            || self::linked($head, static fn (string $a, string $b, string $kind): bool => $couple($a, $b, $kind) || $descent($a, $b, $kind))));
+    }
+
+    /**
+     * @param list<array<string,mixed>> $heads
+     *
+     * @return list<array<string,mixed>> the stories with a place of this name (as the tree writes the place itself, without its region)
+     */
+    public static function forPlace(array $heads, string $name): array
+    {
+        $name = mb_strtolower(trim($name));
+
+        return $name === '' ? [] : array_values(array_filter($heads, static function (array $head) use ($name): bool {
+            foreach ($head['orte'] as $place) {
+                if (mb_strtolower(trim($place['name'])) === $name) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
+    }
+
+    /** "1902–1910", "1890", or '' without a time. */
+    public static function span(array $head): string
+    {
+        $time = $head['zeit'] ?? null;
+        if (!is_array($time)) {
+            return '';
+        }
+
+        return $time['von_jahr'] === $time['bis_jahr'] ? (string) $time['von_jahr'] : $time['von_jahr'] . '–' . $time['bis_jahr'];
+    }
+
+    /** Whether one of the story's links ("a>b", "a=b") passes the test (a, b, kind). */
+    private static function linked(array $head, callable $test): bool
+    {
+        foreach ($head['kanten'] as $link) {
+            $kind = str_contains($link, '>') ? '>' : '=';
+            [$a, $b] = explode($kind, $link, 2);
+            if ($test($a, $b, $kind)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return list<array<string,mixed>> */
+    private static function places(mixed $value): array
+    {
+        $places = [];
+        foreach (self::listOf($value) as $place) {
+            if (!is_array($place) || !is_string($place['ort'] ?? null) || !is_string($place['name'] ?? null)) {
+                continue;
+            }
+            $lat = $place['lat'] ?? null;
+            $lon = $place['lon'] ?? null;
+            $ok  = (is_int($lat) || is_float($lat)) && (is_int($lon) || is_float($lon)) && $lat >= -90 && $lat <= 90 && $lon >= -180 && $lon <= 180;
+            $places[] = [
+                'ort'    => $place['ort'],
+                'name'   => $place['name'],
+                'land'   => self::text($place['land'] ?? null),
+                'region' => self::text($place['region'] ?? null),
+                'jahr'   => is_int($place['jahr'] ?? null) ? $place['jahr'] : null,
+                'text'   => self::text($place['text'] ?? null),
+                'lat'    => $ok ? $lat : null,
+                'lon'    => $ok ? $lon : null,
+            ];
+        }
+
+        return $places;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
+    }
+
+    /** @return list<mixed> */
+    private static function listOf(mixed $value): array
+    {
+        return is_array($value) ? array_values($value) : [];
+    }
+
+    /** @return list<string> */
+    private static function texts(mixed $value): array
+    {
+        return array_values(array_filter(self::listOf($value), 'is_string'));
+    }
+}

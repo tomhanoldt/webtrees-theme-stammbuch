@@ -40,5 +40,9 @@ for (const f of data.families) {
   if (f.marriage) out.push('1 MARR', `2 DATE ${date(f.marriage)}`, `2 PLAC ${f.marriage.place}, Musterland`);
 }
 for (const [id, title] of Object.entries(data.sources)) out.push(`0 @${id}@ SOUR`, `1 TITL ${title}`);
+// two shared notes with a REFN, as the research repo writes its chains of evidence: the demo book
+// and the demo stories name them (K23, METHODIK), and the pages turn the names into links
+out.push('0 @N1@ NOTE Kette K23: Die Heirat in Mühlbach steht im Register; den Brief dazu gibt es noch.', '1 REFN K23');
+out.push('0 @N2@ NOTE Methodik: Was belegt ist, was erschlossen und was nur erzählt wird.', '1 REFN METHODIK');
 out.push('0 TRLR');
 console.log(out.join('\n'));

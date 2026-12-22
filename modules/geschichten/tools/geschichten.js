@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/*
+ * The stories: check a folder from the research repo and copy it. Run by the
+ * Makefile (geschichten-import, geschichten-check) in a throwaway node
+ * container, with the folder mounted read-only. There are no versions: an
+ * import replaces all stories at once (the Makefile swaps the folders).
+ *
+ * A stories folder holds geschichten.json (the list: who, where, when, how we
+ * know), one text per story in texte/<schluessel>.html and pictures in
+ * bilder/. Nothing else, no symlinks, and links in the texts stay inside the
+ * folder: to its pictures, or to another of its stories (G:<schluessel>).
+ * The format is in docs/operations.md, "Geschichten".
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const XREF = /^[A-Za-z0-9_]+$/;
+const LINK = /^[A-Za-z0-9_]+[>=][A-Za-z0-9_]+$/;
+const PICTURE = /^bilder\/[^/]+\.(jpe?g|png|gif|webp|pdf)$/;
+const TEXT = /^texte\/([^/]+)\.html$/;
+const STORY_LINK = /^G:/;
+const KINDS = ['szene', 'leben', 'muster', 'ort', 'zeit', 'raetsel', 'legende'];
+const BASES = ['belegt', 'erschlossen', 'erinnert', 'ueberliefert', 'gemischt'];
+const ROLES = ['haupt', 'neben', 'genannt'];
+const STATES = ['fertig', 'entwurf', 'veraltet'];
+
+// every file below dir, as relative posix paths; symlinks are reported, not followed
+function walk(dir, rel = '', out = { files: [], links: [] }) {
+  for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+    const name = rel ? `${rel}/${entry.name}` : entry.name;
+    if (entry.isSymbolicLink()) out.links.push(name);
+    else if (entry.isDirectory()) walk(dir, name, out);
+    else out.files.push(name);
+  }
+  return out;
+}
+
+// The targets of all src and href attributes in a text.
+const targetsIn = html => [...html.matchAll(/\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map(m => m[1] ?? m[2]);
+
+const isList = (v, test) => Array.isArray(v) && v.every(test);
+const isText = v => typeof v === 'string' && v !== '';
+const isYear = v => Number.isInteger(v);
+
+// What is wrong with one entry of geschichten.json, as texts without the story's name.
+function faults(s, present) {
+  const out = [];
+  const optional = (k, ok, say) => { if (s[k] != null && !ok(s[k])) out.push(`"${k}" ${say}.`); };
+
+  if (!isText(s.titel)) out.push('"titel" is missing.');
+  if (!KINDS.includes(s.art)) out.push(`"art" must be one of ${KINDS.join(', ')}.`);
+  if (!BASES.includes(s.grundlage)) out.push(`"grundlage" must be one of ${BASES.join(', ')}.`);
+  if (!STATES.includes(s.status)) out.push(`"status" must be one of ${STATES.join(', ')}.`);
+  if (!Array.isArray(s.personen)) out.push('"personen" must be a list.');
+  else {
+    for (const p of s.personen) {
+      if (!XREF.test(p?.id ?? '')) out.push(`"personen": the id "${p?.id}" is not an xref like I21 (without @).`);
+      if (!ROLES.includes(p?.rolle)) out.push(`"personen": the rolle of ${p?.id} must be one of ${ROLES.join(', ')}.`);
+    }
+  }
+  optional('gewicht', v => [1, 2, 3].includes(v), 'must be 1, 2 or 3');
+  optional('kanten', v => isList(v, k => LINK.test(k)), 'must be a list like ["I21>I16", "I21=I22"] (parent>child, husband=wife)');
+  for (const k of ['familien', 'erinnert_von', 'belege']) optional(k, v => isList(v, x => XREF.test(x)), 'must be a list of ids');
+  for (const k of ['linien', 'epochen', 'warum']) optional(k, v => isList(v, isText), 'must be a list of texts');
+  optional('zeit', v => isYear(v.von_jahr) && isYear(v.bis_jahr) && v.von_jahr <= v.bis_jahr, 'needs von_jahr and bis_jahr as numbers, von_jahr first');
+  optional('woerter', v => Number.isInteger(v) && v >= 0, 'must be a number');
+  optional('verwandt', v => isList(v, k => KEY.test(k)), 'must be a list of the keys of other stories');
+  optional('orte', v => isList(v, o => {
+    const both = typeof o?.lat === 'number' && typeof o?.lon === 'number';
+    const none = o?.lat == null && o?.lon == null;
+    return isText(o?.ort) && isText(o?.name) && (o.jahr == null || isYear(o.jahr))
+      && (o.land == null || isText(o.land)) && (o.region == null || (isText(o.region) && isText(o.land)))
+      && (none || (both && Math.abs(o.lat) <= 90 && Math.abs(o.lon) <= 180));
+  }), 'must be a list of {ort, name, land?, region?, jahr?, text?, lat?, lon?}, with lat and lon together and on the globe, and no region without its land');
+
+  if (s.text !== `texte/${s.schluessel}.html`) out.push(`"text" must be texte/${s.schluessel}.html.`);
+  else if (!present.has(s.text)) out.push(`${s.text} is missing.`);
+  if (s.bild != null) {
+    if (!PICTURE.test(s.bild.datei ?? '')) out.push('"bild" needs "datei" like bilder/name.jpg.');
+    else if (!present.has(s.bild.datei)) out.push(`"bild": ${s.bild.datei} is not in the folder.`);
+  }
+  return out;
+}
+
+/** Checks a stories folder. Returns { errors, stories }. */
+function check(dir) {
+  const errors = [];
+  const { files, links } = walk(dir);
+  const present = new Set(files);
+  for (const l of links) errors.push(`${l}: symlinks are not allowed.`);
+
+  if (!present.has('geschichten.json')) return { errors: [...errors, 'geschichten.json is missing.'], stories: [] };
+  let stories;
+  try { stories = JSON.parse(fs.readFileSync(path.join(dir, 'geschichten.json'), 'utf8')); } catch (e) { return { errors: [...errors, `geschichten.json is not valid JSON: ${e.message}`], stories: [] }; }
+  if (!Array.isArray(stories)) return { errors: [...errors, 'geschichten.json must be a list of stories.'], stories: [] };
+
+  const keys = new Set();
+  stories.forEach((s, i) => {
+    if (!KEY.test(s?.schluessel ?? '')) { errors.push(`Story ${i + 1}: "schluessel" must be lower-case words with hyphens, like die-muehle.`); return; }
+    if (keys.has(s.schluessel)) errors.push(`${s.schluessel}: this schluessel is there twice.`);
+    keys.add(s.schluessel);
+    for (const fault of faults(s, present)) errors.push(`${s.schluessel}: ${fault}`);
+  });
+
+  // the stories to read on with: other stories of this folder, each once
+  for (const s of stories) {
+    if (!KEY.test(s?.schluessel ?? '') || !isList(s.verwandt, k => KEY.test(k))) continue;
+    s.verwandt.forEach((k, i) => {
+      if (k === s.schluessel) errors.push(`${s.schluessel}: "verwandt" names the story itself.`);
+      else if (!keys.has(k)) errors.push(`${s.schluessel}: "verwandt" names ${k}, but no story has this schluessel.`);
+      else if (s.verwandt.indexOf(k) !== i) errors.push(`${s.schluessel}: "verwandt" names ${k} twice.`);
+    });
+  }
+
+  for (const f of files) {
+    const text = TEXT.exec(f);
+    if (f === 'geschichten.json' || PICTURE.test(f)) continue;
+    if (!text) errors.push(`${f}: this file does not belong here (allowed: geschichten.json, texte/<schluessel>.html, bilder/*.jpg|png|gif|webp|pdf).`);
+    else if (!keys.has(text[1])) errors.push(`${f}: no story has this schluessel.`);
+    else {
+      for (const target of targetsIn(fs.readFileSync(path.join(dir, f), 'utf8'))) {
+        if (/^(https?:|mailto:|#)/i.test(target)) continue;
+        if (STORY_LINK.test(target)) {
+          if (!keys.has(target.slice(2))) errors.push(`${f}: the link "${target}" leads to no story (a link to a story is G:<schluessel>, nothing after it).`);
+          continue;
+        }
+        let clean = target.split('#')[0];
+        try { clean = decodeURIComponent(clean); } catch { /* checked as written */ }
+        if (!PICTURE.test(clean)) errors.push(`${f}: the link "${target}" leads out of the folder (pictures are bilder/name.jpg).`);
+        else if (!present.has(clean)) errors.push(`${f}: "${target}" is not in the folder.`);
+      }
+    }
+  }
+  return { errors, stories };
+}
+
+// Copies a checked folder into the empty folder `out` and returns how many stories it holds.
+function importAll(dir, out) {
+  const { errors, stories } = check(dir);
+  if (errors.length) throw new Error(errors.join('\n'));
+  if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} is not empty.`);
+  fs.mkdirSync(out, { recursive: true });
+  fs.cpSync(dir, out, { recursive: true });
+  return stories.length;
+}
+
+module.exports = { check, importAll };
+
+if (require.main === module) {
+  const [cmd, ...args] = process.argv.slice(2);
+  try {
+    if (cmd === 'import') {
+      console.log(`${importAll(args[0], args[1])} stories imported.`);
+    } else if (cmd === 'check') {
+      const { errors, stories } = check(args[0]);
+      if (errors.length) throw new Error(errors.join('\n'));
+      console.log(`${stories.length} stories, all fine.`);
+    } else {
+      throw new Error('Usage: geschichten.js check DIR | import DIR OUT');
+    }
+  } catch (e) {
+    console.error(`ERROR: ${e.message}`);
+    process.exit(1);
+  }
+}

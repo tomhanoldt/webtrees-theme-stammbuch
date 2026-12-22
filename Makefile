@@ -127,11 +127,6 @@ aufgaben-check: ## Check the research tasks in a GEDCOM before an import: make a
 gedcom-l: ## Switch on webtrees' GEDCOM-L tags (needed by the research tasks)
 	$(DC) exec -T -u www-data webtrees php index.php site-setting CUSTOM_GEDCOM_L_TAGS 1
 
-# The family books (docs/operations.md, "Familienbücher"): the research repo writes a book folder
-# and calls buch-import; the tool (modules/buch/tools/buch.js) checks it and adds a new version
-# under data/buecher/<PERSON>/<timestamp>/. It runs in a throwaway node container like the tests.
-BUCH_RUN = docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js
-
 # Module translations are global in webtrees: a source text that webtrees itself also uses would
 # change webtrees' own German. Lists every such clash (needs the server running); keep it empty.
 .PHONY: i18n-check
@@ -142,21 +137,23 @@ i18n-check: ## List module texts that clash with webtrees' own German translatio
 		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), ": \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } \
 		exit($$n > 0 ? 1 : 0);' && echo "no clashes"
 
-.PHONY: buch-import
-buch-import: ## Add a family book version: make buch-import PERSON=I26 DIR=/abs/book-folder
-	@[ -n "$(PERSON)" ] && [ -d "$(DIR)" ] || { echo "ERROR: PERSON=<xref> and DIR=<absolute folder> needed" >&2; exit 1; }
-	@mkdir -p data/buecher
-	@docker run --rm -v "$(CURDIR)/modules/buch/tools:/tool:ro" -v "$(DIR):/in:ro" -v "$(CURDIR)/data/buecher:/out" $(NODE_IMAGE) node /tool/buch.js import "$(PERSON)" /in /out
+# The stories (docs/operations.md, "Geschichten"): the research repo writes a folder with all of them
+# and calls geschichten-import; the tool (modules/geschichten/tools/geschichten.js) checks it and
+# copies it, then the new folder takes the old one's place in one step. No versions.
+GESCHICHTEN_RUN = docker run --rm -v "$(CURDIR)/modules/geschichten/tools:/tool:ro" -v "$(DIR):/in:ro"
 
-.PHONY: buch-liste
-buch-liste: ## List the family books and their versions as JSON
-	@mkdir -p data/buecher
-	@$(BUCH_RUN) list /out
+.PHONY: geschichten-check
+geschichten-check: ## Check a stories folder without loading it: make geschichten-check DIR=/abs/stories-folder
+	@[ -d "$(DIR)" ] || { echo "ERROR: DIR=<absolute folder> needed" >&2; exit 1; }
+	@$(GESCHICHTEN_RUN) $(NODE_IMAGE) node /tool/geschichten.js check /in
 
-.PHONY: buch-entfernen
-buch-entfernen: ## Remove one version: make buch-entfernen PERSON=I26 FASSUNG=20261221-180000
-	@mkdir -p data/buecher
-	@$(BUCH_RUN) remove "$(PERSON)" "$(FASSUNG)" /out
+.PHONY: geschichten-import
+geschichten-import: ## Replace all stories: make geschichten-import DIR=/abs/stories-folder
+	@[ -d "$(DIR)" ] || { echo "ERROR: DIR=<absolute folder> needed" >&2; exit 1; }
+	@rm -rf data/geschichten.neu data/geschichten.alt && mkdir -p data/geschichten.neu
+	@$(GESCHICHTEN_RUN) -v "$(CURDIR)/data/geschichten.neu:/out" $(NODE_IMAGE) node /tool/geschichten.js import /in /out || { rm -rf data/geschichten.neu; exit 1; }
+	@if [ -d data/geschichten ]; then mv data/geschichten data/geschichten.alt; fi
+	@mv data/geschichten.neu data/geschichten && rm -rf data/geschichten.alt
 
 .PHONY: backup
 backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consistent SQLite copy)
@@ -168,7 +165,7 @@ backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consisten
 
 .PHONY: test
 test: ## Run the unit tests of all modules: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
-	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js buch/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js dokumente/tests/*.test.js
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js geschichten/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js dokumente/tests/*.test.js
 	@# the PHP tests run in the webtrees image itself: the same PHP, no extra dependencies
 	@for t in modules/*/tests/*Test.php; do \
 		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app:ro" $(WEBTREES_IMAGE) "/app/$${t#modules/}" || exit 1; \
