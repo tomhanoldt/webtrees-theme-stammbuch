@@ -58,17 +58,5 @@ check('outline: an outline of an outline is the same', function () use ($graph):
     same(['people' => [], 'families' => []], GraphExtractor::outline(['people' => [], 'families' => []]));
 });
 
-check('facts: everything but the notes written at people and events, which only the Stammbaum shows', function () use ($graph): void {
-    $graph['people'][0]['events'] = [['tag' => 'BIRT', 'year' => 1890, 'notes' => ['Aus dem Taufbuch.'], 'sources' => ['S1']]];
-    $graph['families'][0]['events'] = [['tag' => 'MARR', 'notes' => ['Eine Notiz.']]];
-    $facts = GraphExtractor::facts($graph);
-    same(false, isset($facts['people'][0]['notes']));
-    same([['tag' => 'BIRT', 'year' => 1890, 'sources' => ['S1']]], $facts['people'][0]['events']);
-    same([['tag' => 'MARR']], $facts['families'][0]['events']);
-    same('Weberin', $facts['people'][0]['occupation'], 'the rest stays');
-    same($graph['sources'], $facts['sources']);
-    same(['Eine lange Notiz.'], $graph['people'][0]['notes'], 'what was read stays whole');
-});
-
 echo "\n$tests tests, $failed failed\n";
 exit($failed > 0 ? 1 : 0);

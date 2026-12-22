@@ -187,7 +187,7 @@ class DokumenteModule extends AbstractModule implements ModuleCustomInterface, M
         }
 
         $extractor = new GraphExtractor($tree);
-        $graph     = $extractor->extract();
+        $graph     = $extractor->chart();
         $panel     = $this->panel($tree, $graph['people'], $graph['families'], $extractor);
 
         return $this->viewResponse($this->name() . '::page', [

@@ -154,7 +154,7 @@ class GedenktageModule extends AbstractModule implements ModuleCustomInterface, 
             throw new HttpNotFoundException(I18N::translate('The Anniversaries page needs the Stammbaum and Familie in Zahlen modules.'));
         }
 
-        $data = GraphExtractor::facts((new GraphExtractor($tree))->extract());
+        $data = (new GraphExtractor($tree))->facts();
         $data = [
             'people'   => $data['people'],
             'families' => $data['families'],

@@ -193,13 +193,13 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
         $stammbaum = $this->stammbaum();
-        $extract   = (new GraphExtractor($tree))->extract();
+        $extract   = (new GraphExtractor($tree))->facts();
         $assets    = $this->assets($stammbaum, $tree, $extract);
         // the latest news from the member's own tree (modules/personen, when it is there)
         $news      = $this->personen()?->homePanel($tree, $extract, 'fz-data') ?? ['html' => '', 'css' => '', 'js' => []];
         // two tasks the member could take on, among the sections (modules/aufgaben, when it is there)
         $aufgaben  = Registry::container()->get(ModuleService::class)->findByName('_aufgaben_');
-        $tasks     = $aufgaben instanceof AufgabenModule ? $aufgaben->homePanel($tree) : ['html' => '', 'css' => '', 'js' => []];
+        $tasks     = $aufgaben instanceof AufgabenModule ? $aufgaben->homePanel($tree, $extract) : ['html' => '', 'css' => '', 'js' => []];
 
         return view($this->name() . '::home', [
             'zahlenUrl' => $this->pageUrl($tree),
@@ -251,7 +251,7 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
     private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null, string $host = ''): array
     {
         // the statistics count and list; the notes at people and events stay with the Stammbaum
-        $data = GraphExtractor::facts($extract ?? (new GraphExtractor($tree))->extract());
+        $data = $extract ?? (new GraphExtractor($tree))->facts();
         $data = ($host !== '' ? ['tree' => $host] : ['people' => $data['people'], 'families' => $data['families']]) + [
             'pending'  => $data['pending'],
             'i18n'     => $this->scriptTranslations(),

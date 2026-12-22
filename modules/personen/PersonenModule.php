@@ -172,7 +172,7 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         Auth::checkComponentAccess($this, ModuleMenuInterface::class, $tree, $user);
 
         $names = [];
-        foreach ((new GraphExtractor($tree))->extract()['people'] as $person) {
+        foreach ((new GraphExtractor($tree))->chart()['people'] as $person) {
             if ($person['private'] || $person['label'] === '') {
                 continue;
             }
@@ -275,7 +275,7 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         }
 
         // the page lists and searches names, places and occupations; the notes stay with the Stammbaum
-        $extract = GraphExtractor::facts((new GraphExtractor($tree))->extract());
+        $extract = (new GraphExtractor($tree))->facts();
         $data    = [
             'people'   => $extract['people'],
             'families' => $extract['families'],

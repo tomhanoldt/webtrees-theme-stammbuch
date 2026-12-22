@@ -134,22 +134,30 @@ Disabled: the stock menus (trees, charts, lists, calendar, reports, search), the
 all stock charts except the Vorfahrenkarte (needs place coordinates), statistics and
 relationships. The home page has only the "Familie in Zahlen" block in its main column.
 
-A page carries only what it shows. `extract()` reads everything, and the notes the research
-writes at people and events are most of it (three of four megabytes on 2026-12-22); no page
-embeds it whole any more. The Stammbaum starts with `chart()`: what its map draws, lists and
-searches (name, dates, occupation, how well sourced, the family's links), a tenth of the size
-and not read from the notes and events at all. What is on record about one person beyond that
-comes from `details()` through the route `/tree/<tree>/stammbaum-person/<xref>` when someone
-rests on that person (after 150 ms, so the click finds it there) or opens them: `lupe.js` keeps
-each answer (`graph.js` `once()`: fetched once, a failure tried again on the next asking) and
-puts it into the model (`addDetails()`); the panel shows a line while it waits, only when that
-takes a moment, and a way to try again when it failed. The lists are drawn whole: 524 people
-take 10 ms to draw, so there is nothing to gain from drawing them in parts. `GraphExtractor::facts()` is the same without the notes, for pages
-that count and list (statistics, people, anniversaries); `GraphExtractor::outline()` is who is
-who and whose child with the years of a life, for pages that only name people and follow how
-they are related (tasks, documents). Both are tested (`tests/OutlineTest.php`). A page that only
-has to know who belongs to whom (whose stories are "mine") does not call `extract()` at all:
-`skeleton()` reads the same people and families, only their links, in a fraction of the time.
+A page carries only what it shows, and `GraphExtractor` reads only what a page carries. The
+notes the research writes at people and events are most of what is on record (three of four
+megabytes on 2026-12-22), so no page gets them for everyone:
+
+- `skeleton()`: who is whose child and partner. For a page that only has to know who belongs
+  to whom (whose stories are "mine").
+- `chart()`: everyone with name, dates, occupation, how well sourced, the family's links. What
+  the Stammbaum's map draws, lists and searches; through `outline()` (who is who and whose
+  child, with the years of a life; tested in `tests/OutlineTest.php`) also what the task and
+  document pages and the header search need.
+- `facts()`: `chart()` and what happened to everyone (events with place, date, sources and
+  pictures, no notes). For the pages that count and list: statistics, people, anniversaries.
+- `details()`: everything about one person, notes included, their events in order of time.
+  The Stammbaum asks for it through `/tree/<tree>/stammbaum-person/<xref>` when someone rests
+  on that person (after 150 ms, so the click finds it there) or opens them: `lupe.js` keeps
+  each answer (`graph.js` `once()`: fetched once, a failure tried again on the next asking)
+  and puts it into the model (`addDetails()`); the panel shows a line while it waits, only
+  when that takes a moment, and a way to try again when it failed.
+
+Reading everyone, webtrees would look each family, person and source up one at a time whenever
+a record refers to another: `rows()` hands it the rows that are read anyway, so those lookups
+find them in its cache for the request. A page that needs the family twice (the home page: for
+its statistics and for the tasks) reads it once and passes it on. The lists are drawn whole:
+524 people take 10 ms to draw, so there is nothing to gain from drawing them in parts.
 
 All pages read `Stammbaum\GraphExtractor`, so the Stammbaum module must be enabled; Gedenktage
 also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to the day a
