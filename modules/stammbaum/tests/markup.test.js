@@ -28,3 +28,15 @@ for (const module of MODULES) {
     assert.deepEqual([...asked].filter(id => !given.has(id) && !FROM_WEBTREES.has(id)).sort(), []);
   });
 }
+
+// Leaflet reads a text handed to a tooltip or a popup as HTML. What our scripts hand over comes
+// from data (a place's name, a story's title), so it always goes in as an element built with
+// h(), which only sets text. The same holds for every other way to make HTML from a text.
+for (const module of MODULES) {
+  test(`${module}: no script makes HTML from a text`, () => {
+    const scripts = read(module, 'js');
+    const handed = [...scripts.matchAll(/\.bind(?:Tooltip|Popup)\(\s*([^)]*)/g)].map(m => m[1].trim());
+    assert.deepEqual(handed.filter(arg => !/^(h\(|popup\()/.test(arg)), [], 'tooltips and popups get an element');
+    assert.doesNotMatch(scripts.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''), /\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write)\b/);
+  });
+}

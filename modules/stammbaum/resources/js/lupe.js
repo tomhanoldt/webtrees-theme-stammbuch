@@ -792,7 +792,8 @@
     for (const p of places) {
       const label = p.jahr ? `${p.name} ${p.jahr}` : p.name;
       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'lupe-pin-icon', iconSize: [0, 0], html: h('span', { class: 'lupe-pin' }) }), title: label, alt: label })
-        .addTo(storyMap).bindTooltip(label);
+        // (as an element: Leaflet would read a text as HTML, and a place's name comes from the stories' data)
+        .addTo(storyMap).bindTooltip(h('span', {}, label));
     }
     fitMap();
   }
