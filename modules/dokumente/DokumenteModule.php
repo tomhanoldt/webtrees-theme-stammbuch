@@ -218,6 +218,9 @@ class DokumenteModule extends AbstractModule implements ModuleCustomInterface, M
         $personen = $this->module('_personen_');
         $aufgaben = $this->module('_aufgaben_');
 
+        // to say whom a document is about, the page needs names and family lines, nothing more
+        ['people' => $people, 'families' => $families] = GraphExtractor::outline(['people' => $people, 'families' => $families]);
+
         $data = [
             'people'   => $people,
             'families' => $families,

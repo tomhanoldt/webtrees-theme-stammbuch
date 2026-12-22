@@ -249,7 +249,8 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
      */
     private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null): array
     {
-        $data = $extract ?? (new GraphExtractor($tree))->extract();
+        // the statistics count and list; the notes at people and events stay with the Stammbaum
+        $data = GraphExtractor::facts($extract ?? (new GraphExtractor($tree))->extract());
         $data = [
             'people'   => $data['people'],
             'families' => $data['families'],

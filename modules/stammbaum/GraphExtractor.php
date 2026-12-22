@@ -17,10 +17,12 @@ use Fisharebest\Webtrees\Services\UserService;
 use Fisharebest\Webtrees\Tree;
 
 use function array_filter;
+use function array_map;
 use function array_unique;
 use function array_values;
 use function ctype_digit;
 use function html_entity_decode;
+use function is_array;
 use function preg_match;
 use function preg_match_all;
 use function sprintf;
@@ -95,6 +97,55 @@ final class GraphExtractor
             'media'    => $this->media,
             'pending'  => ['xrefs' => $pending->pluck('xref')->unique()->values()->all(), 'mine' => $mine],
         ];
+    }
+
+    /**
+     * The family as an outline, from what extract() read: who is who and whose child, with the
+     * years of a life. For pages that only name people and follow how they are related (tasks,
+     * documents): without events, notes, sources and pictures it is a fraction of the size, and
+     * a page does not carry what it does not show.
+     *
+     * @param array{people: list<array<string,mixed>>, families: list<array<string,mixed>>} $graph
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>}
+     */
+    public static function outline(array $graph): array
+    {
+        $year = static fn (mixed $when): array|null => is_array($when) && isset($when['year']) ? ['year' => $when['year']] : null;
+
+        return [
+            'people'   => array_map(static fn (array $p): array => [
+                'id' => $p['id'], 'label' => $p['label'], 'surname' => $p['surname'] ?? '', 'aka' => $p['aka'] ?? [], 'sex' => $p['sex'] ?? 'U', 'private' => $p['private'] ?? false,
+                'famc' => $p['famc'] ?? '', 'status' => $p['status'] ?? '', 'fams' => $p['fams'] ?? [], 'refn' => $p['refn'] ?? [],
+                'birth' => $year($p['birth'] ?? null), 'death' => $year($p['death'] ?? null),
+            ], $graph['people']),
+            'families' => array_map(static fn (array $f): array => ['id' => $f['id'], 'husband' => $f['husband'], 'wife' => $f['wife'], 'children' => $f['children']], $graph['families']),
+        ];
+    }
+
+    /**
+     * What extract() read without the notes written at people, families and their events. Notes
+     * are most of the size (the research writes long ones), and only the Stammbaum shows them:
+     * pages that count and list (statistics, people, anniversaries) do not carry them.
+     *
+     * @param array<string,mixed> $graph
+     *
+     * @return array<string,mixed>
+     */
+    public static function facts(array $graph): array
+    {
+        $plain = static function (array $record): array {
+            unset($record['notes']);
+            $record['events'] = array_map(static function (array $event): array {
+                unset($event['notes']);
+
+                return $event;
+            }, $record['events'] ?? []);
+
+            return $record;
+        };
+
+        return ['people' => array_map($plain, $graph['people']), 'families' => array_map($plain, $graph['families'])] + $graph;
     }
 
     /**

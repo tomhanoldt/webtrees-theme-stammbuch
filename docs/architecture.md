@@ -134,6 +134,13 @@ Disabled: the stock menus (trees, charts, lists, calendar, reports, search), the
 all stock charts except the Vorfahrenkarte (needs place coordinates), statistics and
 relationships. The home page has only the "Familie in Zahlen" block in its main column.
 
+A page carries only what it shows. `extract()` reads everything, and the notes the research
+writes at people and events are most of it (three of four megabytes on 2026-12-22): only the
+Stammbaum embeds it whole. `GraphExtractor::facts()` is the same without the notes, for pages
+that count and list (statistics, people, anniversaries); `GraphExtractor::outline()` is who is
+who and whose child with the years of a life, for pages that only name people and follow how
+they are related (tasks, documents). Both are tested (`tests/OutlineTest.php`).
+
 All pages read `Stammbaum\GraphExtractor`, so the Stammbaum module must be enabled; Gedenktage
 also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to the day a
 `day` ("MM-DD") for anniversaries.

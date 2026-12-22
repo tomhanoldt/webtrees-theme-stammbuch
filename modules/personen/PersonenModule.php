@@ -274,7 +274,8 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             throw new HttpNotFoundException(I18N::translate('The People page needs the Stammbaum module.'));
         }
 
-        $extract = (new GraphExtractor($tree))->extract();
+        // the page lists and searches names, places and occupations; the notes stay with the Stammbaum
+        $extract = GraphExtractor::facts((new GraphExtractor($tree))->extract());
         $data    = [
             'people'   => $extract['people'],
             'families' => $extract['families'],

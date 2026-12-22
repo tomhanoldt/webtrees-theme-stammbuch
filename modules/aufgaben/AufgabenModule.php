@@ -487,7 +487,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
         ];
 
         if ($everyone) {
-            $graph            = $extractor->extract();
+            // names and who descends from whom is all the tasks need of the family
+            $graph            = GraphExtractor::outline($extractor->extract());
             $data['people']   = $graph['people'];
             $data['families'] = $graph['families'];
         } else {
