@@ -39,10 +39,11 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | No self-registration | site setting `USE_REGISTRATION_MODULE` | 0 |
 | Default theme | site setting `THEME_DIR` | `_stammbuch_` |
 | Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests) |
-| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _buch_ _aufgaben_` |
+| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _aufgaben_`. `_buch_` (the family books per member) was taken out on 2026-12-22 with its folder `data/buecher/` (the last copy is in `backups/data-20261222-102332`); its row in `wt_module` stays and does nothing |
 | Home page | `wt_block` (gedcom_id 1) | main column: `_zahlen_` only. The `_aufgaben_` block was removed on 2026-12-21 (`delete from wt_block where block_id = 32`): it pushed the page down; the Statistik block now shows two tasks itself |
 | Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
 | Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
+| Stories | `wt_module.status` | `_geschichten_` enabled (2026-12-22, new modules start enabled; its menu entry shows only once stories are loaded) |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
 | Default language | tree setting `LANGUAGE` | `de` (2026-12-21, was `en-US`): `php index.php tree-setting familie LANGUAGE de`. It is what a visitor gets whose browser asks for none of the active languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All 36 language modules stay enabled |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
@@ -116,73 +117,166 @@ three latest from the member's own tree (ancestors, everyone who descends from t
 a member without a linked person sees the whole family's. People a member may not see are left
 out. The first notes were made on 2026-12-21 from the GEDCOMs in `backups/`.
 
-## Familienbücher
+## Geschichten
 
-Each family member has their own book about their ancestry. The research repo writes it (see its
-BUCH-PROMPT.md, "AUSGABE") and loads it here; webtrees only stores and shows it.
+Single stories of 300 to 1200 words, each one scene or question, anchored at people, at links
+between people, at family lines, places and a span of years. The research repo writes them and
+loads them here. webtrees only stores and shows them: an index with filters, a time line and a
+map (menu "Geschichten", only once stories are loaded) and a page per story. They took the
+place of the family books per member (2026-12-22).
 
 Interface (run from the research repo):
 
 ```sh
-make -C ../webtrees-theme-stammbuch buch-import PERSON=I26 DIR=/abs/book-folder   # adds a new version
-make -C ../webtrees-theme-stammbuch buch-liste                                     # JSON: person, versions (newest first), titel, erzeugt_am, stand
-make -C ../webtrees-theme-stammbuch buch-entfernen PERSON=I26 FASSUNG=20261221-180000
+make -C ../webtrees-theme-stammbuch geschichten-check DIR=/abs/stories-folder    # checks only
+make -C ../webtrees-theme-stammbuch geschichten-import DIR=/abs/stories-folder   # replaces all stories
 ```
+
+There are no versions: an import replaces everything. The folder is checked and copied to
+`data/geschichten.neu/`, then takes the place of `data/geschichten/` in one step; a folder that
+fails the check changes nothing. The checks are `modules/geschichten/tools/geschichten.js`
+(tested), run in a throwaway node container.
+
+### Format (the research repo writes exactly this)
 
 `DIR` holds exactly:
-- `meta.json` with `person` (xref, `I26` or `@I26@`, must equal `PERSON`), `titel`, `erzeugt_am`,
-  `stand` (git commit of the research repo), `modell`;
-- the chapters `NN-name.md` (`NN` two digits, optional letter: `02a-musterfeld.md`; lower case; the
-  file names give the order). `00-…` is the research repo's working list and is not shown;
-- `orte.geojson` (a FeatureCollection of points). Each point has `nummer` (the chapter number, a
-  whole number), `name` (`"3 · Eichental 1902"`), `kapitel` (the chapter's file name,
-  `"03-eichental.md"`) and `text` (one sentence). Older books have only `name`: their points show as
-  plain dots with the name as tooltip;
-- `bilder/` with `jpg jpeg png gif webp pdf`, no subfolders. Links in the chapters are relative to
-  `DIR` (`![…](bilder/kb-1.jpg)`); every linked picture must exist.
-Anything else (other files, symlinks, links leading out of `DIR`) makes the import stop with a
-message naming the problem; nothing is written then. Each import becomes
-`data/buecher/<PERSON>/<YYYYMMDD-HHMMSS>/` (UTC); older versions stay. The checks are
-`modules/buch/tools/buch.js` (tested), run in a throwaway node container.
+- `geschichten.json`, a list with one entry per story (below);
+- `texte/<schluessel>.html`, the text of each story as HTML (below), no other texts;
+- `bilder/` with `jpg jpeg png gif webp pdf`, no subfolders.
+Anything else (other files, symlinks, a text without a story, a picture or link in a text that
+is not `bilder/<name>`, `http(s):`, `mailto:`, `#…` or `G:<schluessel>` of a story in the folder)
+makes the import stop with a message.
 
-Who sees what (signed-in members only):
-- a member sees the books of the person their account is linked to (`gedcomid`): menu
-  "Mein Familienbuch" (only when one exists), newest version first, older ones selectable, ZIP
-  download. Without a book: "Dein Buch ist noch nicht erstellt";
-- managers (tree role manager, or admin) see every book: menu "Familienbücher" → "Alle
-  Familienbücher", and the section "Familienbuch" on each person page with a book;
-- nobody else sees someone else's book. It is a personal book, not a privacy rule; sharing with
-  others is an open point.
+One entry of `geschichten.json`:
 
-In the book: `@I..@` and `@S..@` link to the person and source (webtrees' markdown renderer),
-`K<n>` and `METHODIK` to the shared note with that REFN, pictures come from `bilder/`.
-`data/buecher/` is part of `make backup`; `tree-import` does not touch it.
-
-What the page makes of a chapter (the format: research repo, BUCH-PROMPT.md, steps 3 and 4):
-
-```
-# The miller of Eichental                        title: the chapter's entry in the contents
-Eichental and Lindenberg, 1902–1910              where and when, set small under the title
-Auf der Karte: Nr. 3 – Eichental, Lindenberg     becomes a link to the chapter's own map
-…
-![Caption in one sentence.](bilder/brief.png)    a picture alone in its paragraph: figure with caption
-…
-*Woher wir das wissen: K23, @S7@*                small and quiet at the end; the links stay
+```json
+{
+  "schluessel": "die-muehle",
+  "titel": "The mill at the brook", "untertitel": "A purchase in March",
+  "art": "szene",
+  "warum": ["WENDE", "MENSCH"],
+  "grundlage": "gemischt",
+  "erinnert_von": ["S80"], "herkunft": "So Anna tells it.",
+  "gewicht": 2,
+  "personen": [{"id": "I21", "rolle": "haupt"}, {"id": "I22", "rolle": "neben"}, {"id": "I25", "rolle": "genannt"}],
+  "kanten": ["I21>I16", "I21=I22"],
+  "familien": ["F10"], "linien": ["Becker"],
+  "orte": [{"ort": "eichental", "name": "Eichental", "land": "Nordland", "region": "Talkreis", "jahr": 1902, "text": "The mill.", "lat": 51.93, "lon": 11.74}],
+  "zeit": {"von": "1902-03", "bis": "1910", "von_jahr": 1902, "bis_jahr": 1910},
+  "epochen": ["Kaiserreich"],
+  "belege": ["K86", "S7"],
+  "verwandt": ["das-haus", "der-weg"],
+  "bild": {"datei": "bilder/brief.png", "text": "The first page of the letter."},
+  "kurz": "Three or four sentences.",
+  "woerter": 850, "status": "fertig", "stand": "<git commit>",
+  "text": "texte/die-muehle.html"
+}
 ```
 
-- "Karte" is the first entry of the book: every point as a marker with its chapter number,
-  points at the same place as one marker with all their numbers (`2 · 7`); the popup has `name`,
-  `text` and a link to the chapter; below the map a legend (number, chapter title, places). The
-  map shows all points at once.
-- Each chapter whose file name is the `kapitel` of at least one point gets a small map with just
-  those points under its opening; a chapter without points gets none.
-- The two marked lines are found by their first words (`Auf der Karte:`, `Woher wir das wissen`);
-  place and map line may be one paragraph or two. Without them a chapter simply reads as text.
-- Each chapter ends with "Weiterlesen: <next chapter>". Text runs about 65 characters a line.
+| Field | Needed | Meaning |
+|---|---|---|
+| `schluessel` | yes | lower-case words with hyphens, unique; names the text file and the address of the story |
+| `titel`, `untertitel` | title yes | shown on the tile and above the text |
+| `art` | yes | `szene` `leben` `muster` `ort` `zeit` `raetsel` `legende` |
+| `grundlage` | yes | `belegt` `erschlossen` `erinnert` `ueberliefert` `gemischt`: how we know |
+| `herkunft` | | one sentence on how the story came to us; shown quietly under the title and as the tooltip of the tile's sign |
+| `erinnert_von`, `belege` | | ids: a REFN of a shared note (`K86`, as the chains) or a record (`S7`); listed beside the text as "Erzählt von" and "Belegt durch" |
+| `gewicht` | | `1`, `2` or `3`; the order "Nach Gewicht" puts 3 first (taken to mean: the heavier, the more important). Default 1 |
+| `personen` | yes (may be empty) | `id` without `@`, `rolle` `haupt` `neben` `genannt` |
+| `kanten` | | links the story is about: `parent>child`, `husband=wife` (for the tree, see below) |
+| `familien`, `linien`, `epochen` | | lists; the lines are a filter of the index |
+| `orte` | | `ort` (key of the spot), `name` (what readers see; the place filter and the place pages go by it, so several spots with one name are one choice), optional `land` and `region` (the country and, inside it, the state or province, as readers call them; no `region` without `land`. They group the place filter: the country with the most places is listed by its regions, every other country as one group, places without `land` last under "Weitere Orte"), optional `jahr`, `text`, and `lat` with `lon` (both or neither; without them the place is listed but not on the map) |
+| `zeit` | | `von_jahr`, `bis_jahr` as numbers place the story on the time line; `von`/`bis` are kept as written. Without `zeit` a story is in the index but not on the time line |
+| `verwandt` | | keys of other stories of the folder (not the story itself, none twice), in the order to offer them: "Weiterlesen" under the text shows them all as tiles, the story's box in the Stammbaum the first three. A reader only gets those they may read |
+| `bild` | | `datei` (`bilder/<name>`) and `text`: the tile's picture, and the first picture of the story unless the text shows it anyway |
+| `kurz` | | shown on tiles without a picture |
+| `woerter` | | becomes "etwa n Min." (200 words a minute) |
+| `status` | yes | `fertig` is shown to members; `entwurf` and `veraltet` only to managers, with a label |
+| `stand` | | the research repo's commit, shown to managers |
+| `warum` | | the research repo's own reasons; checked, not shown |
+| `text` | yes | must be `texte/<schluessel>.html` |
 
-`modules/buch/tests/demo-buch/` is a small book in this format with a made-up family: the tests
-check it, and it is the book to look at the page with (`make buch-import PERSON=<xref>
-DIR=$PWD/modules/buch/tests/demo-buch` on a test instance, never on the family's server).
+The text is HTML as a markdown renderer writes it. What reaches the page is what
+`modules/geschichten/StoryHtml.php` lets through (tested): the tags of running prose (`p`, `h2` to
+`h4`, `em`, `strong`, `blockquote`, lists, tables, `a`, `img`, `figure`, `figcaption`, `sup`, `sub`,
+`code`, `pre`, `hr`, `br`, `div`, `span` and a few more), links to the web (`http(s):`, `mailto:`),
+links inside the text (`#…`), links to other stories (below), pictures and documents from
+`bilder/`. Scripts, styles, frames and
+forms go with all they hold; unknown tags go, their words stay; no other attribute survives. The
+title is the page's: a heading at the very top of a text is dropped, later `h1` become `h2`.
+`@I21@` becomes the person's name and link (a protected person: the name webtrees gives, no
+link), `K<n>` and `METHODIK` link to the shared note with that REFN, a picture alone in its
+paragraph becomes a figure with its `alt` text as the caption, footnotes (`class="footnotes"`,
+`footnote-ref`, `footnote-backref`) are set small at the end.
+
+A story leads to another with `<a href="G:<schluessel>">words</a>`: `G:` and the key, nothing
+after it. On the page it is a link to that story. For a reader who may not read that story (a
+draft, a protected main person) the link is taken away and its words stay.
+
+In the GEDCOM the research repo also writes a shared note per story (`0 @N…@ NOTE` with
+`1 REFN G:<schluessel>`, linked at the people and families), so a story shows at its people even
+without these pages.
+
+### Where the stories show
+
+- "Geschichten" in the menu: the index, and from there each story's page.
+- "Meine Geschichten" on the index: a member with a person in the tree (the account's "Person im
+  Stammbaum") starts with the stories that have one of their own people at the centre or beside
+  it (`haupt`, `neben`): the member, ancestors and their brothers and sisters, partner,
+  descendants, as the Stammbaum draws the tree with "Geschwister" on. "Alle Geschichten" shows
+  every story (`?alle=1`). The switch is not there for a member without a person, and when it
+  would not narrow anything. Nothing for this comes from the research repo.
+- Reading one after the other: the stories shown have a number, their place in the order of time
+  (the year a story begins; of one year the weightier first; stories without years last). "Von
+  vorn lesen" opens the first; under each story "Zurück" and "Weiter" lead through that order.
+  The address of a story carries the filters, so the order is that of the stories chosen; a
+  story reached from elsewhere stands among all stories. The index has a map of all places of
+  the stories shown, each pin with the numbers of its stories.
+- A tile shows a story's picture (`bild`, its `text` as the picture's description and tooltip)
+  and its opening (`kurz`), both whenever they are there; so do the sections at a person, a
+  family and a place, and "Weiterlesen".
+- Print: "Drucken / als PDF speichern" on a story's page opens the browser's print dialog; on
+  paper there is the title, subtitle, where the story comes from, the text with its pictures
+  and captions, its places as a list and the titles to read on with, nothing else. There is no
+  print of several stories.
+- Stammbaum, in both views: a person at the centre of stories (`haupt`) carries a small counter,
+  a line some story is about (`kanten`) a dot. A click on either opens the person's details at
+  the section "Geschichten"; a click on a story there shows it on the map, a second click opens
+  its page. The list column has a field to choose a story; `?geschichte=<schluessel>` in the
+  address does the same (the story page's "Im Baum zeigen" uses it).
+- A story on the map: its main people full, those beside them (`neben`) half, everyone else pale;
+  the links it names in the accent, links between two of its people as usual, all others pale; a
+  band on the time ruler for `von_jahr` to `bis_jahr`; a box with the title (leading to the story),
+  a small map of its places and "Weiterlesen": up to three related stories (`verwandt`), each
+  putting that story on the map instead. The camera takes in the story's people; the anchor stays.
+  "Geschwister" and "Umfeld" work as ever; the story's people, the ends of its links and the way
+  from the anchor to each of them are on the map whatever the switches say. Esc, the
+  box's cross or "back to the anchor" leave the story, and the address loses `?geschichte=`.
+- Person page: the section "Geschichten" with the stories the person is at the centre of
+  (picture, title, subtitle, `kurz`) and "Kommt auch vor in" for the others (beside someone,
+  mentioned, or an end of a link). Without stories there is no section.
+- Family page: the stories that name the family (`familien`), its couple (`a=b`) or a link from
+  one of its parents to one of its children (`a>b`).
+- Place page (webtrees' place hierarchy): the stories with a place of that name (`orte[].name`
+  equal to the place's own name without its region, upper and lower case ignored).
+
+### Who sees what (signed-in members only)
+
+- Every member reads every story with `status` `fertig`; managers also see drafts and outdated
+  ones, labelled.
+- A story with a main person (`haupt`) the member may not see is, for that member, not there:
+  not in the index, not as a page, and its pictures are not served. The tree's privacy rules
+  decide, also for managers.
+- Protected people at the side (`neben`, `genannt`) are left out of the lists, with the links
+  (`kanten`) that lead to them. The text itself is the research repo's: it must not tell what the
+  tree protects.
+- Pictures come only from `bilder/` and only when a story the member may read shows them.
+
+`modules/geschichten/tests/demo-geschichten/` holds nine stories in this format about the made-up
+family of `docs/screenshots/`: the tests check them, and they are the stories to look at the
+pages with (`make geschichten-import DIR=$PWD/modules/geschichten/tests/demo-geschichten` on a
+test instance, never on the family's server). `data/geschichten/` is part of `make backup`;
+`tree-import` does not touch it.
 
 ## Aufgaben: research tasks for the family
 
@@ -392,6 +486,7 @@ Each account remembers its uploads (keys and checksums) in the user setting
   closes that, the home-page promise depends on it.
 - Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
   deployed to, after SMTP is set.
-- Familienbücher: sharing a book with other members (not built), PDF download (later).
+- Geschichten, not built yet: `warum` and `epochen` are checked and kept but shown nowhere (ideas:
+  a filter of the index, a quiet line on the story page).
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).

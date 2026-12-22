@@ -20,7 +20,7 @@ webtrees-theme-stammbuch/              ← this repo
     zahlen/                     ← Familie in Zahlen, home page block, stats.js
     personen/                   ← Personen (search, filters, pictures)
     gedenktage/                 ← Gedenktage
-    buch/                       ← Familienbücher (imported from research, one per member)
+    geschichten/                ← Geschichten: the family's stories (imported from research; index, story pages, on the tree)
     aufgaben/                   ← Aufgaben: research tasks for the family (GEDCOM _TODO, suggestions)
     dokumente/                  ← Dokumente: uploads from the family (OBJE with _UPL, suggestions)
 
