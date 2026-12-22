@@ -883,3 +883,128 @@ test('who is on the map: the direct line, with its brothers and sisters, and the
   assert.deepEqual([...both.around].sort(), everyone.filter(id => !line.has(id) && !sibs.includes(id)), 'the brothers and sisters are not faint');
   assert.ok([...line].every(id => !both.around.has(id)), 'nobody of the direct line is ever faint');
 });
+
+/* ---------- stories on the map ---------- */
+
+const STORY = {
+  schluessel: 'der-brief', titel: 'Der Brief',
+  personen: [{ id: 'V', rolle: 'haupt' }, { id: 'M', rolle: 'neben' }, { id: 'GV', rolle: 'genannt' }],
+  kanten: ['GV>V', 'V=M'],
+};
+const OTHER = { schluessel: 'das-haus', titel: 'Das Haus', personen: [{ id: 'V', rolle: 'neben' }, { id: 'K', rolle: 'haupt' }], kanten: ['V>K'] };
+
+test('storyIndex: the stories of each person with their role, and of each link', () => {
+  const index = G.storyIndex([STORY, OTHER]);
+  assert.deepEqual(index.byPerson.get('V').map(e => [e.story.schluessel, e.rolle]), [['der-brief', 'haupt'], ['das-haus', 'neben']]);
+  assert.deepEqual(index.byPerson.get('K').map(e => e.story.schluessel), ['das-haus']);
+  assert.equal(index.byPerson.has('X'), false);
+  assert.deepEqual(index.byLink.get('GV>V').map(s => s.schluessel), ['der-brief']);
+  assert.deepEqual(index.byLink.get('V=M').map(s => s.schluessel), ['der-brief']);
+  assert.deepEqual(index.byLink.get('V>K').map(s => s.schluessel), ['das-haus']);
+  assert.equal(G.storyIndex([]).byPerson.size, 0);
+});
+
+test('storyKeep: a story\'s people, the ends of its links, and the way from the anchor to each of them', () => {
+  const model = sideBranches();
+  const keep = G.storyKeep(model, 'ME', { personen: [{ id: 'NE', rolle: 'haupt' }, { id: 'XX', rolle: 'genannt' }, { id: 'I404', rolle: 'neben' }], kanten: ['PV>PB'] });
+  // the nephew through the sister and a parent; the partner's father and brother through the partner; XX is not connected
+  for (const id of ['NE', 'SI', 'ME', 'PA', 'PV', 'PB', 'XX']) assert.ok(keep.has(id), id);
+  assert.ok(keep.has('VA') || keep.has('MU'), 'a parent of both');
+  for (const id of ['TA', 'HB', 'SG', 'KI', 'GV', 'I404']) assert.ok(!keep.has(id), id);
+  assert.deepEqual([...G.storyKeep(model, 'ME', null)], []);
+});
+
+test('who is on the map with a story: the two switches work as ever, the story\'s people and the way to them stay', () => {
+  const model = sideBranches();
+  const also = G.storyKeep(model, 'ME', { personen: [{ id: 'NE', rolle: 'haupt' }], kanten: [] });
+  const line = G.directLine(model, 'ME');
+  const alone = G.scope(model, 'ME', { siblings: false, surround: false, also });
+  assert.deepEqual([...alone.net.people.keys()].sort(), [...new Set([...line, ...also])].sort());
+  assert.ok(alone.net.people.has('NE') && alone.net.people.has('SI') && !alone.net.people.has('TA'));
+  const withSibs = G.scope(model, 'ME', { siblings: true, surround: false, also });
+  assert.ok(withSibs.net.people.has('TA') && withSibs.net.people.has('NE'));
+  const around = G.scope(model, 'ME', { siblings: false, surround: true, also });
+  assert.equal(around.net.people.size, model.people.size);
+  assert.ok(!around.around.has('NE') && around.around.has('TA'), 'the story\'s people are not the surroundings');
+});
+
+test('storyRelated: the stories to read on with, in the order given, only those on the map, a few', () => {
+  const third = { ...OTHER, schluessel: 'der-weg', titel: 'Der Weg' };
+  const fourth = { ...OTHER, schluessel: 'der-markt', titel: 'Der Markt' };
+  const all = [{ ...STORY, verwandt: ['der-weg', 'nicht-dabei', 'das-haus', 'der-brief', 'der-markt'] }, OTHER, third, fourth];
+  assert.deepEqual(G.storyRelated(all, all[0], 3).map(s => s.schluessel), ['der-weg', 'das-haus', 'der-markt']);
+  assert.deepEqual(G.storyRelated(all, all[0], 2).map(s => s.schluessel), ['der-weg', 'das-haus']);
+  assert.deepEqual(G.storyRelated(all, OTHER, 3), [], 'none given');
+  assert.deepEqual(G.storyRelated(all, null, 3), []);
+});
+
+test('storyIndex: how many stories someone is the main person of', () => {
+  const index = G.storyIndex([STORY, OTHER, { ...STORY, schluessel: 'noch-einer' }]);
+  assert.equal(index.main('V'), 2);
+  assert.equal(index.main('K'), 1);
+  assert.equal(index.main('M'), 0);
+  assert.equal(index.main('X'), 0);
+});
+
+test('storyShade: the main people full, those beside them half, everyone else pale', () => {
+  const shade = G.storyShade(STORY);
+  assert.equal(shade.person('V'), 'full');
+  assert.equal(shade.person('M'), 'half');
+  assert.equal(shade.person('GV'), 'pale', 'someone only mentioned stays pale');
+  assert.equal(shade.person('K'), 'pale');
+  assert.deepEqual(shade.people, ['V', 'M']);
+});
+
+test('storyShade: a link the story names is full, one between two of its people half, any other pale', () => {
+  const shade = G.storyShade({ ...STORY, kanten: ['GV>V'] });
+  assert.equal(shade.child('GV', 'V'), 'full');
+  assert.equal(shade.child('V', 'GV'), 'pale', 'parent and child are not the same way round');
+  assert.equal(shade.couple('V', 'M'), 'half', 'both are in the story, the link is not named');
+  assert.equal(shade.child('V', 'K'), 'pale');
+  const named = G.storyShade(STORY);
+  assert.equal(named.couple('V', 'M'), 'full');
+  assert.equal(named.couple('M', 'V'), 'full', 'a couple reads the same from both sides');
+});
+
+test('storyShade: a story with nobody at its centre frames whoever it names', () => {
+  assert.deepEqual(G.storyShade({ schluessel: 'x', personen: [{ id: 'GV', rolle: 'genannt' }], kanten: [] }).people, ['GV']);
+  assert.deepEqual(G.storyShade({ schluessel: 'x' }).people, []);
+});
+
+test('frame: the camera that shows a group of people, never closer than the tree usually is', () => {
+  const opts = { cardW: 200, cardH: 60, min: 0.15, max: 1 };
+  const one = G.frame([{ x: 300, y: 100 }], 1000, 600, opts);
+  assert.deepEqual(one, { x: 300, y: 100, zoom: 1 });
+  const wide = G.frame([{ x: 0, y: 0 }, { x: 3000, y: 200 }], 1000, 600, opts);
+  assert.equal(wide.x, 1500);
+  assert.equal(wide.y, 100);
+  near(wide.zoom, 1000 * 0.8 / 3200, 'the width decides');
+  const tall = G.frame([{ x: 0, y: 0 }, { x: 0, y: 2940 }], 1000, 600, opts);
+  near(tall.zoom, 600 * 0.8 / 3000, 'the height decides');
+  assert.equal(G.frame([{ x: 0, y: 0 }, { x: 0, y: 99999 }], 1000, 600, opts).zoom, 0.15, 'not further out than the tree allows');
+  assert.equal(G.frame([], 1000, 600, opts), null);
+});
+
+test('frame: with columns spread apart, the middle is the middle on screen', () => {
+  // columns 100 apart in the world, on screen the second gap is three times as wide
+  const xs = { x: v => (v <= 100 ? v : 100 + (v - 100) * 3), inv: f => (f <= 100 ? f : 100 + (f - 100) / 3) };
+  const cam = G.frame([{ x: 0, y: 0 }, { x: 200, y: 0 }], 2000, 600, { cardW: 0, cardH: 0, min: 0.1, max: 1, xs });
+  near(xs.x(cam.x), 200, 'half of 0..400 on screen');
+});
+
+test('yearX: where a year lies on the ruler, also before the first and after the last column', () => {
+  const columns = [{ x: 0, year: 1890 }, { x: 30, year: 1920 }, { x: 330, year: 1950 }];
+  assert.equal(G.yearX(columns, 1900), 10);
+  assert.equal(G.yearX(columns, 1935), 180);
+  assert.equal(G.yearX(columns, 1950), 330);
+  assert.equal(G.yearX(columns, 1880), -10, 'earlier: on with the first stretch');
+  assert.equal(G.yearX(columns, 1960), 430, 'later: on with the last stretch');
+  assert.equal(G.yearX([{ x: 0, year: 1900 }], 1900), null, 'one column is no ruler');
+  // a column whose year does not rise is skipped, as on the ruler itself
+  assert.equal(G.yearX([{ x: 0, year: 1800 }, { x: 50, year: 1790 }, { x: 100, year: 1900 }], 1850), 50);
+});
+
+test('chartUrl keeps the story in the address while one is shown', () => {
+  assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'tree', 'https://x.test/a', 'der-brief'), '/tree/t/stammbaum/I12?ansicht=baum&geschichte=der-brief');
+  assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'tree', 'https://x.test/a', ''), '/tree/t/stammbaum/I12?ansicht=baum');
+});

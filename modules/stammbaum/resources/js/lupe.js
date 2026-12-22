@@ -79,7 +79,18 @@
   let siblings = store.get('lupe.siblings') === '1';
   let surround = store.get('lupe.surround') === '1';
   // who is on the map and who of them is faint (G.scope, tested)
-  let { net, around: AROUND } = G.scope(model, anchor, { siblings, surround });
+  // The family's stories (modules/geschichten), when there are any. One of them can be shown on
+  // the map: its main people full, those beside them half, everyone else pale, with the links it
+  // is about in the accent. Its people and the way to them are on the map then, whatever the switches say.
+  const STORIES = RAW.stories || [];
+  // the story the address asks for (read now: the address is rewritten while the page sets itself up)
+  const ASKED = new URLSearchParams(location.search).get('geschichte');
+  const TALES = G.storyIndex(STORIES);
+  let story = null;            // the story shown on the map
+  let shade = null;            // how it shades people and links (G.storyShade)
+  // who is on the map: the anchor's own by the two switches, and always the people of the story shown with the way to them
+  const onMap = () => G.scope(model, anchor, { siblings, surround, also: G.storyKeep(model, anchor, story) });
+  let { net, around: AROUND } = onMap();
   let A = G.analyse(net, anchor);
   // Rest positions: the layout around the anchor, computed once per anchor.
   // The physics below lets everybody drift from there, never jump.
@@ -189,10 +200,10 @@
   // A person in the tree view. The nearer you zoom, the more it says:
   // a plain block, then the name, then dates and the confidence.
   const short = (text, max) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
-  function card(id, p, isActive, dim) {
+  function card(id, p, isActive, dim, half) {
     const n = people.get(id), k = p.k, c = conf(id);
     const w = CARD_W * k, hh = CARD_H * k;
-    const g = sv('g', { class: 'node card' + (dim ? ' dim' : ''), transform: `translate(${p.x - w / 2},${p.y - hh / 2})`, 'data-id': id });
+    const g = sv('g', { class: 'node card' + (dim ? ' dim' : half ? ' half' : ''), transform: `translate(${p.x - w / 2},${p.y - hh / 2})`, 'data-id': id });
     const ring = id === focus ? 'card-focus' : id === hover ? 'card-hover' : '';
     g.append(sv('rect', { class: 'card-box ' + ring, width: w, height: hh, rx: 8 * k }));
     g.append(sv('rect', { class: 'card-sex sex-' + (n.sex || 'U').toLowerCase(), width: 4 * k, height: hh, rx: 2 * k }));
@@ -211,6 +222,17 @@
       }
     }
     if (n.private) g.append(sv('circle', { cx: w - 14 * k, cy: hh - 14 * k, r: 4 * k, fill: 'var(--lupe-muted)' }));
+    // how many stories this person is at the centre of: a small counter on the card's corner
+    const tales = TALES.main(id);
+    if (tales) g.append(storyMark(w, hh, Math.max(k, 0.6), tales, k >= 0.4));
+    return g;
+  }
+  // The marker for stories: a filled circle, with the number when there is room. A click on it
+  // opens the person's stories (the stage's click handler reads data-stories).
+  function storyMark(x, y, k, count, numbered) {
+    const g = sv('g', { class: 'story-mark', 'data-stories': '1', transform: `translate(${x},${y})` });
+    g.append(sv('circle', { r: numbered ? 9 * k : 5 * k }));
+    if (numbered) g.append(sv('text', { y: 3.6 * k, 'text-anchor': 'middle', 'font-size': (10.5 * k).toFixed(1) }, String(count)));
     return g;
   }
 
@@ -232,10 +254,16 @@
     const ruler = [];
     // where the map starts inside the ruler (the person column is left of it)
     const shift = stage.getBoundingClientRect().left - rulerSvg.getBoundingClientRect().left;
-    const ticks = G.timeRuler([...YEARS].map(([c, year]) => ({ year, x: view({ x: c * COL_X, y: cam.y }, w, hgt).x })))
-      .filter(tk => tk.x > 8 && tk.x < w - 8);
+    const columns = [...YEARS].map(([c, year]) => ({ year, x: view({ x: c * COL_X, y: cam.y }, w, hgt).x }));
+    const ticks = G.timeRuler(columns).filter(tk => tk.x > 8 && tk.x < w - 8);
+    const X = x => (x + shift).toFixed(1);
+    // the years of the story shown: a band on the ruler
+    if (story?.zeit) {
+      const from = G.yearX(columns, story.zeit.von_jahr), to = G.yearX(columns, story.zeit.bis_jahr + 1);
+      const left = clamp(Math.min(from, to), 0, w), right = clamp(Math.max(from, to), 0, w);
+      if (from !== null && right > left) ruler.push(sv('rect', { class: 'lupe-ruler-story', x: X(left), y: 4, width: Math.max(right - left, 3).toFixed(1), height: RULER_BASE - 4, rx: 3 }));
+    }
     if (ticks.length) {
-      const X = x => (x + shift).toFixed(1);
       ruler.push(sv('line', { class: 'lupe-ruler-base', x1: X(ticks[0].x), x2: X(ticks[ticks.length - 1].x), y1: RULER_BASE, y2: RULER_BASE }));
       const LEN = { minor: 4, mid: 7, major: 11 };
       let lastLabel = -Infinity;
@@ -278,8 +306,13 @@
     const outP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x + CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
     const inP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x - CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
     const active = id => id === focus || id === hover;
-    const dimmed = id => (matches !== null && !matches.has(id)) || AROUND.has(id);
-    const faint = (...ids) => ids.some(i => AROUND.has(i));
+    // a story on the map decides who is pale; otherwise the list's filter and the surroundings do
+    const dimmed = id => (story ? shade.person(id) === 'pale' : (matches !== null && !matches.has(id)) || AROUND.has(id));
+    const halved = id => story !== null && shade.person(id) === 'half';
+    const faint = (...ids) => !story && ids.some(i => AROUND.has(i));
+    // the strongest of several shades (a line stands for the links of all its children)
+    const strongest = tones => (tones.includes('full') ? 'full' : tones.includes('half') ? 'half' : 'pale');
+    const TALE = { color: 'var(--lupe-accent)', dash: '' };
     const reach = Math.min(w, hgt) * 0.6; // edges much longer than this fade out
 
     const cold = sv('g'), hot = sv('g'), dots = sv('g');
@@ -329,10 +362,17 @@
 
     // consecutive people on the way from the anchor to the selected person
     const pairs = new Set();
-    const way = focus !== anchor ? relationTo(focus)?.path || [] : [];
+    // (a story takes the accent for its own links)
+    const way = !story && focus !== anchor ? relationTo(focus)?.path || [] : [];
     way.slice(1).forEach((id, i) => { pairs.add(way[i] + '|' + id); pairs.add(id + '|' + way[i]); });
     const onPath = (x, y) => pairs.has(x + '|' + y);
     const PATH = { color: 'var(--lupe-accent)', dash: '' };
+
+    // a dot on a line some story is about; a click opens the stories of `id` (data-stories)
+    const marks = sv('g');
+    const coupleTale = f => f.parents.length === 2 && (TALES.byLink.has(`${f.parents[0]}=${f.parents[1]}`) || TALES.byLink.has(`${f.parents[1]}=${f.parents[0]}`));
+    // (`own`: the story shown is about this link)
+    const linkMark = (id, at, k, own) => marks.append(sv('circle', { class: 'story-dot' + (story && !own ? ' is-other' : ''), 'data-id': id, 'data-stories': '1', cx: at.x.toFixed(1), cy: at.y.toFixed(1), r: (4.5 * clamp(k, 0.6, 1.2)).toFixed(1) }));
 
     for (const f of FAMS) {
       const vp = f.parents.filter(visible), vk = f.kids.filter(visible);
@@ -341,7 +381,11 @@
       const anyKidActive = f.kids.some(active);
 
       if (!f.kids.length) {
-        if (vp.length === 2 && onPath(vp[0], vp[1])) link(outP(vp[0]), outP(vp[1]), PATH, true, 1.4);
+        const tone = story && vp.length === 2 ? shade.couple(vp[0], vp[1]) : '';
+        if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], { x: (outP(vp[0]).x + outP(vp[1]).x) / 2 + 14 * P.get(vp[0]).k, y: (outP(vp[0]).y + outP(vp[1]).y) / 2 }, P.get(vp[0]).k, tone === 'full');
+        if (tone === 'full') link(outP(vp[0]), outP(vp[1]), TALE, true, 1.4);
+        else if (tone) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, false, 0.8, undefined, tone === 'pale');
+        else if (vp.length === 2 && onPath(vp[0], vp[1])) link(outP(vp[0]), outP(vp[1]), PATH, true, 1.4);
         else if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8, undefined, faint(...vp));
         else if (vp.length === 1 && hp.length) stub(outP(vp[0]), towards(hp, outP(vp[0]), 0.1), P.get(vp[0]).k);
         continue;
@@ -375,29 +419,43 @@
       // the way from the anchor to the selected person is drawn in the accent.
       const line = (pid, cid) => G.onLine(A.lineage, pid, cid);
       for (const pid of vp) {
-        if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4, 'toHub');
+        // with a story: the parent's line is as strong as the strongest link it carries
+        const tone = story ? strongest([...f.kids.map(c => shade.child(pid, c)), ...f.parents.filter(o => o !== pid).map(o => shade.couple(pid, o))]) : '';
+        if (tone === 'full') link(outP(pid), hub, TALE, true, 1.4, 'toHub');
+        else if (tone) link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, false, 0.8, 'toHub', tone === 'pale');
+        else if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4, 'toHub');
         else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8, 'toHub', faint(pid) || f.kids.every(c => AROUND.has(c)));
       }
       for (const cid of vk) {
         const child = people.get(cid);
         const st = statusOf(child.famc === f.id ? child.status : '');
-        if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4, 'fromHub');
+        const tone = story ? strongest(f.parents.map(p => shade.child(p, cid))) : '';
+        if (tone === 'full') link(hub, inP(cid), { ...TALE, dash: st.dash }, true, 1.4, 'fromHub');
+        else if (tone) link(hub, inP(cid), st, false, 1, 'fromHub', tone === 'pale');
+        else if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4, 'fromHub');
         else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1, 'fromHub', faint(cid));
+        // a story about this very link: a dot on the line, just before the child
+        if (f.parents.some(p => TALES.byLink.has(`${p}>${cid}`))) {
+          const to = inP(cid);
+          linkMark(cid, mode === 'tree' ? { x: to.x - Math.min(18 * to.k, (to.x - hub.x) / 2), y: to.y } : { x: (hub.x + to.x) / 2, y: (hub.y + to.y) / 2 }, to.k, tone === 'full');
+        }
       }
       if (hk.length) stub(hub, towards(hk, hub, 80), k);
       if (hp.length) stub(hub, towards(hp, hub, -80), k);
       dots.append(sv('circle', { class: 'hub', cx: hub.x, cy: hub.y, r: 2.4 * k, opacity: parentActive || anyKidActive ? 0.95 : 0.5 }));
+      // a story about the couple: the dot sits on their junction
+      if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], hub, k, story !== null && shade.couple(vp[0], vp[1]) === 'full');
     }
 
     // nodes, least prominent first, so the focus ends up on top
     const nodes = sv('g');
     const ids = [...people.keys()].filter(visible).sort((a, b) => P.get(a).k - P.get(b).k);
     for (const id of ids) {
-      if (mode === 'tree') { nodes.append(card(id, P.get(id), active(id), dimmed(id) && !active(id))); continue; }
+      if (mode === 'tree') { nodes.append(card(id, P.get(id), active(id), dimmed(id) && !active(id), halved(id) && !active(id))); continue; }
       const n = people.get(id), p = P.get(id);
       const isActive = active(id), dim = dimmed(id) && !isActive;
       const r = 7 * p.k;
-      const op = clamp(0.3 + p.k * 0.62, 0, 1) * (dim ? 0.22 : 1);
+      const op = clamp(0.3 + p.k * 0.62, 0, 1) * (dim ? 0.22 : halved(id) && !isActive ? 0.6 : 1);
       const c = conf(id);
       const g = sv('g', { class: 'node', transform: `translate(${p.x},${p.y})`, 'data-id': id });
 
@@ -420,11 +478,13 @@
           g.append(sv('text', { class: 'n-conf n-halo', x: r + 9, y: -9 * p.k, 'font-size': (9.5 * p.k).toFixed(1), fill: confVar(c), 'fill-opacity': 0.85 }, pct(c)));
         }
       }
+      const tales = TALES.main(id);
+      if (tales && !dim) g.append(storyMark(-r - 7 * p.k, -r - 5 * p.k, clamp(p.k, 0.6, 1.1), tales, p.k > K_LABEL));
       nodes.append(g);
     }
 
     // the centuries' lines behind everything
-    world.replaceChildren(yearMarks(w, hgt), cold, hot, dots, nodes);
+    world.replaceChildren(yearMarks(w, hgt), cold, hot, dots, marks, nodes);
     placePopover(P, w, hgt);
     if (lanesMoving) scheduleRender();
   }
@@ -654,8 +714,8 @@
   }
 
   // Everything measured from the anchor, after it or the siblings switch changed.
-  function rebuild() {
-    ({ net, around: AROUND } = G.scope(model, anchor, { siblings, surround }));
+  function rebuild(fly = true) {
+    ({ net, around: AROUND } = onMap());
     relCache.clear();
     A = G.analyse(net, anchor);
     YEARS = G.columnYears(net, A.gen, { step: 1 });
@@ -668,7 +728,140 @@
     applyFilters();
     renderPerson();
     kick();
-    animate(focus, 900);
+    if (fly) animate(focus, 900);
+  }
+
+  /* ---------- a story on the map ---------- */
+
+  // Fly the camera to a place and a zoom (tree) or a width of the lens, without holding on to anyone.
+  function flyTo(to, dur) {
+    cancelAnimationFrame(anim);
+    flying = '*'; // nobody's id: the pull stays where it is while the camera moves
+    const from = { x: cam.x, y: cam.y, zoom, spread };
+    const t0 = performance.now();
+    const tick = now => {
+      const k = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
+      const e = 1 - Math.pow(1 - k, 3);
+      cam.x = from.x + (to.x - from.x) * e;
+      cam.y = from.y + (to.y - from.y) * e;
+      if (to.zoom != null) zoom = from.zoom + (to.zoom - from.zoom) * e;
+      if (to.spread != null) spread = from.spread + (to.spread - from.spread) * e;
+      kick();
+      scheduleRender();
+      if (k < 1) anim = requestAnimationFrame(tick);
+      else flying = null;
+    };
+    anim = requestAnimationFrame(tick);
+  }
+
+  // The camera takes in everyone the story is about, from where they will come to rest.
+  function frameStory() {
+    const w = svg.clientWidth, hgt = svg.clientHeight;
+    const points = shade.people.filter(id => target.has(id) && (mode !== 'tree' || A.gen.has(id))).map(id => target.get(id));
+    if (!points.length || !w || !hgt) return;
+    if (mode === 'tree') {
+      // the story's box lies over the map's left: the people go into the room beside it
+      const taken = storyBox.offsetWidth ? storyBox.offsetWidth + 20 : 0;
+      const to = G.frame(points, w - taken, hgt, { cardW: CARD_W, cardH: CARD_H * 3, min: ZOOM_MIN, max: 0.95, fill: 0.7, xs: XS });
+      flyTo({ ...to, x: XS.inv(XS.x(to.x) - taken / 2 / to.zoom) }, 900);
+    } else {
+      const at = { x: mean(points.map(p => p.x)), y: mean(points.map(p => p.y)) };
+      const far = Math.max(...points.map(p => Math.hypot(p.x - at.x, p.y - at.y)));
+      flyTo({ ...at, spread: clamp(far / (lensR * 0.6), 1, SPREAD_MAX) }, 900);
+    }
+  }
+
+  const storyBox = $('lupe-story'), storyPick = $('lupe-story-pick');
+  const storyUrl = s => (RAW.urls.story || '').replace('__KEY__', encodeURIComponent(s.schluessel));
+  const years = s => (s.zeit ? (s.zeit.von_jahr === s.zeit.bis_jahr ? String(s.zeit.von_jahr) : `${s.zeit.von_jahr}–${s.zeit.bis_jahr}`) : '');
+  const byTime = (a, b) => (a.zeit?.von_jahr ?? Infinity) - (b.zeit?.von_jahr ?? Infinity) || a.titel.localeCompare(b.titel, LANG);
+
+  // The story's places as a small map in its box. Leaflet as webtrees sets it up.
+  let storyMap = null;
+  function drawStoryMap(box, places) {
+    if (storyMap) { storyMap.remove(); storyMap = null; }
+    const L = window.L;
+    box.hidden = !places.length || !RAW.leaflet || !L || !window.webtrees?.buildLeafletJsMap;
+    if (box.hidden) return;
+    const canvas = h('div', { class: 'lupe-story-map-canvas' });
+    box.replaceChildren(canvas);
+    const bounds = L.latLngBounds(places.map(p => [p.lat, p.lon]));
+    const fitMap = () => storyMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 9 });
+    storyMap = window.webtrees.buildLeafletJsMap(canvas, RAW.leaflet, e => { e.preventDefault(); fitMap(); });
+    storyMap.scrollWheelZoom.disable();
+    for (const p of places) {
+      const label = p.jahr ? `${p.name} ${p.jahr}` : p.name;
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'lupe-pin-icon', iconSize: [0, 0], html: h('span', { class: 'lupe-pin' }) }), title: label, alt: label })
+        .addTo(storyMap).bindTooltip(label);
+    }
+    fitMap();
+  }
+
+  function renderStory() {
+    if (storyPick) storyPick.value = story ? story.schluessel : '';
+    rootEl.classList.toggle('lupe-has-story', story !== null);
+    storyBox.hidden = story === null;
+    const more = $('lupe-story-more');
+    const next = G.storyRelated(STORIES, story, 3);
+    more.hidden = !next.length;
+    // read on: the related stories, each taking this one's place on the map
+    fill(more, next.length ? h('span', { class: 'lupe-story-kicker', id: 'lupe-story-more-title' }, t('Read on')) : null,
+      next.length ? h('ul', { 'aria-labelledby': 'lupe-story-more-title' }, ...next.map(s => h('li', {},
+        h('button', { type: 'button', onclick: () => showStory(s.schluessel) }, s.titel)))) : null);
+    if (!story) { drawStoryMap($('lupe-story-map'), []); return; }
+    fill($('lupe-story-head'),
+      h('span', { class: 'lupe-story-kicker' }, [t('Story'), years(story)].filter(Boolean).join(' · ')),
+      h('a', { class: 'lupe-story-title', href: storyUrl(story) }, story.titel),
+      story.untertitel ? h('span', { class: 'lupe-story-sub' }, story.untertitel) : null);
+    drawStoryMap($('lupe-story-map'), (story.orte || []).filter(o => o.lat != null && o.lon != null));
+  }
+
+  // Show a story on the map (by its key), or none ('' or an unknown key). The anchor stays; with
+  // the surroundings off, the story's people and the way to them join the map for as long as it is shown.
+  function showStory(key) {
+    const next = STORIES.find(s => s.schluessel === key) || null;
+    if (next === story) return;
+    story = next;
+    shade = next ? G.storyShade(next) : null;
+    writeUrl();
+    renderStory();
+    // without the surroundings, who is on the map depends on the story
+    if (!surround) rebuild(next === null); else { renderPerson(); scheduleRender(); }
+    if (story) frameStory();
+  }
+
+  if (storyPick) {
+    fill(storyPick, h('option', { value: '' }, t('No story on the map')),
+      ...[...STORIES].sort(byTime).map(s => h('option', { value: s.schluessel }, [s.titel, years(s)].filter(Boolean).join(' · '))));
+    storyPick.addEventListener('change', () => showStory(storyPick.value));
+  }
+  $('lupe-story-close').addEventListener('click', () => showStory(''));
+  // what happens in the story's box (its map, its link) is not meant for the tree underneath
+  for (const type of ['pointerdown', 'pointermove', 'click', 'dblclick', 'wheel']) storyBox.addEventListener(type, e => e.stopPropagation());
+
+  // The stories of a person for the panel: those they are in, and those about a link of theirs.
+  function storiesOf(id) {
+    const found = new Map();
+    for (const e of TALES.byPerson.get(id) || []) found.set(e.story.schluessel, { story: e.story, rolle: e.rolle });
+    for (const [link, list] of TALES.byLink) {
+      if (!link.split(/[>=]/).includes(id)) continue;
+      for (const s of list) if (!found.has(s.schluessel)) found.set(s.schluessel, { story: s, rolle: '' });
+    }
+    return [...found.values()].sort((a, b) => byTime(a.story, b.story));
+  }
+  const ROLE = { haupt: t('At the centre'), neben: t('Also there'), genannt: t('Mentioned'), '': '' };
+  // A click shows the story on the map; the story that is shown opens its page.
+  function storyRows(id) {
+    return storiesOf(id).map(({ story: s, rolle }) => {
+      const where = [(s.orte || [])[0]?.name, years(s)].filter(Boolean).join(' · ');
+      const body = [
+        h('span', { class: 'tale-title' }, s.titel),
+        h('span', { class: 'tale-sub' }, [where, ROLE[rolle]].filter(Boolean).join(' · ')),
+      ];
+      return s === story
+        ? h('a', { class: 'tale is-shown', href: storyUrl(s), 'aria-current': 'true' }, ...body, h('span', { class: 'tale-read' }, t('Read the story')))
+        : h('button', { type: 'button', class: 'tale', onclick: () => showStory(s.schluessel) }, ...body);
+    });
   }
 
   /* ---------- sidebar: anchor ---------- */
@@ -838,6 +1031,8 @@
     const media = !p.private ? section(t('Pictures and documents'), mediaStrip(p.media || [])) : null;
     const cites = !p.private && p.citations && p.citations.length
       ? section(t('Supporting sources'), sourceChips(p.citations)) : null;
+    const tales = section(t('Stories'), ...storyRows(focus));
+    if (tales) tales.id = 'pd-stories';
 
     fill(personEl, 
       h('header', { class: 'pd-head' },
@@ -851,8 +1046,17 @@
           p.url ? h('a', { class: 'btn', href: p.url }, t('Open in webtrees')) : null)),
       pendingEl(focus),
       p.private ? h('p', { class: 'pd-private' }, t('Protected: a living person. Only the name and the relationship are shown.')) : null,
-      family, life, notes, media, cites);
+      family, tales, life, notes, media, cites);
     personEl.scrollTop = 0;
+  }
+
+  // Open the details at the person's stories (a click on a story marker).
+  function openStories() {
+    if (narrow()) setPane('person');
+    else if (rootEl.classList.contains('lupe-hide-person')) $('lupe-toggle-person').click();
+    // only the details scroll, never the page
+    const at = $('pd-stories');
+    if (at) personEl.scrollTop = at.offsetTop - personEl.offsetTop - 12;
   }
 
   /* ---------- sidebar: filters and list ---------- */
@@ -993,8 +1197,11 @@
   stage.addEventListener('click', e => {
     if (suppressClick) return;
     const node = e.target.closest ? e.target.closest('[data-id]') : null;
-    if (node) { focusOn(node.dataset.id); if (e.pointerType === 'touch' || e.detail === 0) hover = node.dataset.id; }
-    else if (hover) { hover = null; scheduleRender(); }
+    if (node) {
+      focusOn(node.dataset.id);
+      if (e.pointerType === 'touch' || e.detail === 0) hover = node.dataset.id;
+      if (e.target.closest('[data-stories]')) openStories();
+    } else if (hover) { hover = null; scheduleRender(); }
   });
   stage.addEventListener('dblclick', e => {
     const node = e.target.closest ? e.target.closest('[data-id]') : null;
@@ -1022,7 +1229,11 @@
     if (move && !e.target.closest('.lupe-side')) { e.preventDefault(); cam.x += move[0]; cam.y += move[1]; scheduleRender(); kick(); }
     if (e.key === 'Home') focusOn(anchor);
     if (e.key === '/') { e.preventDefault(); $('f-text').focus(); }
-    if (e.key === 'Escape') { hover = null; scheduleRender(); if (!lightbox.hidden) closeLightbox(); }
+    if (e.key === 'Escape') {
+      hover = null;
+      scheduleRender();
+      if (!lightbox.hidden) closeLightbox(); else showStory('');
+    }
   });
 
   /* ---------- small screens: one pane at a time ---------- */
@@ -1081,7 +1292,7 @@
 
   // The address keeps anchor and view, so a link or reload opens the same.
   function writeUrl() {
-    try { history.replaceState(null, '', G.chartUrl(RAW.urls.anchor, anchor, mode, location.href)); } catch (e) { /* previews may forbid it */ }
+    try { history.replaceState(null, '', G.chartUrl(RAW.urls.anchor, anchor, mode, location.href, story?.schluessel)); } catch (e) { /* previews may forbid it */ }
   }
 
   const views = rootEl.querySelectorAll('input[name="lupe-view"]'), hint = $('lupe-hint');
@@ -1096,10 +1307,13 @@
   }
   for (const r of views) r.addEventListener('change', () => { if (r.checked) setMode(r.value); });
   setMode(mode);
-  $('lupe-center').addEventListener('click', () => focusOn(anchor));
+  // back to the anchor; this also leaves a story
+  $('lupe-center').addEventListener('click', () => { showStory(''); focusOn(anchor); });
   $('lupe-zoom-in').addEventListener('click', () => zoomBy(1 / 1.4));
   $('lupe-zoom-out').addEventListener('click', () => zoomBy(1.4));
 
+  // after a switch: the map anew, the camera on the focus, or on the story when one is shown
+  const reshow = () => { rebuild(story === null); if (story) frameStory(); };
   const siblingsBtn = $('lupe-siblings'), aroundBtn = $('lupe-around');
   siblingsBtn.setAttribute('aria-pressed', String(siblings));
   aroundBtn.setAttribute('aria-pressed', String(surround));
@@ -1107,13 +1321,13 @@
     siblings = !siblings;
     siblingsBtn.setAttribute('aria-pressed', String(siblings));
     store.set('lupe.siblings', siblings ? '1' : '0');
-    rebuild();
+    reshow();
   });
   aroundBtn.addEventListener('click', () => {
     surround = !surround;
     aroundBtn.setAttribute('aria-pressed', String(surround));
     store.set('lupe.surround', surround ? '1' : '0');
-    rebuild();
+    reshow();
   });
 
   /* ---------- save the view as a picture ---------- */
@@ -1197,4 +1411,6 @@
   fit();
   new ResizeObserver(scheduleRender).observe(stage);
   kick();
+  // a link from a story ("Im Baum zeigen") opens the map with that story on it
+  if (ASKED) showStory(ASKED);
 })();

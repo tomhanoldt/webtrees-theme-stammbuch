@@ -17,9 +17,12 @@ use Fisharebest\Webtrees\Module\ModuleCustomTrait;
 use Fisharebest\Webtrees\Module\ModuleMenuInterface;
 use Fisharebest\Webtrees\Module\ModuleMenuTrait;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\LeafletJsService;
+use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Validator;
 use Fisharebest\Webtrees\View;
+use Geschichten\GeschichtenModule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -134,12 +137,23 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
         $data['i18n']   = $this->scriptTranslations();
         $data['lang']   = I18N::languageTag();
 
+        // the family's stories on the map, when the Geschichten module is there (docs/operations.md, "Geschichten")
+        $geschichten = Registry::container()->get(ModuleService::class)->findByName('_geschichten_');
+        if ($geschichten instanceof GeschichtenModule) {
+            $stories               = $geschichten->forTree($tree);
+            $data['stories']       = $stories['stories'];
+            $data['urls']['story'] = $stories['url'];
+            // a story's places as a small map
+            $data['leaflet']       = $stories['stories'] !== [] ? Registry::container()->get(LeafletJsService::class)->config() : null;
+        }
+
         return $this->viewResponse($this->name() . '::page', [
-            'title'  => $this->chartTitle($individual),
-            'tree'   => $tree,
-            'view'   => self::VIEWS[$view] ?? '',
-            'assets' => $this,
-            'json'   => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'title'   => $this->chartTitle($individual),
+            'tree'    => $tree,
+            'view'    => self::VIEWS[$view] ?? '',
+            'assets'  => $this,
+            'stories' => ($data['stories'] ?? []) !== [],
+            'json'    => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ]);
     }
 }
