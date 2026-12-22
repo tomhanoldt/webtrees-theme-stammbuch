@@ -62,5 +62,17 @@ defines (tested) and falls back to their values. One sans (Inter if available, s
 everything, headings included; page titles share `--fb-title-size` (700, letter-spacing -0.02em),
 section headings 1.125rem/600. A text is one of six sizes, `--fb-text-xs` to `--fb-text-xl`
 (12, 13, 14, 16, 18, 20 px: smallest labels, facts beside something, secondary text and controls,
-what is read, section headings and prose, a heading inside prose); no sizes in between. Mobile-first, tap targets >= 44px. Charts follow the dataviz
+what is read, section headings and prose, a heading inside prose), or `--fb-text-2xl` (24 px) for
+a figure that stands for itself; no sizes in between (tested).
+
+The parts every page is built from look the same everywhere:
+- Button (it does something): a pill, `--fb-tap` high, filled in the primary; the quiet kind is
+  outlined.
+- Chip (it narrows or switches what is shown): a pill, 36 px (`--fb-tap` on touch), outlined,
+  pressed = primary text on the soft primary. Groups of chips keep apart by room, not by rules.
+- Tabs (the views of one page): pills in one outlined pill, beside the page title; on a phone
+  they move sideways inside it.
+- Field: `--fb-radius-sm`, `--fb-tap` high (`--fb-field-lg` for the one field a page is about),
+  focus = primary border with a soft ring. A list that opens under a field is a card.
+- Card: `--fb-radius`, outlined, on the surface colour. Mobile-first, tap targets >= 44px. Charts follow the dataviz
 rules: one series in the primary, colour pairs checked for colour-vision deficiencies.

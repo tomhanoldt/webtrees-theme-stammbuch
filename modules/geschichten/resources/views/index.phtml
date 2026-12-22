@@ -23,15 +23,15 @@ use Fisharebest\Webtrees\View;
 <?php View::endpush() ?>
 
 <article class="gs" id="gs">
-    <?= $tabs ?>
     <header class="gs-head">
         <h2 class="gs-title"><?= e($title) ?></h2>
-        <div class="gs-head-side">
-            <p class="gs-count" id="gs-count" aria-live="polite"></p>
-            <?php /* the stories shown, one after the other in order of time, from the first */ ?>
-            <a class="gs-read" id="gs-read" hidden><?= e(I18N::translate('Read from the start')) ?></a>
-        </div>
+        <?= $tabs ?>
     </header>
+    <div class="gs-lead">
+        <p class="gs-count" id="gs-count" aria-live="polite"></p>
+        <?php /* the stories shown, one after the other in order of time, from the first */ ?>
+        <a class="gs-read" id="gs-read" hidden><?= e(I18N::translate('Read from the start')) ?></a>
+    </div>
 
     <section class="gs-time" id="gs-time" aria-label="<?= e(I18N::translate('When the stories happened')) ?>" hidden>
         <?php /* which colour stands for which region of the epochs (index.js; only with epochs of several regions) */ ?>

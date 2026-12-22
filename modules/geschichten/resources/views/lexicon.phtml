@@ -32,11 +32,13 @@ foreach ($words as $word) {
 <?php View::endpush() ?>
 
 <article class="gs gs-lexicon" id="gs-lexicon">
-    <?= $tabs ?>
     <header class="gs-head">
         <h2 class="gs-title"><?= e($title) ?></h2>
-        <p class="gs-count" id="gs-word-count" aria-live="polite"></p>
+        <?= $tabs ?>
     </header>
+    <div class="gs-lead">
+        <p class="gs-count" id="gs-word-count" aria-live="polite"></p>
+    </div>
 
     <?php if ($words === []) : ?>
         <p class="gs-empty"><?= e(I18N::translate('The lexicon has no words yet.')) ?></p>

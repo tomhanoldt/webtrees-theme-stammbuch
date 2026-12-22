@@ -11,10 +11,25 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
 const defined = new Set([...read('stammbuch/resources/css/theme.css').matchAll(/(--fb-[a-z0-9-]+)\s*:/g)].map(m => m[1]));
 
-for (const file of ['stammbaum/resources/css/lupe.css', 'zahlen/resources/css/zahlen.css', 'personen/resources/css/personen.css', 'gedenktage/resources/css/gedenktage.css', 'geschichten/resources/css/geschichten.css', 'aufgaben/resources/css/aufgaben.css', 'dokumente/resources/css/dokumente.css']) {
+const MODULE_STYLES = ['stammbaum/resources/css/lupe.css', 'zahlen/resources/css/zahlen.css', 'personen/resources/css/personen.css', 'gedenktage/resources/css/gedenktage.css', 'geschichten/resources/css/geschichten.css', 'aufgaben/resources/css/aufgaben.css', 'dokumente/resources/css/dokumente.css'];
+
+for (const file of MODULE_STYLES) {
   test(`${file} reads only tokens the theme defines`, () => {
     const used = new Set([...read(file).matchAll(/var\((--fb-[a-z0-9-]+)/g)].map(m => m[1]));
     assert.deepEqual([...used].filter(t => !defined.has(t)).sort(), []);
+  });
+}
+
+// A text is one of the theme's sizes (--fb-text-xs to -2xl) or the page title. A stylesheet that
+// picks a size of its own lets the pages drift apart: 48 different sizes had grown that way.
+// Allowed besides: a size relative to its surroundings (em, %), paper (pt), and a graphic sized
+// from its box (calc). The map of the Stammbaum sizes its own labels in the script, with the zoom.
+for (const file of ['stammbuch/resources/css/theme.css', ...MODULE_STYLES]) {
+  test(`${file} takes its text sizes from the theme's scale`, () => {
+    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
+    const sizes = [...css.matchAll(/(?<![-\w])font-size:\s*([^;}]+)/g)].map(m => m[1].trim());
+    const fine = v => /^var\(--fb-(text-(xs|sm|md|base|lg|xl|2xl)|title-size)[,)]/.test(v) || /^(inherit|[\d.]+em|[\d.]+%|[\d.]+pt|calc\(.+\))$/.test(v);
+    assert.deepEqual(sizes.filter(v => !fine(v)), []);
   });
 }
 

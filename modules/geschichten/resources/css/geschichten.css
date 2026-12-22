@@ -69,25 +69,26 @@
 .gs *, .gs *::before, .gs *::after, .gs-story *, .gs-story *::before, .gs-story *::after { box-sizing: border-box; }
 .gs [hidden], .gs-story [hidden] { display: none; }
 
-.gs-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 20px; }
+.gs-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .gs .gs-title {
   margin: 0; font-family: inherit; font-size: var(--fb-title-size, 2rem);
   font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--gs-text);
 }
-/* the stories and the lexicon: two pages, shown as tabs */
-.gs-tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--gs-line); }
+/* the stories and the lexicon: two pages, shown as the tabs of the people and the task pages, beside the title */
+.gs-tabs { display: flex; gap: 2px; padding: 3px; background: var(--gs-surface); border: 1px solid var(--gs-line); border-radius: 999px; }
 .gs-tab {
-  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 16px; margin-bottom: -1px;
-  font-weight: 600; color: var(--gs-muted); text-decoration: none; border-bottom: 2px solid transparent;
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px;
+  font-weight: 600; color: var(--gs-muted); text-decoration: none; border-radius: 999px;
 }
 .gs-tab:hover { color: var(--gs-text); }
-.gs-tab[aria-current="page"] { color: var(--gs-accent); border-bottom-color: var(--gs-accent); }
-.gs-tab:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: -2px; border-radius: 4px; }
+.gs-tab[aria-current="page"] { color: var(--gs-accent); background: var(--gs-soft); }
+.gs-tab:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: -2px; }
 
-.gs-head-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+/* under the head: how many stories, and the way to read them from the start */
+.gs-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
 .gs .gs-read {
-  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 18px; font-weight: 600; text-decoration: none;
-  color: var(--fb-on-primary, #fff); background: var(--gs-accent); border-radius: var(--gs-radius);
+  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 20px; font-weight: 600; text-decoration: none;
+  color: var(--fb-on-primary, #fff); background: var(--gs-accent); border-radius: 999px;
 }
 .gs .gs-read:hover { color: var(--fb-on-primary, #fff); background: var(--fb-primary-hover, #164656); }
 .gs .gs-read:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
@@ -232,9 +233,9 @@
 .gs-pick-field { position: relative; }
 .gs .gs-input {
   width: 100%; min-height: var(--gs-tap); padding: 0 14px; font: inherit; color: var(--gs-text);
-  background-color: var(--gs-surface); border: 1px solid var(--gs-strong); border-radius: var(--gs-radius);
+  background-color: var(--gs-surface); border: 1px solid var(--gs-strong); border-radius: var(--fb-radius-sm, 8px);
 }
-.gs .gs-input:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 1px; }
+.gs .gs-input:focus { outline: none; border-color: var(--gs-accent); box-shadow: 0 0 0 3px var(--gs-soft); }
 /* a list that opens on a click says so with a small arrow */
 .gs .has-caret .gs-input { padding-right: 36px; }
 .has-caret::after {
@@ -321,8 +322,8 @@
 }
 .gs-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
 .gs-btn {
-  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 16px; font-weight: 600;
-  color: var(--gs-on-accent); background: var(--gs-accent); border-radius: var(--gs-radius); text-decoration: none;
+  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 20px; font-weight: 600;
+  color: var(--gs-on-accent); background: var(--gs-accent); border-radius: 999px; text-decoration: none;
 }
 .gs-btn:hover { color: var(--gs-on-accent); background: var(--fb-primary-hover, #164656); }
 .gs-btn:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
@@ -401,8 +402,8 @@ a.gs-turn-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offs
   .gs-turn-place { grid-column: 1 / -1; grid-row: 1; text-align: center; }
 }
 .gs-story .gs-print {
-  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 16px; font: inherit; font-weight: 600;
-  color: var(--gs-accent); background: none; border: 1px solid var(--gs-strong); border-radius: var(--gs-radius); cursor: pointer;
+  display: inline-flex; align-items: center; min-height: var(--gs-tap); padding: 0 20px; font: inherit; font-weight: 600;
+  color: var(--gs-accent); background: none; border: 1px solid var(--gs-strong); border-radius: 999px; cursor: pointer;
 }
 .gs-story .gs-print:hover { border-color: var(--gs-accent); }
 .gs-story .gs-print:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
@@ -469,9 +470,9 @@ a.gs-turn-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offs
 
 /* ---------- the lexicon ---------- */
 
-.gs-lexicon { max-width: 48rem; }
+/* (the page is as wide as the stories', so the tabs stay where they are; the words keep a column to read) */
 .gs .gs-word-search { max-width: 22rem; }
-.gs-letter { margin-bottom: 28px; }
+.gs-letter { max-width: 48rem; margin-bottom: 28px; }
 .gs .gs-letter-head { margin: 0 0 8px; padding-bottom: 4px; font-size: var(--fb-text-lg, 1.125rem); font-weight: 600; color: var(--gs-muted); border-bottom: 1px solid var(--gs-line); }
 .gs-word { padding: 14px 0; scroll-margin-top: calc(var(--fb-header-h, 0px) + 16px); }
 .gs-word + .gs-word { border-top: 1px solid var(--gs-line); }
