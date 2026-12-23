@@ -634,6 +634,8 @@ final class GraphExtractor
                 'image' => $isImage,
                 'thumb' => $isImage ? $file->imageUrl(360, 360, 'contain') : '',
                 'full'  => $isImage ? $file->imageUrl(1600, 1600, 'contain') : $file->downloadUrl('inline'),
+                // the picture as it was loaded: what the viewer fetches when a reader enlarges it, and what it saves
+                'original' => $isImage ? $file->downloadUrl('inline') : '',
             ];
         }
         $this->media[$media->xref()] = ['title' => $this->text($media->fullName()), 'url' => $media->url(), 'files' => $files];

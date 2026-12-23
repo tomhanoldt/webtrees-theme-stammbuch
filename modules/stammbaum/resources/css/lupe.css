@@ -352,16 +352,6 @@
 .media-strip .doc { padding: 10px 10px 4px; }
 .media-strip .doc b { font-size: var(--fb-text-xs, .75rem); letter-spacing: .06em; text-transform: uppercase; color: var(--lupe-accent); }
 
-.lupe-lightbox {
-  position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 28px;
-  background: rgba(0, 0, 0, .82);
-}
-.lupe-lightbox[hidden] { display: none; }
-.lupe-lightbox figure { margin: 0; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.lupe-lightbox img { max-width: 100%; max-height: calc(100% - 40px); object-fit: contain; border-radius: var(--lupe-radius); background: #fff; }
-.lupe-lightbox figcaption { color: #e8eaed; font-size: var(--fb-text-sm, .8125rem); text-align: center; }
-.lupe-lightbox .lb-close { position: absolute; top: 12px; right: 16px; width: 44px; height: 44px; font-size: var(--fb-text-2xl, 1.5rem); line-height: 1; color: #fff; background: none; border: 0; cursor: pointer; }
-
 /* buttons: >= 44px tap target on touch */
 .lupe .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -421,7 +411,6 @@
 .lupe-list .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lupe-list .yrs { font-family: var(--lupe-mono); font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
 .lupe-list .empty { padding: 16px 10px; color: var(--lupe-muted); }
-
 
 /* ---------- narrower than ~1040px: one pane at a time, switched from a bar below ---------- */
 

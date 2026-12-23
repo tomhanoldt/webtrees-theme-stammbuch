@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * What the viewer for pictures needs on every page (resources/js/lightbox.js): its texts in
+ * the page's language, the arithmetic (zoom.js) and the viewer itself. The viewer is made
+ * when the first picture is opened; until then a page carries only this.
+ *
+ * @var string       $texts JSON for the script, escaped for a script element
+ * @var list<string> $js
+ */
+
+?>
+<script id="fb-lightbox-texts" type="application/json"><?= $texts ?></script>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>

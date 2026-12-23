@@ -94,7 +94,8 @@ $refs = static function (array $sources): string {
 
     <div class="gs-body">
         <div class="gs-prose">
-            <section class="gs-chapter" id="gs-text"<?= $lang ?>>
+            <?php /* (the pictures of the story belong together: the viewer turns from one to the next) */ ?>
+            <section class="gs-chapter" id="gs-text" data-lightbox-group<?= $lang ?>>
                 <?php if ($lead !== null) : ?>
                     <figure class="gs-lead">
                         <img src="<?= e($lead['src']) ?>" alt="<?= e($lead['text']) ?>">

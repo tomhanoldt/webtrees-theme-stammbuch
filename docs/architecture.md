@@ -30,6 +30,23 @@ dates, colour by sex, the person themselves marked); the ways to add someone are
 leads to the tree's home page, not webtrees' "My page" (`process()`, a middleware); the account
 menu has no "My page" or block editing.
 
+One viewer for every picture (`resources/js/lightbox.js`, on every page through `bodyContent()`
+and `views/lightbox.phtml`): a click or Enter on a picture opens it over the page on a dark
+ground, where it is enlarged and moved with the buttons, the wheel, a double click, the keys
+(+, -, 0, arrows) or two fingers, and saved; several pictures that belong together are turned
+like pages (arrows, the arrow keys, a sideways stroke over a whole picture). `resources/js/zoom.js`
+(no DOM, `tests/zoom.test.js`) has the arithmetic: a picture is never smaller than whole and
+never larger than four times its own size, its edges never come inside the window. A page opens
+the viewer by saying so on the element, never by calling it: `data-lightbox="<address>"`, with
+`data-lightbox-title`, `-original` (the address in full size: fetched once the reader enlarges,
+and what is saved), `-name` (the file name to save under), `-more-href` and `-more-label` (a
+link to the picture's record); `data-lightbox-group` on an element makes the pictures inside it
+one set. A picture that is no link or button gets the place of a button. webtrees' own pictures
+of media (`a.gallery`) open in the same viewer instead of webtrees' colorbox. Hooked up: a
+story's and the lexicon's pictures, the pictures in the Stammbaum's person details and on the
+People page, the Documents page, and every media picture webtrees itself renders. A picture
+that leads somewhere (a story's tile, a portrait on a person's card) still leads there.
+
 ## Stammbaum (`modules/stammbaum/`)
 
 One chart with two views of the same map, switched on the page (Baum | Lupe, `?ansicht=baum|lupe`

@@ -99,7 +99,9 @@
   function thumb(doc, fileId) {
     const f = files.get(fileId);
     return h('figure', { class: 'dk-thumb' },
-      f.url ? h('img', { src: f.url, alt: '' }) : h('span', { class: 'dk-file' }, f.file.name.split('.').pop().toUpperCase()),
+      // (a picture opens in the site's viewer, the theme's lightbox.js)
+      f.url ? h('button', { type: 'button', class: 'dk-pic', 'data-lightbox': f.url, 'data-lightbox-title': f.file.name, 'data-lightbox-name': f.file.name },
+        h('img', { src: f.url, alt: '' })) : h('span', { class: 'dk-file' }, f.file.name.split('.').pop().toUpperCase()),
       h('figcaption', {}, f.file.name),
       doc.state === 'new' ? h('button', { type: 'button', class: 'dk-x', 'aria-label': t('Remove %s', f.file.name), onclick: () => { docs = U.remove(docs, fileId); draw(); } }, '×') : null);
   }
@@ -187,7 +189,8 @@
       const state = U.state(u);
       const pic = u.files.find(f => f.image);
       return h('li', { class: 'dk-up' },
-        pic ? h('img', { class: 'dk-up-pic', src: pic.thumb, alt: '' }) : h('span', { class: 'dk-up-pic dk-file' }, u.files.length ? 'PDF' : '…'),
+        pic ? h('button', { type: 'button', class: 'dk-up-pic dk-pic', 'data-lightbox': pic.full, 'data-lightbox-original': pic.original, 'data-lightbox-title': pic.title || u.title || '' },
+          h('img', { src: pic.thumb, alt: '' })) : h('span', { class: 'dk-up-pic dk-file' }, u.files.length ? 'PDF' : '…'),
         h('div', { class: 'dk-up-body' },
           h('p', { class: 'dk-up-title' }, u.title || t('Uploaded document')),
           h('p', { class: 'dk-meta' }, [u.date, u.files.length > 1 ? t('%s files', u.files.length) : null].filter(Boolean).join(' · ')),

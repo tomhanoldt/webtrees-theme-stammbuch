@@ -32,7 +32,9 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
+use function array_fill;
 use function array_filter;
+use function array_keys;
 use function array_values;
 use function asset;
 use function e;
@@ -40,10 +42,13 @@ use function file_get_contents;
 use function is_array;
 use function is_file;
 use function json_decode;
+use function json_encode;
+use function preg_match_all;
 use function redirect;
 use function route;
 use function strtolower;
 use function substr;
+use function view;
 
 /**
  * A modern, responsive theme for webtrees. It also gives the site its first
@@ -73,6 +78,25 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
         return '<link rel="apple-touch-icon" sizes="180x180" href="' . e($this->assetUrl('icons/apple-touch-icon.png')) . '">'
             . '<link rel="icon" type="image/png" sizes="32x32" href="' . e($this->assetUrl('icons/favicon-32.png')) . '">'
             . '<link rel="icon" type="image/svg+xml" sizes="any" href="' . e($this->assetUrl('icons/favicon.svg')) . '">';
+    }
+
+    /**
+     * Every picture the site shows opens in one viewer, where it can be enlarged, moved and
+     * saved (resources/js/lightbox.js; zoom.js has its arithmetic, tested). The viewer gets its
+     * texts in the page's language: those of resources/lang/de.json it asks for with t().
+     */
+    public function bodyContent(): string
+    {
+        $texts = [];
+        foreach (array_keys($this->customTranslations('de')) as $text) {
+            // I18N::translate() runs sprintf(): hand the placeholders back, so the script fills them
+            $texts[$text] = I18N::translate($text, ...array_fill(0, (int) preg_match_all('/%s/', $text), '%s'));
+        }
+
+        return view($this->name() . '::lightbox', [
+            'texts' => json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'js'    => [$this->assetUrl('js/zoom.js'), $this->assetUrl('js/lightbox.js')],
+        ]);
     }
 
     public function getMenu(Tree $tree): Menu|null

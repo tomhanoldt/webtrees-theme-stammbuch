@@ -117,20 +117,12 @@
 
   /* ---------- pictures ---------- */
 
-  const box = $('pz-lightbox');
-  function open(file, media) {
-    box.replaceChildren(
-      h('figure', {}, h('img', { src: file.full, alt: file.title }), h('figcaption', {}, file.title,
-        media.url ? h('a', { href: media.url }, t('Go to the media object')) : null)),
-      h('button', { type: 'button', class: 'pz-close', onclick: () => box.close(), 'aria-label': t('Close') }, '×'));
-    box.showModal();
-  }
-  box.addEventListener('click', e => { if (e.target === box) box.close(); });
-
+  // a picture opens in the site's viewer (the theme's lightbox.js), with the way to its record
   const files = Object.values(RAW.media || {}).flatMap(m => m.files.map(f => ({ f, m })));
   $('pz-tab-media').append(' ', h('span', { class: 'pz-tab-n' }, num.format(files.length)));
   $('pz-gallery').replaceChildren(...(files.length ? files.map(({ f, m }) => (f.image && f.thumb
-    ? h('button', { type: 'button', class: 'pz-thumb', onclick: () => open(f, m) },
+    ? h('button', { type: 'button', class: 'pz-thumb', 'data-lightbox': f.full, 'data-lightbox-original': f.original, 'data-lightbox-title': f.title,
+      'data-lightbox-more-href': m.url || null, 'data-lightbox-more-label': m.url ? t('Go to the media object') : null },
       h('img', { src: f.thumb, alt: '', loading: 'lazy' }), h('span', {}, f.title))
     : h('a', { class: 'pz-thumb pz-doc', href: f.full || m.url, target: '_blank', rel: 'noopener' },
       h('b', {}, f.type || t('Document')), h('span', {}, f.title))))

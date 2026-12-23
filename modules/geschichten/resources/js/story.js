@@ -1,8 +1,8 @@
 /*
  * One story: the line of facts under the title (kind, years, how long it
  * reads), the sign for how we know, chain numbers (K23) as links to their
- * notes, captions under the pictures and the map of its places (dom.js has
- * the parts). Under the text:
+ * notes, captions under the pictures, pictures that open large and the map
+ * of its places (dom.js has the parts). Under the text:
  * the story before and the one after, in the order of time among the stories
  * chosen on the index (the address carries the choices); a story reached
  * from elsewhere stands among all stories. A word the lexicon explains opens
@@ -15,7 +15,7 @@
   if (!text) return;
   const DATA = JSON.parse(document.getElementById('gs-data').textContent);
   const S = window.StoryCore;
-  const { h, translator, bubble, refLinks, figures, map, canDraw, wordNotes } = window.StoryDom;
+  const { h, translator, bubble, refLinks, figures, zoomable, map, canDraw, wordNotes } = window.StoryDom;
   const t = translator(DATA.i18n || {});
   const story = DATA.story;
 
@@ -30,6 +30,7 @@
   refLinks(text, DATA.refs);
   figures(text);
   for (const img of text.querySelectorAll('img')) img.loading = 'lazy';
+  zoomable(text);
 
   /* ---------- the story before, the story after ---------- */
 

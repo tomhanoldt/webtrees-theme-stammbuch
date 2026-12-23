@@ -14,6 +14,8 @@
   const suggest = window.PersonSuggest ? window.PersonSuggest.suggest
     : (items, q, { limit }) => items.filter(w => [w.label, ...(w.aka || [])].some(x => x.toLowerCase().includes(q.toLowerCase()))).slice(0, limit);
   const words = [...document.querySelectorAll('.gs-word')];
+  // a picture in a word's explanation opens large; the pictures of one word belong together
+  for (const word of words) { word.dataset.lightboxGroup = ''; window.StoryDom.zoomable(word); }
   const letters = [...document.querySelectorAll('.gs-letter')];
 
   function update() {
