@@ -346,6 +346,15 @@ check('span: the years of a story as text', function () use ($heads): void {
     same('', Stories::span(['zeit' => null]));
 });
 
+check('sources beside a story: the short ones (a chain\'s number) share a line, every title gets its own, each kind in its order', function (): void {
+    $source = static fn (string $label): array => ['label' => $label, 'href' => '/x'];
+    $split  = Stories::sourceLines([$source('K86'), $source('Kirchenbuch Eichental, Taufen 1902'), $source('METHODIK'), $source('Standesamt Mühlbach'), $source('K7')]);
+    same(['K86', 'METHODIK', 'K7'], array_column($split['short'], 'label'));
+    same(['Kirchenbuch Eichental, Taufen 1902', 'Standesamt Mühlbach'], array_column($split['titles'], 'label'));
+    same(['short' => [], 'titles' => []], Stories::sourceLines([]));
+    same(['Müller I'], array_column(Stories::sourceLines([$source('Müller I')])['short'], 'label'), 'letters count, not bytes');
+});
+
 /* ---------- the text ---------- */
 
 $picture = static fn (string $path): string => '/bild?pfad=' . $path;

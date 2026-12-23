@@ -459,6 +459,24 @@ final class Stories
         }));
     }
 
+    /**
+     * The sources of a story as the box beside it lists them: the short ones (a chain's number,
+     * "K23", "METHODIK") share one line, every title stands on a line of its own.
+     *
+     * @param list<array{label:string,href:string}> $sources
+     *
+     * @return array{short: list<array{label:string,href:string}>, titles: list<array{label:string,href:string}>}
+     */
+    public static function sourceLines(array $sources): array
+    {
+        $short = static fn (array $source): bool => mb_strlen($source['label']) <= 8;
+
+        return [
+            'short'  => array_values(array_filter($sources, $short)),
+            'titles' => array_values(array_filter($sources, static fn (array $source): bool => !$short($source))),
+        ];
+    }
+
     /** "1902–1910", "1890", or '' without a time. */
     public static function span(array $head): string
     {

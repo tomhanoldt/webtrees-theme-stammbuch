@@ -431,31 +431,44 @@ a.gs-turn-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offs
 .gs-story .gs-back { margin: 0 0 24px; }
 .gs-back a { display: inline-flex; align-items: center; min-height: var(--gs-tap); font-weight: 600; color: var(--gs-accent); }
 
-.gs-side { display: flex; flex-direction: column; gap: 16px; font-size: var(--fb-text-base, 1rem); line-height: 1.45; }
-.gs-box { padding: 16px 18px; background: var(--gs-surface); border: 1px solid var(--gs-line); border-radius: var(--gs-radius); }
-.gs-story .gs-box h3 { margin: 0 0 10px; font-size: var(--fb-text-base, 1rem); font-weight: 600; line-height: 1.3; }
-.gs-story .gs-role { margin: 12px 0 2px; font-size: var(--fb-text-sm, .8125rem); color: var(--gs-muted); }
+/* Beside the text: who is in it, where, when, how we know. This is the margin of a chapter, not a
+   second text, so it must not pull the eye off the page: three small sizes (a box's name and what it
+   lists, what stands beside that, the labels), one weight but for the names of the boxes, the text
+   colour and its muted shade. The accent shows only under the pointer and on the map. */
+.gs-side { display: flex; flex-direction: column; gap: 12px; font-size: var(--fb-text-md, .875rem); line-height: 1.45; }
+.gs-box { padding: 14px 16px; background: var(--gs-surface); border: 1px solid var(--gs-line); border-radius: var(--gs-radius); }
+.gs-story .gs-box h3 { margin: 0 0 8px; font-size: var(--fb-text-md, .875rem); font-weight: 600; line-height: 1.3; }
+.gs-story .gs-role { margin: 10px 0 2px; font-size: var(--fb-text-xs, .75rem); color: var(--gs-muted); }
 .gs-story .gs-box h3 + .gs-role { margin-top: 0; }
 .gs-story .gs-cast, .gs-story .gs-places { margin: 0; padding: 0; list-style: none; }
-.gs-cast li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 3px 0; }
-.gs-cast a { font-weight: 600; color: var(--gs-text); text-decoration: none; }
-.gs-cast a:hover { color: var(--gs-accent); text-decoration: underline; }
+/* (a name and its years run on as one line of text: years set off to the right would jump below a long name) */
+.gs-cast li { padding: 2px 0; }
+.gs-side a { color: inherit; text-decoration: none; }
+.gs-side a:hover { color: var(--gs-accent); text-decoration: underline; text-underline-offset: 3px; }
+.gs-side a:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; border-radius: 2px; }
+.gs-side .gs-life { margin-left: 6px; font-size: var(--fb-text-sm, .8125rem); white-space: nowrap; }
 .gs-story .gs-map { height: 200px; margin: 0 0 12px; border-radius: 8px; }
 /* a small map only needs to zoom: no full screen, reset or layer choice; its credits in one line that ends with an ellipsis */
 .gs-map .leaflet-control-custom, .gs-map .leaflet-control-layers { display: none; }
 .gs-map .leaflet-bottom.leaflet-right { left: 0; text-align: right; }
 .gs-map .leaflet-control-attribution { display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gs-places li { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; }
-.gs-place { min-width: 0; padding-top: 2px; }
-.gs-place-text { display: block; font-size: var(--fb-text-sm, .8125rem); color: var(--gs-muted); }
-.gs-story .gs-times, .gs-story .gs-further { margin: 0; padding: 0; list-style: none; }
-.gs-times li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 3px 0; }
-.gs-further li { padding: 3px 0; }
-.gs-time-link, .gs-further a { font-weight: 600; color: var(--gs-accent); text-decoration: none; }
-.gs-time-link:hover, .gs-further a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.gs-story .gs-sources { margin: 0 0 6px; }
-.gs-story .gs-sources .gs-role { margin: 0 4px 0 0; }
-.gs-sources a { font-weight: 600; color: var(--gs-accent); }
+.gs-places li { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; }
+.gs-place { min-width: 0; padding-top: 3px; }
+.gs-place strong { font-weight: 400; }
+.gs-place-text { display: block; margin-top: 1px; font-size: var(--fb-text-sm, .8125rem); color: var(--gs-muted); }
+/* (the number of a place beside the map: the map's own pin, a size smaller) */
+.gs-places .gs-pin { min-width: 22px; height: 22px; padding: 0 6px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; }
+.gs-story .gs-times, .gs-story .gs-further, .gs-story .gs-refs { margin: 0; padding: 0; list-style: none; }
+.gs-times li { padding: 2px 0; }
+/* a time as a link: marked on the lexicon's page, plain in the margin of a story */
+.gs-time-link { font-weight: 600; color: var(--gs-accent); text-decoration: none; }
+.gs-time-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gs-side .gs-time-link { font-weight: 400; }
+/* what a story rests on and what to read on with: titles, often long ones, set small and muted, one to a line */
+.gs-refs li, .gs-further li { font-size: var(--fb-text-sm, .8125rem); line-height: 1.4; color: var(--gs-muted); }
+.gs-refs li + li, .gs-further li + li { margin-top: 5px; }
+.gs-refs-short { font-variant-numeric: tabular-nums; }
+.gs-refs-title > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .gs-story .gs-stand { margin: 0; padding: 0 4px; font-size: var(--fb-text-sm, .8125rem); color: var(--gs-muted); }
 /* the research repo's commit: a reference for whoever needs it, not a highlight */
 .gs-commit { font-family: var(--fb-font-mono, ui-monospace, monospace); font-size: .85em; }
