@@ -170,12 +170,14 @@ Shows the stories the research repo writes (format and rules: `docs/operations.m
 `Stories.php` (plain PHP, tested) reads `data/geschichten/geschichten.json` and narrows it to what
 one member may see (`heads()`: finished stories, none with a protected person at its centre or
 beside it, protected people who are only mentioned left out, related stories only those the
-member sees too); `StoryHtml.php` (plain PHP, tested) makes a story's text safe: it
+member sees too, and each story in the version of the reader's language where it has one:
+`sprache`, `sprachen`, `textPath()`); `LanguageFlag.php` (plain PHP, tested) draws the small flag
+beside a language's name on a story's page; `StoryHtml.php` (plain PHP, tested) makes a story's text safe: it
 parses it as a browser does (PHP's HTML5 parser), keeps only the tags and attributes of prose,
 rewrites pictures to the module's own route, prefixes ids, turns `@I21@` into names and links and
 `G:<schluessel>` into a link to that story (or into plain words, when the member may not read it).
 `GeschichtenModule.php` has the menu entry and three routes, all behind login: the index, a story
-(`/tree/<tree>/geschichten/<schluessel>`) and a picture (served only when a story the member may
+(`/tree/<tree>/geschichten/<schluessel>`, with `?sprache=<code>` in the version asked for) and a picture (served only when a story the member may
 read shows it). The index is drawn in the browser: `resources/js/stories.js` (tested, no DOM)
 filters (line, place, years, person, kind, how we know), orders, counts what the filters offer,
 groups the places by region and country (`placeGroups()`), knows whose stories are a member's own

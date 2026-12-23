@@ -11,6 +11,8 @@ use function array_fill_keys;
 use function array_filter;
 use function array_keys;
 use function array_map;
+use function array_replace;
+use function array_slice;
 use function array_unique;
 use function array_values;
 use function explode;
@@ -29,6 +31,7 @@ use function preg_match;
 use function preg_quote;
 use function preg_split;
 use function str_contains;
+use function strtolower;
 use function trim;
 use function usort;
 
@@ -47,6 +50,8 @@ final class Stories
     // (D: the end is the end, not the place before a last line break)
     public const string KEY     = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D';
     public const string PICTURE = '/^bilder\/[^\/\x00-\x1f]+\.(jpe?g|png|gif|webp|pdf)$/D';
+    // the code of a language as webtrees writes it: de, en-GB, pt-BR, zh-Hans
+    public const string LANGUAGE = '/^[a-z]{2,3}(?:-[A-Z][A-Za-z]{1,3})?$/D';
 
     private const array KINDS = ['szene', 'leben', 'muster', 'ort', 'zeit', 'raetsel', 'legende'];
     private const array BASES = ['belegt', 'erschlossen', 'erinnert', 'ueberliefert', 'gemischt'];
@@ -94,12 +99,19 @@ final class Stories
      * only mentioned (`genannt`) is left out, with the links to protected people. The stories
      * to read on with (`verwandt`) are those the member sees too.
      *
+     * A story may come in more than one language (`sprache`: the one it was written in, `sprachen`:
+     * its translations). The reader gets the version in `$language`, the tag of the language they
+     * read the pages in, where there is one, else the story as it was written: its words (title,
+     * subtitle, opening, where it comes from, the caption of its picture, the notes at its places)
+     * are that version's, and `sprache` says which one it is, `sprachen` which there are, the
+     * original first (`original`). Without `sprache` a story has one version and names none.
+     *
      * @param list<mixed>        $raw
      * @param array<string,bool> $visible id => true for everyone the member may see
      *
      * @return list<array<string,mixed>>
      */
-    public static function heads(array $raw, array $visible, bool $all): array
+    public static function heads(array $raw, array $visible, bool $all, string $language = ''): array
     {
         $heads = [];
         foreach ($raw as $story) {
@@ -139,15 +151,29 @@ final class Stories
                 continue;
             }
 
-            $time    = is_array($story['zeit'] ?? null) ? $story['zeit'] : [];
-            $picture = is_array($story['bild'] ?? null) ? $story['bild'] : [];
+            $time     = is_array($story['zeit'] ?? null) ? $story['zeit'] : [];
+            $picture  = is_array($story['bild'] ?? null) ? $story['bild'] : [];
+            $versions = self::versions($story);
+            $codes    = array_map('strval', array_keys($versions));
+            $code     = $codes === [] ? '' : self::choose($codes, $language);
+            $version  = $versions[$code] ?? [];
+            // the words of the version, and the original's where the version has none
+            $said     = static fn (string $field): string => self::text($version[$field] ?? null) !== '' ? $version[$field] : self::text($story[$field] ?? null);
+            $caption  = is_array($version['bild'] ?? null) && self::text($version['bild']['text'] ?? null) !== '' ? $version['bild']['text'] : self::text($picture['text'] ?? null);
+            $notes    = [];
+            foreach (self::listOf($version['orte'] ?? null) as $place) {
+                if (is_array($place) && is_string($place['ort'] ?? null) && self::text($place['text'] ?? null) !== '') {
+                    // (a story may name a place twice, in different years: then the year tells the notes apart)
+                    $notes[$place['ort'] . '|' . (is_int($place['jahr'] ?? null) ? $place['jahr'] : '')] = $place['text'];
+                }
+            }
             $heads[] = [
                 'schluessel'   => $key,
-                'titel'        => $title,
-                'untertitel'   => self::text($story['untertitel'] ?? null),
+                'titel'        => $said('titel'),
+                'untertitel'   => $said('untertitel'),
                 'art'          => $story['art'],
                 'grundlage'    => $story['grundlage'],
-                'herkunft'     => self::text($story['herkunft'] ?? null),
+                'herkunft'     => $said('herkunft'),
                 'erinnert_von' => self::texts($story['erinnert_von'] ?? null),
                 'gewicht'      => in_array($story['gewicht'] ?? null, [1, 2, 3], true) ? $story['gewicht'] : 1,
                 'personen'     => $people,
@@ -158,17 +184,20 @@ final class Stories
                 })),
                 'familien'     => self::texts($story['familien'] ?? null),
                 'linien'       => self::texts($story['linien'] ?? null),
-                'orte'         => self::places($story['orte'] ?? null),
+                'orte'         => array_map(static fn (array $place): array => array_replace($place, ['text' => $notes[$place['ort'] . '|' . $place['jahr']] ?? $notes[$place['ort'] . '|'] ?? $place['text']]), self::places($story['orte'] ?? null)),
                 'zeit'         => is_int($time['von_jahr'] ?? null) && is_int($time['bis_jahr'] ?? null) ? ['von_jahr' => $time['von_jahr'], 'bis_jahr' => $time['bis_jahr']] : null,
                 'epochen'      => self::texts($story['epochen'] ?? null),
                 'belege'       => self::texts($story['belege'] ?? null),
                 'quellen'      => self::sources($story['quellen'] ?? null),
                 'verwandt'     => self::texts($story['verwandt'] ?? null),
-                'bild'         => is_string($picture['datei'] ?? null) && preg_match(self::PICTURE, $picture['datei']) === 1 ? ['datei' => $picture['datei'], 'text' => self::text($picture['text'] ?? null)] : null,
-                'kurz'         => self::text($story['kurz'] ?? null),
-                'woerter'      => is_int($story['woerter'] ?? null) ? $story['woerter'] : 0,
+                'bild'         => is_string($picture['datei'] ?? null) && preg_match(self::PICTURE, $picture['datei']) === 1 ? ['datei' => $picture['datei'], 'text' => $caption] : null,
+                'kurz'         => $said('kurz'),
+                'woerter'      => is_int($version['woerter'] ?? null) ? $version['woerter'] : (is_int($story['woerter'] ?? null) ? $story['woerter'] : 0),
                 'status'       => $state,
                 'stand'        => $all ? self::text($story['stand'] ?? null) : '',
+                'sprache'      => $code,
+                'original'     => $codes[0] ?? '',
+                'sprachen'     => $codes,
             ];
         }
 
@@ -178,6 +207,86 @@ final class Stories
         }
 
         return $heads;
+    }
+
+    /* ---------- a story in more than one language ---------- */
+
+    /**
+     * Where the text of a story lies, in the version the reader gets: the original in
+     * texte/<schluessel>.html, a translation in texte/<schluessel>.<code>.html.
+     *
+     * @param array<string,mixed> $head as heads() gives it
+     */
+    public static function textPath(array $head): string
+    {
+        return 'texte/' . $head['schluessel'] . ($head['sprache'] === $head['original'] ? '' : '.' . $head['sprache']) . '.html';
+    }
+
+    /**
+     * @param array<mixed> $story an entry of geschichten.json, unchecked
+     *
+     * @return list<string> every text of the story, the original first; none for an entry without a key
+     */
+    public static function textPaths(array $story): array
+    {
+        if (!self::isKey($story['schluessel'] ?? null)) {
+            return [];
+        }
+        $codes = array_map('strval', array_keys(self::versions($story)));
+
+        return ['texte/' . $story['schluessel'] . '.html', ...array_map(static fn (string $code): string => 'texte/' . $story['schluessel'] . '.' . $code . '.html', array_slice($codes, 1))];
+    }
+
+    /**
+     * The versions of a story by the code of their language: the one it was written in first
+     * (with nothing to lay over it), then each translation that has a title. None for a story
+     * that does not say which language it was written in.
+     *
+     * @param array<mixed> $story
+     *
+     * @return array<string,array<mixed>>
+     */
+    private static function versions(array $story): array
+    {
+        $original = $story['sprache'] ?? null;
+        if (!is_string($original) || preg_match(self::LANGUAGE, $original) !== 1) {
+            return [];
+        }
+        $versions = [$original => []];
+        foreach (is_array($story['sprachen'] ?? null) ? $story['sprachen'] : [] as $code => $version) {
+            $code = (string) $code;
+            if (preg_match(self::LANGUAGE, $code) === 1 && !isset($versions[$code]) && is_array($version) && self::text($version['titel'] ?? null) !== '') {
+                $versions[$code] = $version;
+            }
+        }
+
+        return $versions;
+    }
+
+    /**
+     * Which version a reader gets: the one in their language and region (en-GB), else in their
+     * language as such (en), else in another region of it (en-US), else the original.
+     *
+     * @param non-empty-list<string> $codes the original first
+     */
+    private static function choose(array $codes, string $language): string
+    {
+        $language = strtolower($language);
+        $primary  = explode('-', $language)[0];
+        $tests    = [
+            static fn (string $code): bool => $code === $language,
+            static fn (string $code): bool => $code === $primary,
+            static fn (string $code): bool => explode('-', $code)[0] === $primary,
+        ];
+        foreach ($primary === '' ? [] : $tests as $test) {
+            foreach ($codes as $code) {
+                if ($test(strtolower($code))) {
+                    return $code;
+                }
+            }
+        }
+
+        return $codes[0];
     }
 
     /* ---------- the times the stories name, and the words explained ---------- */

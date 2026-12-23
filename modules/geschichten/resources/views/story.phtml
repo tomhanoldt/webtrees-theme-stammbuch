@@ -16,6 +16,7 @@ use Fisharebest\Webtrees\View;
  * @var string                                                        $title
  * @var array<string,mixed>                                           $story    as Stories::heads() gives it
  * @var string                                                        $text     the story's text, cleaned by StoryHtml
+ * @var list<array{code:string,name:string,flag:string,url:string,current:bool}> $versions the languages the story comes in, the original first; [] for a story in one language
  * @var array{src:string,text:string}|null                            $lead     the story's picture, when the text does not show it
  * @var array<string,list<array{label:string,life:string,url:string}>> $cast     role => people
  * @var list<array{label:string,href:string}>                         $told     who remembers it
@@ -33,6 +34,8 @@ use Fisharebest\Webtrees\View;
 
 $roles = ['haupt' => I18N::translate('At the centre'), 'neben' => I18N::translate('Also there'), 'genannt' => I18N::translate('Mentioned')];
 $state = ['entwurf' => I18N::translate('Draft'), 'veraltet' => I18N::translate('Outdated')][$story['status']] ?? '';
+// the story's own words may be in another language than the page around them
+$lang  = $story['sprache'] !== '' ? ' lang="' . e($story['sprache']) . '"' : '';
 
 $links = static function (array $sources): string {
     $out = [];
@@ -58,24 +61,32 @@ $links = static function (array $sources): string {
                 <span class="gs-state"><?= e($state) ?></span>
             <?php endif ?>
         </p>
-        <h2 class="gs-story-title"><?= e($story['titel']) ?></h2>
+        <h2 class="gs-story-title"<?= $lang ?>><?= e($story['titel']) ?></h2>
         <?php if ($story['untertitel'] !== '') : ?>
-            <p class="gs-sub"><?= e($story['untertitel']) ?></p>
+            <p class="gs-sub"<?= $lang ?>><?= e($story['untertitel']) ?></p>
         <?php endif ?>
         <?php if ($story['herkunft'] !== '') : ?>
-            <p class="gs-origin" id="gs-origin"><?= e($story['herkunft']) ?></p>
+            <p class="gs-origin" id="gs-origin"<?= $lang ?>><?= e($story['herkunft']) ?></p>
         <?php endif ?>
         <div class="gs-actions">
             <?php if ($treeUrl !== '') : ?>
                 <a class="gs-btn" href="<?= e($treeUrl) ?>"><?= e(I18N::translate('Show in the tree')) ?></a>
             <?php endif ?>
             <button type="button" class="gs-print" id="gs-print"><?= e(I18N::translate('Print / save as PDF')) ?></button>
+            <?php /* the languages the story comes in: the one shown is marked, the others lead to their version */ ?>
+            <?php if ($versions !== []) : ?>
+                <nav class="gs-langs" aria-label="<?= e(I18N::translate('This story in other languages')) ?>">
+                    <?php foreach ($versions as $version) : ?>
+                        <a class="gs-lang" href="<?= e($version['url']) ?>" hreflang="<?= e($version['code']) ?>" lang="<?= e($version['code']) ?>"<?= $version['current'] ? ' aria-current="true"' : '' ?>><?= $version['flag'] ?><span><?= e($version['name']) ?></span></a>
+                    <?php endforeach ?>
+                </nav>
+            <?php endif ?>
         </div>
     </header>
 
     <div class="gs-body">
         <div class="gs-prose">
-            <section class="gs-chapter" id="gs-text">
+            <section class="gs-chapter" id="gs-text"<?= $lang ?>>
                 <?php if ($lead !== null) : ?>
                     <figure class="gs-lead">
                         <img src="<?= e($lead['src']) ?>" alt="<?= e($lead['text']) ?>">

@@ -70,7 +70,8 @@
   "woerter": 420,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/die-hochzeit-in-hollerbach.html"
+  "text": "texte/die-hochzeit-in-hollerbach.html",
+  "sprache": "de"
  },
  {
   "schluessel": "der-brief-aus-der-backstube",
@@ -162,7 +163,52 @@
   "woerter": 850,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/der-brief-aus-der-backstube.html"
+  "text": "texte/der-brief-aus-der-backstube.html",
+  "sprache": "de",
+  "sprachen": {
+   "en": {
+    "titel": "The letter from the bakehouse",
+    "untertitel": "How Max courted Grete",
+    "herkunft": "This is how Clara told it; the day and the place of the wedding are in the register.",
+    "kurz": "Max Becker wrote one letter in his life, the family says: the one to Grete. It has survived, with flour along the edges.",
+    "woerter": 140,
+    "text": "texte/der-brief-aus-der-backstube.en.html",
+    "bild": {
+     "text": "The first page of the letter by Max Becker, spring 1926."
+    },
+    "orte": [
+     {
+      "ort": "muehlbach",
+      "text": "The bakehouse where Max wrote the letter."
+     },
+     {
+      "ort": "lindenberg",
+      "text": "Here Grete lived with her parents."
+     }
+    ]
+   },
+   "es": {
+    "titel": "La carta desde el obrador",
+    "untertitel": "Cómo Max cortejó a Grete",
+    "herkunft": "Así lo contó Clara; el día y el lugar de la boda constan en el registro.",
+    "kurz": "Max Becker escribió una sola carta en su vida, dice la familia: la que envió a Grete. Se conserva, con harina en los bordes.",
+    "woerter": 150,
+    "text": "texte/der-brief-aus-der-backstube.es.html",
+    "bild": {
+     "text": "La primera página de la carta de Max Becker, primavera de 1926."
+    },
+    "orte": [
+     {
+      "ort": "muehlbach",
+      "text": "El obrador donde Max escribió la carta."
+     },
+     {
+      "ort": "lindenberg",
+      "text": "Aquí vivía Grete con sus padres."
+     }
+    ]
+   }
+  }
  },
  {
   "schluessel": "walter-der-nie-heiratete",
@@ -231,7 +277,8 @@
   "woerter": 1100,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/walter-der-nie-heiratete.html"
+  "text": "texte/walter-der-nie-heiratete.html",
+  "sprache": "de"
  },
  {
   "schluessel": "ein-lehrerhaus",
@@ -308,7 +355,8 @@
   "woerter": 600,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/ein-lehrerhaus.html"
+  "text": "texte/ein-lehrerhaus.html",
+  "sprache": "de"
  },
  {
   "schluessel": "nach-dem-krieg-in-lindenberg",
@@ -387,7 +435,8 @@
     "titel": "Eine Chronik der Nachkriegsjahre (erfunden)",
     "url": "https://example.org/chronik/1945-1955"
    }
-  ]
+  ],
+  "sprache": "de"
  },
  {
   "schluessel": "wer-war-frieda",
@@ -447,7 +496,8 @@
   "woerter": 700,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/wer-war-frieda.html"
+  "text": "texte/wer-war-frieda.html",
+  "sprache": "de"
  },
  {
   "schluessel": "der-schatz-im-muehlteich",
@@ -488,7 +538,8 @@
   "woerter": 350,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/der-schatz-im-muehlteich.html"
+  "text": "texte/der-schatz-im-muehlteich.html",
+  "sprache": "de"
  },
  {
   "schluessel": "der-markt-von-rosenau",
@@ -558,7 +609,8 @@
   "woerter": 500,
   "status": "fertig",
   "stand": "abc1234",
-  "text": "texte/der-markt-von-rosenau.html"
+  "text": "texte/der-markt-von-rosenau.html",
+  "sprache": "de"
  },
  {
   "schluessel": "der-umzug-nach-birkenhain",
@@ -612,7 +664,8 @@
   "woerter": 120,
   "status": "entwurf",
   "stand": "abc1234",
-  "text": "texte/der-umzug-nach-birkenhain.html"
+  "text": "texte/der-umzug-nach-birkenhain.html",
+  "sprache": "de"
  },
  {
   "schluessel": "das-kaiserreich-auf-dem-land",
@@ -651,6 +704,7 @@
     "titel": "Dorfleben im Kaiserreich (erfunden)",
     "url": "https://example.org/dorfleben"
    }
-  ]
+  ],
+  "sprache": "de"
  }
 ]
