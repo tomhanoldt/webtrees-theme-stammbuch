@@ -1,0 +1,91 @@
+[
+ {
+  "schluessel": "meisterbrief",
+  "begriff": "Meisterbrief",
+  "varianten": [
+   "Meisterbrief",
+   "Meisterbriefe"
+  ],
+  "text": "<p>Die Urkunde, mit der ein Handwerker Meister wird. Erst mit ihr durfte er einen eigenen Betrieb führen und Lehrlinge ausbilden; davor war er <a href=\"L:geselle\">Geselle</a>.</p>",
+  "epoche": [
+   "kaiserreich",
+   "weimarer-republik"
+  ],
+  "region": "Nordland",
+  "quellen": [
+   {
+    "titel": "Ein Handwörterbuch des Handwerks (erfunden)",
+    "url": "https://example.org/handwerk/meisterbrief"
+   }
+  ],
+  "geschichten": [
+   "der-brief-aus-der-backstube"
+  ]
+ },
+ {
+  "schluessel": "geselle",
+  "begriff": "Geselle",
+  "varianten": [
+   "Geselle",
+   "Gesellen",
+   "Gesellin"
+  ],
+  "text": "<p>Ein Handwerker nach der Lehre, der bei einem Meister arbeitet. Viele gingen einige Jahre auf Wanderschaft.</p>",
+  "geschichten": [
+   "der-brief-aus-der-backstube",
+   "walter-der-nie-heiratete"
+  ]
+ },
+ {
+  "schluessel": "lebensmittelkarte",
+  "begriff": "Lebensmittelkarte",
+  "varianten": [
+   "Lebensmittelkarte",
+   "Lebensmittelkarten"
+  ],
+  "text": "<p>Ein Heft mit Abschnitten, gegen die es eine festgelegte Menge Brot, Fett oder Zucker gab. Ohne Karte half auch Geld nicht.</p>",
+  "epoche": [
+   "nachkriegszeit"
+  ],
+  "quellen": [
+   {
+    "titel": "Alltag nach dem Krieg (erfunden)",
+    "url": "https://example.org/alltag/karten"
+   }
+  ],
+  "geschichten": [
+   "nach-dem-krieg-in-lindenberg"
+  ]
+ },
+ {
+  "schluessel": "aussteuer",
+  "begriff": "Aussteuer",
+  "text": "<p>Was eine Braut in die Ehe mitbrachte: Wäsche, Geschirr, manchmal Möbel oder Geld.</p>",
+  "epoche": [
+   "kaiserreich"
+  ],
+  "geschichten": [
+   "die-hochzeit-in-hollerbach"
+  ]
+ },
+ {
+  "schluessel": "weber",
+  "begriff": "Weber",
+  "varianten": [
+   "Weber",
+   "Weberin",
+   "Weaver"
+  ],
+  "text": "<p>Wer am Webstuhl Garn zu Stoff verarbeitet. Bis die Fabriken kamen, standen die Webstühle in den Wohnstuben, und die ganze Familie arbeitete mit.</p>",
+  "epoche": [
+   "gruenderjahre"
+  ],
+  "region": "Nordland",
+  "quellen": [
+   {
+    "titel": "Vom Webstuhl zur Fabrik (erfunden)",
+    "url": "https://example.org/weber"
+   }
+  ]
+ }
+]

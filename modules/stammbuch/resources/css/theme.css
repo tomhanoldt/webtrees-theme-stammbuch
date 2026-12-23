@@ -38,7 +38,21 @@
     /* One title size for every page: the theme's own and the modules'. */
     --fb-title-size: clamp(1.75rem, 1.4rem + 1vw, 2.125rem);
     --fb-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    /* The type scale: a text is one of these six sizes, or the page title. xs: marks and the
+     * smallest labels; sm: facts beside something (years, counts, hints); md: secondary text and
+     * controls; base: what is read; lg: section headings and running prose; xl: a heading inside
+     * prose. Pages that pick sizes in between drift apart. */
+    --fb-text-xs: 0.75rem;
+    --fb-text-sm: 0.8125rem;
+    --fb-text-md: 0.875rem;
+    --fb-text-base: 1rem;
+    --fb-text-lg: 1.125rem;
+    --fb-text-xl: 1.25rem;
+    /* ... and one more for a figure that stands for itself: a statistic, the name on a panel. */
+    --fb-text-2xl: 1.5rem;
     --fb-tap: 44px;
+    /* The one field a page is about (the search on the home page, on the people page) is taller. */
+    --fb-field-lg: 52px;
     /* The height of the header while it stays at the top of the window (wide screens, see
      * "header"); 0 where it scrolls away. What sticks below it starts from here. */
     --fb-header-h: 0px;
@@ -190,7 +204,7 @@ html {
     min-width: 0;
     margin: 0;
     padding: 0;
-    font-size: 1rem;
+    font-size: var(--fb-text-base);
     font-weight: 700;
     line-height: var(--fb-tap);
     color: var(--fb-text);
@@ -238,7 +252,7 @@ html {
     min-height: var(--fb-tap);
     padding: 0 0.6rem;
     border-radius: 999px;
-    font-size: 0.875rem;
+    font-size: var(--fb-text-md);
     color: var(--fb-muted);
     white-space: nowrap;
 }
@@ -309,7 +323,7 @@ html {
     border: 1px solid var(--fb-outline);
     border-radius: 999px !important;
     background: var(--fb-surface-2);
-    font-size: 0.95rem;
+    font-size: var(--fb-text-base);
     transition: none;
 }
 
@@ -398,7 +412,7 @@ html {
 .wt-search-suggest-life {
     flex: none;
     color: var(--fb-muted);
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
     font-variant-numeric: tabular-nums;
 }
 
@@ -610,7 +624,7 @@ html {
 }
 
 .wt-page-options-label {
-    font-size: 0.875rem;
+    font-size: var(--fb-text-md);
     font-weight: 600;
     color: var(--fb-muted);
 }
@@ -705,7 +719,7 @@ html {
 /* ----------------------------------------------------------------- buttons */
 
 .btn {
-    min-height: 40px;
+    min-height: var(--fb-tap);
     border-radius: 999px;
     padding: 0.45rem 1.1rem;
     font-weight: 600;
@@ -786,7 +800,7 @@ html {
 .table > thead th,
 .wt-table-individual thead th,
 .wt-table-family thead th {
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
     font-weight: 650;
     color: var(--fb-muted);
     background: var(--fb-surface-2);
@@ -814,12 +828,20 @@ html {
 .wt-facts-table > tbody > tr > th {
     width: 28%;
     color: var(--fb-muted);
-    font-size: 0.9rem;
+    font-size: var(--fb-text-md);
     font-weight: 600;
 }
 
-/* Phones: label above value, the value gets the full width. */
+/* Phones: label above value, the value gets the full width. The table itself has to stop being
+ * one for that: a cell shown as a block inside a table row keeps the width of its column. */
 @media (max-width: 575.98px) {
+    .wt-facts-table,
+    .wt-facts-table > tbody,
+    .wt-facts-table > tbody > tr {
+        display: block;
+        width: 100%;
+    }
+
     .wt-facts-table > tbody > tr > th,
     .wt-facts-table > tbody > tr > td {
         display: block;
@@ -928,7 +950,7 @@ table.dataTable > thead > tr:first-child > th[colspan] {
 table.dataTable > tfoot > tr > * {
     background: var(--fb-surface-2);
     color: var(--fb-muted);
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
 }
 
 .dataTable .btn-toolbar {
@@ -938,7 +960,7 @@ table.dataTable > tfoot > tr > * {
 
 .dataTable .btn-group-sm > .btn {
     min-height: 34px;
-    font-size: 0.8rem;
+    font-size: var(--fb-text-sm);
     font-weight: 600;
 }
 
@@ -993,7 +1015,7 @@ table.dataTable > tfoot > tr > * {
 
 .wt-chart-box-name {
     font-weight: 650;
-    font-size: 0.92rem;
+    font-size: var(--fb-text-md);
 }
 
 .wt-chart-box-name a {
@@ -1003,7 +1025,7 @@ table.dataTable > tfoot > tr > * {
 .wt-chart-box-lifespan,
 .wt-chart-box-fact {
     color: var(--fb-muted);
-    font-size: 0.8rem;
+    font-size: var(--fb-text-sm);
 }
 
 .wt-chart-box-thumbnail img {
@@ -1075,7 +1097,7 @@ table.dataTable > tfoot > tr > * {
     margin: 0;
     padding: 0 1rem;
     color: var(--fb-text);
-    font-size: 0.9rem;
+    font-size: var(--fb-text-md);
     font-weight: 600;
     background: var(--fb-surface);
     border: 1px solid var(--fb-outline);
@@ -1097,7 +1119,7 @@ table.dataTable > tfoot > tr > * {
 .nav-tabs .nav-link .badge {
     color: var(--fb-muted);
     background: var(--fb-surface-2) !important;
-    font-size: 0.75rem;
+    font-size: var(--fb-text-xs);
 }
 
 .nav-tabs + .tab-content {
@@ -1127,7 +1149,7 @@ table.dataTable > tfoot > tr > * {
     margin-top: auto;
     padding: 1.5rem 0 2rem;
     color: var(--fb-muted);
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
     text-align: center;
 }
 
@@ -1174,7 +1196,7 @@ table.dataTable > tfoot > tr > * {
     border: 1px solid var(--fb-outline);
     background: var(--fb-surface);
     color: var(--fb-text);
-    font-size: 0.9rem;
+    font-size: var(--fb-text-md);
     font-weight: 600;
     text-decoration: none;
 }
@@ -1212,7 +1234,7 @@ table.dataTable > tfoot > tr > * {
 
 .wt-stack-title {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: var(--fb-text-lg);
 }
 
 .wt-stack-body {
@@ -1264,7 +1286,8 @@ table.dataTable > tfoot > tr > * {
     justify-content: center;
     width: 96px;
     height: 96px;
-    font-size: 2rem;
+    /* (a graphic, sized from its circle: a third of it) */
+    font-size: calc(96px / 3);
     font-weight: 600;
     letter-spacing: 0.02em;
     color: var(--fb-primary);
@@ -1283,12 +1306,14 @@ table.dataTable > tfoot > tr > * {
 .fb-person-portrait a:not(.gallery) {
     display: block;
     margin-top: 0.4rem;
-    font-size: 0.8rem;
+    font-size: var(--fb-text-sm);
     text-align: center;
 }
 
 .fb-person-titlebar {
     display: flex;
+    /* on a phone the edit menu goes under the name instead of out of the window */
+    flex-wrap: wrap;
     align-items: flex-start;
     gap: 0.75rem;
 }
@@ -1310,7 +1335,7 @@ table.dataTable > tfoot > tr > * {
     gap: 0.25rem 0.75rem;
     margin: 0.35rem 0 0.9rem;
     color: var(--fb-muted);
-    font-size: 1rem;
+    font-size: var(--fb-text-base);
 }
 
 .fb-person-lifespan {
@@ -1355,14 +1380,14 @@ table.dataTable > tfoot > tr > * {
 
 .fb-person #individual-names .accordion-button {
     gap: 0.75rem;
-    font-size: 0.95rem;
+    font-size: var(--fb-text-base);
     box-shadow: none;
 }
 
 .fb-person #individual-names .accordion-button .label {
     flex: 0 0 7rem;
     color: var(--fb-muted);
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
     font-weight: 600;
 }
 
@@ -1421,12 +1446,12 @@ table.dataTable > tfoot > tr > * {
 
 [dir] .fb-sidebar-title {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: var(--fb-text-base);
 }
 
 .fb-sidebar-body {
     padding: 0.75rem 1rem 1rem;
-    font-size: 0.92rem;
+    font-size: var(--fb-text-md);
 }
 
 /* Family navigator inside the sidebar. */
@@ -1436,7 +1461,7 @@ table.dataTable > tfoot > tr > * {
     caption-side: top;
     padding: 0.75rem 0 0.35rem;
     color: var(--fb-muted);
-    font-size: 0.8rem;
+    font-size: var(--fb-text-sm);
     font-weight: 650;
     text-align: start;
 }
@@ -1458,7 +1483,7 @@ table.dataTable > tfoot > tr > * {
 .fb-sidebar th {
     width: 6.5rem;
     color: var(--fb-muted);
-    font-size: 0.8rem;
+    font-size: var(--fb-text-sm);
     font-weight: 600;
     text-align: start;
 }
@@ -1501,7 +1526,7 @@ table.dataTable > tfoot > tr > * {
 
 [dir] .fb-rel-title {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--fb-text-base);
     font-weight: 600;
 }
 
@@ -1517,13 +1542,13 @@ table.dataTable > tfoot > tr > * {
 
 .fb-rel-event {
     margin: 0.2rem 0 0;
-    font-size: 0.875rem;
+    font-size: var(--fb-text-md);
     color: var(--fb-muted);
 }
 
 [dir] .fb-rel-sub {
     margin: 1rem 0 0.5rem;
-    font-size: 0.8rem;
+    font-size: var(--fb-text-sm);
     font-weight: 600;
     color: var(--fb-muted);
 }
@@ -1577,7 +1602,7 @@ a.fb-rel-person:focus-visible {
 }
 
 .fb-rel-role {
-    font-size: 0.75rem;
+    font-size: var(--fb-text-xs);
     font-weight: 600;
     color: var(--fb-muted);
 }
@@ -1588,7 +1613,7 @@ a.fb-rel-person:focus-visible {
 }
 
 .fb-rel-life {
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
     color: var(--fb-muted);
     font-variant-numeric: tabular-nums;
 }
@@ -1601,7 +1626,7 @@ a.fb-rel-person:focus-visible {
     align-self: flex-start;
     margin-top: 0.3rem;
     padding: 0 0.5rem;
-    font-size: 0.75rem;
+    font-size: var(--fb-text-xs);
     color: var(--fb-muted);
     border: 1px dashed var(--fb-outline-strong);
     border-radius: 999px;
@@ -1620,7 +1645,7 @@ a.fb-rel-person:focus-visible {
 /* the ways to add someone, folded away */
 .fb-rel-add {
     margin-top: 0.75rem;
-    font-size: 0.9rem;
+    font-size: var(--fb-text-md);
 }
 
 .fb-rel-add > summary {
@@ -1645,7 +1670,7 @@ a.fb-rel-person:focus-visible {
     justify-content: center;
     width: 1.4rem;
     height: 1.4rem;
-    font-size: 1rem;
+    font-size: var(--fb-text-base);
     line-height: 1;
     border: 1px solid currentColor;
     border-radius: 999px;
@@ -1686,7 +1711,7 @@ a.fb-rel-person:focus-visible {
  * links show on hover or keyboard focus where there is a mouse. */
 
 .wt-fact-date-age .age {
-    font-size: 0.85rem;
+    font-size: var(--fb-text-md);
     color: var(--fb-muted);
 }
 
@@ -1732,7 +1757,7 @@ a.fb-rel-person:focus-visible {
 .fb-family-tree::after {
     content: "›";
     margin-left: 0.4rem;
-    font-size: 1.2rem;
+    font-size: var(--fb-text-xl);
     line-height: 1;
 }
 
@@ -1755,7 +1780,7 @@ a.fb-rel-person:focus-visible {
 
 [dir] .wt-route-PlaceHierarchyListModule .container > h5 {
     margin: 0 0 1rem;
-    font-size: 0.95rem;
+    font-size: var(--fb-text-base);
     font-weight: 500;
     color: var(--fb-muted);
     text-align: start !important;

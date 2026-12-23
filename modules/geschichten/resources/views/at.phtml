@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * The stories that belong to what a page shows (a person, a family, a place): those it is at
+ * the centre of with picture and opening, the others it comes up in as a line of links.
+ *
+ * @var list<array{url:string,title:string,sub:string,facts:string,short:string,picture:string,caption:string}> $main
+ * @var list<array{url:string,title:string,sub:string,facts:string,short:string,picture:string,caption:string}> $also
+ * @var string                                                                                  $css
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<div class="gs-at">
+    <?php if ($main !== []) : ?>
+        <ul class="gs-at-list">
+            <?php foreach ($main as $story) : ?>
+                <li>
+                    <a class="gs-at-item" href="<?= e($story['url']) ?>">
+                        <?php if ($story['picture'] !== '') : ?>
+                            <img class="gs-at-pic" src="<?= e($story['picture']) ?>" alt="<?= e($story['caption']) ?>"<?= $story['caption'] !== '' ? ' title="' . e($story['caption']) . '"' : '' ?> loading="lazy">
+                        <?php endif ?>
+                        <span class="gs-at-body">
+                            <span class="gs-at-facts"><?= e($story['facts']) ?></span>
+                            <span class="gs-at-title"><?= e($story['title']) ?></span>
+                            <?php if ($story['sub'] !== '') : ?>
+                                <span class="gs-at-sub"><?= e($story['sub']) ?></span>
+                            <?php endif ?>
+                            <?php if ($story['short'] !== '') : ?>
+                                <span class="gs-at-short"><?= e($story['short']) ?></span>
+                            <?php endif ?>
+                        </span>
+                    </a>
+                </li>
+            <?php endforeach ?>
+        </ul>
+    <?php endif ?>
+    <?php if ($also !== []) : ?>
+        <p class="gs-at-also">
+            <span><?= e(I18N::translate('Also appears in')) ?></span>
+            <?php foreach ($also as $i => $story) : ?>
+                <?= $i > 0 ? '·' : '' ?> <a href="<?= e($story['url']) ?>"><?= e($story['title']) ?></a>
+            <?php endforeach ?>
+        </p>
+    <?php endif ?>
+</div>

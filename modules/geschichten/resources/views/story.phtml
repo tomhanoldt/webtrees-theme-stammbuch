@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * One story: one column of text that reads like a chapter of a book, with who is in it, where
+ * it happened and how we know beside it.
+ * resources/js/story.js adds the line of facts under the title and the sign for how we know,
+ * links the chain numbers, sets the captions, draws the map and says which story comes before
+ * and after this one. On paper (the print button) only the story is left: title, where it comes
+ * from, text and pictures, its places, and the titles to read on with.
+ *
+ * @var string                                                        $title
+ * @var array<string,mixed>                                           $story    as Stories::heads() gives it
+ * @var string                                                        $text     the story's text, cleaned by StoryHtml
+ * @var array{src:string,text:string}|null                            $lead     the story's picture, when the text does not show it
+ * @var array<string,list<array{label:string,life:string,url:string}>> $cast     role => people
+ * @var list<array{label:string,href:string}>                         $told     who remembers it
+ * @var list<array{label:string,href:string}>                         $records  what proves it
+ * @var list<array{key:string,word:string,text:string,url:string}>     $terms    the words the text marks and what the lexicon says (text: cleaned by StoryHtml)
+ * @var list<array{name:string,years:string,short:string,url:string}>  $times    the times the story happens in
+ * @var string                                                        $more     the stories to read on with (views/at.phtml, rendered), '' without any
+ * @var string                                                        $indexUrl
+ * @var string                                                        $treeUrl  '' without the Stammbaum module
+ * @var bool                                                          $manager
+ * @var string                                                        $data     JSON for the script, escaped for a script element
+ * @var string                                                        $css
+ * @var list<string>                                                  $js
+ */
+
+$roles = ['haupt' => I18N::translate('At the centre'), 'neben' => I18N::translate('Also there'), 'genannt' => I18N::translate('Mentioned')];
+$state = ['entwurf' => I18N::translate('Draft'), 'veraltet' => I18N::translate('Outdated')][$story['status']] ?? '';
+
+$links = static function (array $sources): string {
+    $out = [];
+    foreach ($sources as $source) {
+        $out[] = $source['href'] !== '' ? '<a href="' . e($source['href']) . '">' . e($source['label']) . '</a>' : e($source['label']);
+    }
+
+    return implode(', ', $out);
+};
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="gs-story" id="gs-story">
+    <header class="gs-story-head">
+        <p class="gs-kicker">
+            <a href="<?= e($indexUrl) ?>" id="gs-up"><?= e(I18N::translate('Stories')) ?></a>
+            <span id="gs-facts"></span>
+            <?php if ($state !== '') : ?>
+                <span class="gs-state"><?= e($state) ?></span>
+            <?php endif ?>
+        </p>
+        <h2 class="gs-story-title"><?= e($story['titel']) ?></h2>
+        <?php if ($story['untertitel'] !== '') : ?>
+            <p class="gs-sub"><?= e($story['untertitel']) ?></p>
+        <?php endif ?>
+        <?php if ($story['herkunft'] !== '') : ?>
+            <p class="gs-origin" id="gs-origin"><?= e($story['herkunft']) ?></p>
+        <?php endif ?>
+        <div class="gs-actions">
+            <?php if ($treeUrl !== '') : ?>
+                <a class="gs-btn" href="<?= e($treeUrl) ?>"><?= e(I18N::translate('Show in the tree')) ?></a>
+            <?php endif ?>
+            <button type="button" class="gs-print" id="gs-print"><?= e(I18N::translate('Print / save as PDF')) ?></button>
+        </div>
+    </header>
+
+    <div class="gs-body">
+        <div class="gs-prose">
+            <section class="gs-chapter" id="gs-text">
+                <?php if ($lead !== null) : ?>
+                    <figure class="gs-lead">
+                        <img src="<?= e($lead['src']) ?>" alt="<?= e($lead['text']) ?>">
+                        <?php if ($lead['text'] !== '') : ?>
+                            <figcaption><?= e($lead['text']) ?></figcaption>
+                        <?php endif ?>
+                    </figure>
+                <?php endif ?>
+                <?= $text ?>
+            </section>
+            <?php /* What the lexicon says about the words the text marks: story.js shows one at its word; on paper they are a list at the story's end. */ ?>
+            <?php if ($terms !== []) : ?>
+                <section class="gs-terms" id="gs-terms" aria-labelledby="gs-terms-title">
+                    <h3 id="gs-terms-title"><?= e(I18N::translate('Words explained')) ?></h3>
+                    <?php foreach ($terms as $term) : ?>
+                        <div class="gs-terms-item" data-term="<?= e($term['key']) ?>">
+                            <strong class="gs-terms-word"><?= e($term['word']) ?></strong>
+                            <div class="gs-terms-text"><?= $term['text'] ?></div>
+                            <a class="gs-terms-more" href="<?= e($term['url']) ?>"><?= e(I18N::translate('In the lexicon')) ?></a>
+                        </div>
+                    <?php endforeach ?>
+                </section>
+            <?php endif ?>
+            <?php /* the story before and the story after, in the order of time among the stories chosen on the index (story.js) */ ?>
+            <nav class="gs-turn" id="gs-turn" aria-label="<?= e(I18N::translate('The stories one after the other')) ?>" hidden></nav>
+            <?php if ($more !== '') : ?>
+                <section class="gs-more" aria-labelledby="gs-more-title">
+                    <h3 id="gs-more-title"><?= e(I18N::translate('Read on')) ?></h3>
+                    <?= $more ?>
+                </section>
+            <?php endif ?>
+            <p class="gs-back"><a href="<?= e($indexUrl) ?>" id="gs-back"><?= e(I18N::translate('To the stories')) ?></a></p>
+        </div>
+
+        <aside class="gs-side">
+            <?php if ($cast !== []) : ?>
+                <section class="gs-box">
+                    <h3><?= e(I18N::translate('Who is in it')) ?></h3>
+                    <?php foreach ($roles as $role => $label) : ?>
+                        <?php if (isset($cast[$role])) : ?>
+                            <p class="gs-role"><?= e($label) ?></p>
+                            <ul class="gs-cast">
+                                <?php foreach ($cast[$role] as $person) : ?>
+                                    <li>
+                                        <?php if ($person['url'] !== '') : ?>
+                                            <a href="<?= e($person['url']) ?>"><?= e($person['label']) ?></a>
+                                        <?php else : ?>
+                                            <?= e($person['label']) ?>
+                                        <?php endif ?>
+                                        <?php if ($person['life'] !== '') : ?>
+                                            <span class="gs-life"><?= e($person['life']) ?></span>
+                                        <?php endif ?>
+                                    </li>
+                                <?php endforeach ?>
+                            </ul>
+                        <?php endif ?>
+                    <?php endforeach ?>
+                </section>
+            <?php endif ?>
+
+            <?php if ($story['orte'] !== []) : ?>
+                <section class="gs-box gs-box-places">
+                    <h3><?= e(I18N::translate('Where it happened')) ?></h3>
+                    <div class="gs-map" id="gs-map" hidden></div>
+                    <ol class="gs-places" id="gs-places">
+                        <?php foreach ($story['orte'] as $i => $place) : ?>
+                            <li>
+                                <span class="gs-pin gs-pin-static" aria-hidden="true"><?= e((string) ($i + 1)) ?></span>
+                                <span class="gs-place">
+                                    <strong><?= e($place['name']) ?></strong><?= $place['jahr'] !== null ? ' <span class="gs-life">' . e((string) $place['jahr']) . '</span>' : '' ?>
+                                    <?php if ($place['text'] !== '') : ?>
+                                        <span class="gs-place-text"><?= e($place['text']) ?></span>
+                                    <?php endif ?>
+                                </span>
+                            </li>
+                        <?php endforeach ?>
+                    </ol>
+                </section>
+            <?php endif ?>
+
+            <?php if ($times !== []) : ?>
+                <section class="gs-box">
+                    <h3><?= e(I18N::translate('In which time')) ?></h3>
+                    <ul class="gs-times">
+                        <?php foreach ($times as $time) : ?>
+                            <li>
+                                <a class="gs-time-link" href="<?= e($time['url']) ?>"<?= $time['short'] !== '' ? ' title="' . e($time['short']) . '"' : '' ?>><?= e($time['name']) ?></a>
+                                <?php if ($time['years'] !== '') : ?>
+                                    <span class="gs-life"><?= e($time['years']) ?></span>
+                                <?php endif ?>
+                            </li>
+                        <?php endforeach ?>
+                    </ul>
+                </section>
+            <?php endif ?>
+
+            <?php if ($told !== [] || $records !== [] || $story['quellen'] !== []) : ?>
+                <section class="gs-box">
+                    <h3><?= e(I18N::translate('How we know')) ?></h3>
+                    <?php if ($told !== []) : ?>
+                        <p class="gs-sources"><span class="gs-role"><?= e(I18N::translate('Told by')) ?></span> <?= $links($told) ?></p>
+                    <?php endif ?>
+                    <?php if ($records !== []) : ?>
+                        <p class="gs-sources"><span class="gs-role"><?= e(I18N::translate('On record')) ?></span> <?= $links($records) ?></p>
+                    <?php endif ?>
+                    <?php if ($story['quellen'] !== []) : ?>
+                        <p class="gs-role"><?= e(I18N::translate('To read more')) ?></p>
+                        <ul class="gs-further">
+                            <?php foreach ($story['quellen'] as $source) : ?>
+                                <li><a href="<?= e($source['url']) ?>" rel="noopener noreferrer"><?= e($source['titel']) ?></a></li>
+                            <?php endforeach ?>
+                        </ul>
+                    <?php endif ?>
+                </section>
+            <?php endif ?>
+
+            <?php if ($manager && $story['stand'] !== '') : ?>
+                <p class="gs-stand"><?= e(I18N::translate('Research state')) ?> <span class="gs-commit"><?= e($story['stand']) ?></span></p>
+            <?php endif ?>
+        </aside>
+    </div>
+</article>
+
+<script id="gs-data" type="application/json"><?= $data ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

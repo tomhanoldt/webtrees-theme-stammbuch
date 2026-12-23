@@ -28,10 +28,6 @@ they are related to you; the tree fills the window and can be saved as a picture
 |---|---|
 | ![People: everyone as cards, search and filter chips, tabs for pictures, news, anniversaries and statistics](docs/screenshots/people.jpg) | ![Tasks: research tasks the family can take on, with the reason each one is suggested to you](docs/screenshots/tasks.jpg) |
 
-| A family book: its map | A chapter |
-|---|---|
-| ![The map of a family book: markers with chapter numbers, places shared by chapters bundled](docs/screenshots/book.jpg) | ![A chapter: title, place and years, a small map of its places, text in a comfortable column](docs/screenshots/book-chapter.jpg) |
-
 ## What you get
 
 The menu has five entries; everything else is a tab of one of them.
@@ -45,7 +41,7 @@ The menu has five entries; everything else is a tab of one of them.
 | `zahlen` | People → Statistics, home page | Statistics to read, not to configure: births per decade, ages, names, occupations, places, proofs. Its block is the home page. |
 | `aufgaben` | Tasks | Research tasks the family can do (a letter to an archive, a photo, a question to a relative), written out, suggested to the members whose lines they belong to; take one over, report back. |
 | `dokumente` | Tasks → Documents | Members upload certificates and photos, several at once, front and back together; each upload is a suggestion with a state the member can follow. |
-| `buch` | Family books | A personal book per member, written elsewhere and imported here: a map with numbered places, a small map per chapter, text set for reading. Each member reads their own. |
+| `geschichten` | Stories | The family's stories, each one scene or question, written elsewhere and imported here: tiles you narrow by line, place, years, person, kind and how we know, a time line, and a page per story that reads like a book chapter. A story can be shown on the family tree (its people stand out, its years are marked), and each person, family and place lists its stories. |
 
 The pages read the tree through webtrees' API, so webtrees' privacy rules apply. What members
 change is a suggestion ("being checked") until an administrator accepts it.
@@ -81,17 +77,17 @@ cp .env.example .env   # set a real WT_PASS before the first start
 make up                # webtrees on http://localhost:8082 with the modules mounted
 make test              # JavaScript (node:test) and PHP tests in throwaway containers
 make i18n-check        # module texts must not clash with webtrees' own translations
-make help              # everything else: import, backup, family books, place data
+make help              # everything else: import, backup, stories, place data
 ```
 
 Logic lives in DOM-free scripts with tests (`graph.js`: layout, physics, kinship; `stats.js`:
-figures; `tasks.js`, `updates.js`, `buch-core.js`); the pages only draw. `docs/architecture.md`
+figures; `tasks.js`, `updates.js`, `stories.js`); the pages only draw. `docs/architecture.md`
 explains how the modules work, `docs/operations.md` how this instance is run and which formats it
-takes in (tasks, uploads, family books, what an import changed).
+takes in (tasks, uploads, stories, what an import changed).
 
 The pictures above come from a test instance with made-up data: `docs/screenshots/demo-family.js`
-makes the family, `demo-gedcom.js` turns it into a GEDCOM, `modules/buch/tests/demo-buch/` is the
-book, `demo-tour.js` plays the tour of the GIF.
+makes the family, `demo-gedcom.js` turns it into a GEDCOM, `modules/geschichten/tests/demo-geschichten/` are the
+stories, `demo-tour.js` plays the tour of the GIF.
 
 ## Translating
 

@@ -229,26 +229,38 @@
   }
 
   /**
-   * The tasks for the signed-in member, open ones only: taken over by them
-   * first, then meant for them (_FOR), then about someone in their lines
-   * (tasks with a _FOR go only to those people); each group important
-   * first. {task, reason: 'taken' | 'for' | 'line', person} - `person` is
-   * whom a 'line' task is about, for "why for you".
+   * Why a task concerns a member: taken over by them ('taken'), meant for them ('for', _FOR), or
+   * about someone in their lines ('line', with that `person`, for "why for you"). A task meant
+   * for others concerns only them. null when it does not. `lines`: linesOfMine().
    */
-  function personal(tasks, { model, me, user }) {
-    const lines = linesOfMine(model, me);
-    const open = tasks.filter(t => !['done', 'failed'].includes(status(t)));
-    const out = { taken: [], for: [], line: [] };
-    for (const t of open) {
-      if (user && t.user === user) out.taken.push({ task: t, reason: 'taken' });
-      else if ((t.for || []).length) { if (me && t.for.includes(me)) out.for.push({ task: t, reason: 'for' }); }
-      else {
-        const person = t.people.find(id => lines.has(id));
-        if (person) out.line.push({ task: t, reason: 'line', person });
-      }
-    }
+  function concern(t, { lines, me, user }) {
+    if (user && t.user === user) return { reason: 'taken' };
+    if ((t.for || []).length) return me && t.for.includes(me) ? { reason: 'for' } : null;
+    const person = t.people.find(id => lines.has(id));
+    return person ? { reason: 'line', person } : null;
+  }
+
+  /**
+   * The few tasks put before the signed-in member, open ones only: what they took over, then
+   * what is meant for them, all of it. When these are fewer than `fill`, free tasks fill up to
+   * that number: the most important first, of equal importance those about their own lines.
+   * {task, reason: 'taken' | 'for' | 'line' | 'free', person}.
+   */
+  function personal(tasks, { model, me, user }, fill = 3) {
+    const who = { lines: linesOfMine(model, me), me, user };
+    const open = tasks.filter(t => !['done', 'failed'].includes(status(t)))
+      .map(t => ({ task: t, ...(concern(t, who) || { reason: (t.for || []).length ? 'others' : 'free' }) }));
     const order = (a, b) => byUrgency(a.task, b.task);
-    return [...out.taken.sort(order), ...out.for.sort(order), ...out.line.sort(order)];
+    const fixed = ['taken', 'for'].flatMap(reason => open.filter(s => s.reason === reason).sort(order));
+    const own = s => (s.reason === 'line' ? 0 : 1);
+    const free = open.filter(s => ['line', 'free'].includes(s.reason) && status(s.task) === 'free')
+      .sort((a, b) => rank(a.task) - rank(b.task) || own(a) - own(b) || order(a, b));
+    return [...fixed, ...free.slice(0, Math.max(0, fill - fixed.length))];
+  }
+
+  /** Tasks under what there is to do: [{kind, tasks}] in the fixed order of the kinds, each the most important first. */
+  function byKind(tasks) {
+    return [...KINDS, 'other'].map(kind => ({ kind, tasks: tasks.filter(t => kindOf(t) === kind).sort(byUrgency) })).filter(g => g.tasks.length);
   }
 
   /* ---------- filter ---------- */
@@ -268,5 +280,5 @@
     return true;
   }
 
-  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, outcome, tally, lines, lineOf, matches, linesOfMine, personal };
+  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, byKind, outcome, tally, lines, lineOf, matches, concern, linesOfMine, personal };
 });

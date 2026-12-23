@@ -39,6 +39,50 @@
 
   const SPOUSE_WEIGHT = 0.95;
 
+  /* ---------- a person's details, fetched when someone looks ---------- */
+
+  /**
+   * Keeps what `fetcher(id)` brings, so each thing is fetched once. get(id) is a promise of it:
+   * asked again while the first asking is under way, it is the same promise. A failure is not
+   * kept: the next asking tries again. has(id) and peek(id): what has arrived.
+   */
+  function once(fetcher) {
+    const there = new Map(), waiting = new Map();
+    return {
+      has: id => there.has(id),
+      peek: id => there.get(id),
+      get(id) {
+        if (there.has(id)) return Promise.resolve(there.get(id));
+        if (!waiting.has(id)) {
+          // (through a promise, so a fetcher that throws is a failure too, not an error here)
+          waiting.set(id, Promise.resolve().then(() => fetcher(id)).then(
+            value => { there.set(id, value); waiting.delete(id); return value; },
+            error => { waiting.delete(id); throw error; }));
+        }
+        return waiting.get(id);
+      },
+    };
+  }
+
+  // Whether a person's notes, events and pictures are there (the map itself starts without them).
+  const detailed = person => Boolean(person && person.detailed);
+
+  /**
+   * Puts fetched details ({person, families, sources}) into the model: the person's notes,
+   * events and pictures, the events of the families they are a partner in, and the names of the
+   * sources these cite. The model's own objects are filled, so everything that holds them sees it.
+   */
+  function addDetails(model, details) {
+    const person = model.people.get(details.person?.id);
+    if (!person) return;
+    Object.assign(person, details.person, { detailed: true });
+    Object.assign(model.sources, details.sources || {});
+    for (const family of details.families || []) {
+      const mine = model.families.get(family.id);
+      if (mine) Object.assign(mine, family);
+    }
+  }
+
   /* ---------- model ---------- */
 
   function buildModel(raw) {
@@ -189,9 +233,11 @@
    *   siblings   the brothers and sisters (half ones too) of the anchor and of each ancestor join
    *              the direct line, without their own families
    *   surround   everyone else is on the map as well, faint
+   * `also`: people who are on the map whatever the switches say (a story's: storyKeep()).
    */
-  function scope(model, rootId, { siblings, surround }) {
+  function scope(model, rootId, { siblings, surround, also }) {
     const shown = directLine(model, rootId);
+    for (const id of also || []) if (model.people.has(id)) shown.add(id);
     if (siblings) {
       const kin = lineage(model, rootId);
       for (const id of [...shown]) {
@@ -315,9 +361,11 @@
 
   // The page's address for an anchor and a view ('tree' or 'lens'), from the
   // route with __XREF__; works for webtrees' pretty URLs and for ?route=.
-  function chartUrl(template, xref, view, base) {
+  // `story`: the key of the story shown on the map, if one is.
+  function chartUrl(template, xref, view, base, story) {
     const u = new URL(template.replace('__XREF__', encodeURIComponent(xref)), base);
     u.searchParams.set('ansicht', view === 'lens' ? 'lupe' : 'baum');
+    if (story) u.searchParams.set('geschichte', story);
     return u.pathname + u.search;
   }
 
@@ -329,6 +377,19 @@
   const plainX = { x: v => v, inv: v => v };
   function flatView(p, cam, zoom, w, h, xs = plainX) {
     return { x: w / 2 + (xs.x(p.x) - xs.x(cam.x)) * zoom, y: h / 2 + (p.y - cam.y) * zoom, k: zoom };
+  }
+
+  /**
+   * The camera of the tree view that shows all `points` (world positions of people): the
+   * middle of them, and the zoom at which they fill `fill` of the window (cards included),
+   * between `min` and `max`. null without points.
+   */
+  function frame(points, w, h, { cardW, cardH, min, max, fill = 0.8, xs = plainX }) {
+    if (!points.length) return null;
+    const sx = points.map(p => xs.x(p.x)), ys = points.map(p => p.y);
+    const left = Math.min(...sx), right = Math.max(...sx), top = Math.min(...ys), bottom = Math.max(...ys);
+    const zoom = Math.min(w * fill / (right - left + cardW), h * fill / (bottom - top + cardH));
+    return { x: xs.inv((left + right) / 2), y: (top + bottom) / 2, zoom: clamp(zoom, min, max) };
   }
 
   // Camera after zooming from `from` to `to` so the point under `pointer`
@@ -1031,11 +1092,17 @@
    * than `minGap` pixels are left out, decades first, then the fifties;
    * a column whose year does not rise is skipped.
    */
-  function timeRuler(points, { minGap = 7 } = {}) {
+  // the columns from left to right, without those whose year does not rise
+  function rising(points) {
     const pts = [];
     for (const p of [...points].sort((a, b) => a.x - b.x)) {
       if (!pts.length || (p.year > pts[pts.length - 1].year && p.x > pts[pts.length - 1].x)) pts.push(p);
     }
+    return pts;
+  }
+
+  function timeRuler(points, { minGap = 7 } = {}) {
+    const pts = rising(points);
     const ticks = [];
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], b = pts[i + 1];
@@ -1049,6 +1116,81 @@
       }
     }
     return ticks;
+  }
+
+  /**
+   * Where a year lies along the time ruler (the same stretches as timeRuler): for the band that
+   * marks a story's years. Before the first and after the last column the nearest stretch goes
+   * on. null when there are not two columns to measure between.
+   */
+  function yearX(points, year) {
+    const pts = rising(points);
+    if (pts.length < 2) return null;
+    let i = pts.findIndex((p, n) => n + 1 < pts.length && year < pts[n + 1].year);
+    if (i < 0) i = pts.length - 2;
+    const a = pts[i], b = pts[i + 1];
+    return a.x + (year - a.year) * (b.x - a.x) / (b.year - a.year);
+  }
+
+  /* ---------- stories on the map ---------- */
+
+  /**
+   * The stories (heads of geschichten.json, docs/operations.md "Geschichten") by whom and what
+   * they are about: `byPerson` id => [{story, rolle}], `byLink` "parent>child" or
+   * "husband=wife" (as the stories write them) => [story], `main(id)` how many stories
+   * someone is the main person of.
+   */
+  function storyIndex(stories) {
+    const byPerson = new Map(), byLink = new Map();
+    const add = (map, key, value) => { if (!map.has(key)) map.set(key, []); map.get(key).push(value); };
+    for (const story of stories || []) {
+      for (const p of story.personen || []) add(byPerson, p.id, { story, rolle: p.rolle });
+      for (const link of story.kanten || []) add(byLink, link, story);
+    }
+    return { byPerson, byLink, main: id => (byPerson.get(id) || []).filter(e => e.rolle === 'haupt').length };
+  }
+
+  /**
+   * Who a story needs on the map of an anchor: its people, the ends of its links, and for each
+   * of them the way from the anchor (relationship()), so they do not stand apart. Empty without
+   * a story.
+   */
+  function storyKeep(model, rootId, story) {
+    const keep = new Set();
+    if (!story) return keep;
+    const named = [...(story.personen || []).map(p => p.id), ...(story.kanten || []).flatMap(link => link.split(/[>=]/))];
+    for (const id of new Set(named)) {
+      if (!model.people.has(id)) continue;
+      keep.add(id);
+      for (const step of relationship(model, rootId, id)?.path || []) keep.add(step);
+    }
+    return keep;
+  }
+
+  // The stories to read on with after `story` (its `verwandt`, in that order): those among `stories`, `limit` at most.
+  function storyRelated(stories, story, limit) {
+    const byKey = new Map((stories || []).map(s => [s.schluessel, s]));
+    return (story?.verwandt || []).map(key => byKey.get(key)).filter(s => s && s !== story).slice(0, limit);
+  }
+
+  /**
+   * How one story shades the map: 'full', 'half' or 'pale'. People: the main ones full, those
+   * beside them half, everyone else pale. Links: full when the story names them, half between
+   * two of its people, pale otherwise. `people`: whom the camera frames (the main people and
+   * those beside them; a story without either: whoever it names).
+   */
+  function storyShade(story) {
+    const role = new Map((story.personen || []).map(p => [p.id, p.rolle]));
+    const links = new Set(story.kanten || []);
+    const part = id => role.get(id) === 'haupt' || role.get(id) === 'neben';
+    const between = (named, a, b) => (named ? 'full' : part(a) && part(b) ? 'half' : 'pale');
+    const central = [...role.keys()].filter(part);
+    return {
+      person: id => (role.get(id) === 'haupt' ? 'full' : role.get(id) === 'neben' ? 'half' : 'pale'),
+      child: (parent, child) => between(links.has(`${parent}>${child}`), parent, child),
+      couple: (a, b) => between(links.has(`${a}=${b}`) || links.has(`${b}=${a}`), a, b),
+      people: central.length ? central : [...role.keys()],
+    };
   }
 
   /**
@@ -1146,7 +1288,8 @@
 
   return {
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
-    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    once, detailed, addDetails,
+    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });

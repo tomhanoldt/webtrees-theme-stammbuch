@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * The lexicon: the words the stories use and a reader may not know, in the order of the
+ * alphabet, each with what it means, where that comes from and the stories it comes up in.
+ * resources/js/lexicon.js narrows the list while you type; without it the page is the whole list.
+ *
+ * @var string $title
+ * @var string $tabs  views/tabs.phtml, rendered
+ * @var list<array{key:string,word:string,variants:list<string>,text:string,times:list<array{name:string,url:string}>,region:string,sources:list<array{titel:string,url:string}>,stories:list<array{title:string,url:string}>}> $words text: cleaned by StoryHtml
+ * @var string       $json what the search goes by, escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+// the words under their first letter (an umlaut under its vowel)
+$letters = [];
+foreach ($words as $word) {
+    $first = mb_strtoupper(mb_substr(strtr($word['word'], ["\u{00C4}" => 'A', "\u{00E4}" => 'a', "\u{00D6}" => 'O', "\u{00F6}" => 'o', "\u{00DC}" => 'U', "\u{00FC}" => 'u']), 0, 1));
+    $letters[$first][] = $word;
+}
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="gs gs-lexicon" id="gs-lexicon">
+    <header class="gs-head">
+        <h2 class="gs-title"><?= e($title) ?></h2>
+        <?= $tabs ?>
+    </header>
+    <div class="gs-lead">
+        <p class="gs-count" id="gs-word-count" aria-live="polite"></p>
+    </div>
+
+    <?php if ($words === []) : ?>
+        <p class="gs-empty"><?= e(I18N::translate('The lexicon has no words yet.')) ?></p>
+    <?php else : ?>
+        <div class="gs-filters">
+            <input type="search" class="gs-input gs-word-search" id="gs-word-search" autocomplete="off" spellcheck="false"
+                placeholder="<?= e(I18N::translate('Which word?')) ?>" aria-label="<?= e(I18N::translate('Search the lexicon')) ?>">
+        </div>
+        <p class="gs-empty" id="gs-word-none" hidden><?= e(I18N::translate('No word fits.')) ?></p>
+
+        <?php foreach ($letters as $letter => $group) : ?>
+            <section class="gs-letter" aria-labelledby="gs-letter-<?= e((string) $letter) ?>">
+                <h3 class="gs-letter-head" id="gs-letter-<?= e((string) $letter) ?>"><?= e((string) $letter) ?></h3>
+                <?php foreach ($group as $word) : ?>
+                    <article class="gs-word" id="lx-<?= e($word['key']) ?>" data-word="<?= e($word['key']) ?>">
+                        <h4 class="gs-word-name"><?= e($word['word']) ?></h4>
+                        <?php if ($word['variants'] !== []) : ?>
+                            <p class="gs-word-also"><?= e(I18N::translate('also: %s', implode(', ', $word['variants']))) ?></p>
+                        <?php endif ?>
+                        <div class="gs-word-text"><?= $word['text'] ?></div>
+                        <?php if ($word['times'] !== [] || $word['region'] !== '') : ?>
+                            <p class="gs-word-when">
+                                <?php foreach ($word['times'] as $time) : ?>
+                                    <a class="gs-time-link" href="<?= e($time['url']) ?>"><?= e($time['name']) ?></a>
+                                <?php endforeach ?>
+                                <?php if ($word['region'] !== '') : ?>
+                                    <span><?= e($word['region']) ?></span>
+                                <?php endif ?>
+                            </p>
+                        <?php endif ?>
+                        <?php if ($word['stories'] !== []) : ?>
+                            <p class="gs-word-more">
+                                <span><?= e(I18N::translate('Comes up in')) ?></span>
+                                <?php foreach ($word['stories'] as $i => $story) : ?>
+                                    <?= $i > 0 ? '·' : '' ?> <a href="<?= e($story['url']) ?>"><?= e($story['title']) ?></a>
+                                <?php endforeach ?>
+                            </p>
+                        <?php endif ?>
+                        <?php if ($word['sources'] !== []) : ?>
+                            <p class="gs-word-more">
+                                <span><?= e(I18N::translate('Sources')) ?></span>
+                                <?php foreach ($word['sources'] as $i => $source) : ?>
+                                    <?= $i > 0 ? '·' : '' ?> <a href="<?= e($source['url']) ?>" rel="noopener noreferrer"><?= e($source['titel']) ?></a>
+                                <?php endforeach ?>
+                            </p>
+                        <?php endif ?>
+                    </article>
+                <?php endforeach ?>
+            </section>
+        <?php endforeach ?>
+    <?php endif ?>
+</article>
+
+<script id="gs-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

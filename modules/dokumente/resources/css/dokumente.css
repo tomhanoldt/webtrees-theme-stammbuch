@@ -51,7 +51,7 @@
   font-weight: 700; line-height: 1.15; letter-spacing: -.02em; color: var(--fb-text, #1c2330);
 }
 .dk .dk-lead { max-width: 44rem; margin: 0 0 20px; color: var(--dk-muted); }
-.dk .dk-h { margin: 0 0 12px; font-family: inherit; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; color: var(--dk-text); }
+.dk .dk-h { margin: 0 0 12px; font-family: inherit; font-size: var(--fb-text-lg, 1.125rem); font-weight: 600; letter-spacing: -.01em; color: var(--dk-text); }
 .dk-task { margin: 0 0 16px; padding: 10px 14px; font-weight: 600; color: var(--dk-accent); background: var(--dk-soft); border-radius: var(--dk-radius-sm); }
 .dk-task[hidden] { display: none; }
 
@@ -64,7 +64,7 @@
 .dk-drop.is-over { border-color: var(--dk-accent); background: var(--dk-soft); }
 .dk-drop-text { margin: 0; color: var(--dk-muted); }
 .dk-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.dk-hint { margin: 0; font-size: .85rem; color: var(--dk-muted); }
+.dk-hint { margin: 0; font-size: var(--fb-text-md, .875rem); color: var(--dk-muted); }
 @media (hover: none) { .dk-drop-text { display: none; } }
 
 .dk .dk-btn {
@@ -98,16 +98,16 @@
   display: flex; align-items: center; justify-content: center; width: 104px; height: 104px; object-fit: cover;
   font-weight: 700; color: var(--dk-muted); background: var(--dk-surface-2); border-radius: var(--dk-radius-sm);
 }
-.dk-thumb figcaption { margin-top: 4px; font-size: .75rem; color: var(--dk-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-thumb figcaption { margin-top: 4px; font-size: var(--fb-text-xs, .75rem); color: var(--dk-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk .dk-x {
-  position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; padding: 0; font-size: 1rem; line-height: 1;
+  position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; padding: 0; font-size: var(--fb-text-base, 1rem); line-height: 1;
   color: var(--dk-text); background: var(--dk-surface); border: 1px solid var(--dk-line); border-radius: 999px; cursor: pointer;
 }
 .dk-doc-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .dk-doc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.dk-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--dk-tap); font-size: .9rem; }
+.dk-check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--dk-tap); font-size: var(--fb-text-md, .875rem); }
 .dk-check input { width: 20px; height: 20px; }
-.dk .dk-link { min-height: var(--dk-tap); padding: 0; font: inherit; font-size: .9rem; color: var(--dk-accent); background: none; border: 0; cursor: pointer; }
+.dk .dk-link { min-height: var(--dk-tap); padding: 0; font: inherit; font-size: var(--fb-text-md, .875rem); color: var(--dk-accent); background: none; border: 0; cursor: pointer; }
 .dk .dk-input {
   width: 100%; min-height: var(--dk-tap); padding: 0 12px; font: inherit; color: var(--dk-text);
   background: var(--dk-surface); border: 1px solid var(--dk-line-strong); border-radius: var(--dk-radius-sm);
@@ -117,8 +117,8 @@
 /* the people picker */
 .dk-people { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .dk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.dk-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; font-size: .9rem; background: var(--dk-soft); border-radius: 999px; }
-.dk-chip button { width: 32px; height: 32px; padding: 0; font-size: 1rem; color: var(--dk-text); background: none; border: 0; border-radius: 999px; cursor: pointer; }
+.dk-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; font-size: var(--fb-text-md, .875rem); background: var(--dk-soft); border-radius: 999px; }
+.dk-chip button { width: 32px; height: 32px; padding: 0; font-size: var(--fb-text-base, 1rem); color: var(--dk-text); background: none; border: 0; border-radius: 999px; cursor: pointer; }
 .dk .dk-suggest {
   margin: 0; padding: 4px; list-style: none; background: var(--dk-surface);
   border: 1px solid var(--dk-line); border-radius: var(--dk-radius-sm); box-shadow: var(--dk-shadow);
@@ -130,23 +130,23 @@
 }
 .dk-suggest button:hover, .dk-suggest button:focus-visible { background: var(--dk-soft); }
 .dk-suggest button.is-mine { font-weight: 600; }
-.dk-life { color: var(--dk-muted); font-size: .85rem; font-weight: 400; }
+.dk-life { color: var(--dk-muted); font-size: var(--fb-text-md, .875rem); font-weight: 400; }
 
 .dk-progress { width: 100%; height: 8px; accent-color: var(--dk-accent); }
 .dk-ok { margin: 0; font-weight: 600; color: var(--dk-accent); }
 .dk-error { margin: 0; font-weight: 600; color: var(--dk-danger); }
-.dk-meta { margin: 0; font-size: .9rem; color: var(--dk-muted); }
+.dk-meta { margin: 0; font-size: var(--fb-text-md, .875rem); color: var(--dk-muted); }
 
 /* my documents */
 .dk .dk-mine-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dk-up { display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: var(--dk-surface); border: 1px solid var(--dk-line); border-radius: var(--dk-radius); }
 .dk-up-pic { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: var(--dk-radius-sm); }
-.dk-up-pic.dk-file { width: 56px; height: 56px; font-size: .75rem; }
+.dk-up-pic.dk-file { width: 56px; height: 56px; font-size: var(--fb-text-xs, .75rem); }
 .dk-up-body { min-width: 0; }
 .dk .dk-up-body > * { margin: 0; }
 .dk .dk-up-body > .dk-state { margin-top: 4px; }
 .dk-up-title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dk-state { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; padding: 1px 10px; font-size: .8rem; font-weight: 600; border-radius: 999px; color: var(--dk-muted); background: var(--dk-surface-2); }
+.dk-state { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; padding: 1px 10px; font-size: var(--fb-text-sm, .8125rem); font-weight: 600; border-radius: 999px; color: var(--dk-muted); background: var(--dk-surface-2); }
 .dk-state-entered { color: var(--dk-accent); background: var(--dk-soft); }
 .dk-state-question { color: var(--dk-danger); background: var(--dk-surface-2); }
 .dk-state a { color: inherit; }

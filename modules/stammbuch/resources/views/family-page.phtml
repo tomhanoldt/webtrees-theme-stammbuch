@@ -9,11 +9,13 @@ use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Module\ModuleChartInterface;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Services\ModuleService;
+use Geschichten\GeschichtenModule;
 use Illuminate\Support\Collection;
 
 /**
  * The family page: the couple and the children as tiles (like the person
- * page's families), a way into the Stammbaum, then the family's facts.
+ * page's families), a way into the Stammbaum, the family's stories (when the
+ * Geschichten module has some), then the family's facts.
  * Replaces webtrees' small pedigree chart while Stammbuch is the theme.
  *
  * @var bool                 $can_upload_media
@@ -44,6 +46,9 @@ $chart  = Registry::container()->get(ModuleService::class)->findByName('_stammba
 $anchor = $record->husband() ?? $record->wife();
 $treeUrl = $chart instanceof ModuleChartInterface && $anchor instanceof Individual ? $chart->chartUrl($anchor) : '';
 
+$geschichten = Registry::container()->get(ModuleService::class)->findByName('_geschichten_');
+$stories     = $geschichten instanceof GeschichtenModule ? $geschichten->atFamily($record) : '';
+
 ?>
 
 <?= view('family-page-pending', ['record' => $record]) ?>
@@ -72,6 +77,13 @@ $treeUrl = $chart instanceof ModuleChartInterface && $anchor instanceof Individu
             </div>
         </div>
     </section>
+
+    <?php if ($stories !== '') : ?>
+        <section class="card wt-stack-section fb-family-card">
+            <h3 class="card-header wt-stack-title"><?= e(I18N::translate('Stories')) ?></h3>
+            <div class="card-body"><?= $stories ?></div>
+        </section>
+    <?php endif ?>
 
     <section class="card wt-stack-section fb-family-card">
         <h3 class="card-header wt-stack-title"><?= I18N::translate('Facts and events') ?></h3>

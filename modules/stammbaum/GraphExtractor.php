@@ -15,12 +15,15 @@ use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Services\UserService;
 use Fisharebest\Webtrees\Tree;
+use Illuminate\Support\Collection;
 
 use function array_filter;
+use function array_map;
 use function array_unique;
 use function array_values;
 use function ctype_digit;
 use function html_entity_decode;
+use function is_array;
 use function preg_match;
 use function preg_match_all;
 use function sprintf;
@@ -49,13 +52,56 @@ final class GraphExtractor
     }
 
     /**
-     * The tree as accepted: the family's pending edits are suggestions the
-     * research repo checks first (docs/operations.md), so they are left out
-     * here and only flagged, per person and for the signed-in user.
+     * The family as the Stammbaum's map needs it to draw, list and search: everyone with name,
+     * dates, occupation, how well they are sourced and how they are tied into the family. What
+     * only shows when someone looks at one person (notes, events with their notes and sources,
+     * pictures) is not read at all: details() brings it for that person.
      *
-     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>, pending: array{xrefs: list<string>, mine: list<array{xref: string, time: string}>}}
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: array<string,mixed>}
      */
-    public function extract(): array
+    public function chart(): array
+    {
+        return $this->read(false);
+    }
+
+    /**
+     * The family for the pages that count and list (statistics, people, anniversaries): chart()
+     * and what happened to everyone, their events with place, date, sources and pictures. The
+     * notes written at people and events are not read: they are most of what is on record
+     * (three of four megabytes on 2026-12-22), and only one person's panel shows them.
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: array<string,mixed>, sources: array<string,string>, media: array<string,mixed>}
+     */
+    public function facts(): array
+    {
+        return $this->read(true) + ['sources' => $this->sources, 'media' => $this->media];
+    }
+
+    /**
+     * Everything on record about one person, notes included, their events in order of time (it
+     * is read as a life story), with the families they are a partner in (their marriages are
+     * part of that story) and the names of the sources and the pictures these name. A person the
+     * member may not see comes as everywhere: name and place in the family, nothing else.
+     *
+     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>}
+     */
+    public function details(Individual $individual): array
+    {
+        $person   = $this->person($individual, true, true);
+        $families = $individual->canShow()
+            ? $individual->spouseFamilies()->filter(static fn (Family $f): bool => $f->canShow())->map(fn (Family $f): array => $this->family($f, true, true))->values()->all()
+            : [];
+
+        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'media' => $this->media];
+    }
+
+    /**
+     * Everyone and every family the member may see, with or without their events (`$events`),
+     * never with notes, and the changes that wait to be checked.
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: array<string,mixed>}
+     */
+    private function read(bool $events): array
     {
         $pending = DB::table('change')
             ->where('gedcom_id', '=', $this->tree->id())
@@ -63,22 +109,20 @@ final class GraphExtractor
             ->orderBy('change_id')
             ->get(['xref', 'user_id', 'change_time']);
 
-        $people = DB::table('individuals')
-            ->where('i_file', '=', $this->tree->id())
-            ->get()
+        [$individuals, $unions] = $this->rows($events);
+
+        $people = $individuals
             ->map(fn (object $row): Individual => Registry::individualFactory()->new($row->i_id, $row->i_gedcom, null, $this->tree))
             ->sortBy(static fn (Individual $i): string => $i->xref(), SORT_NATURAL)
-            ->map(fn (Individual $i): array => $this->person($i))
+            ->map(fn (Individual $i): array => $this->person($i, $events, false))
             ->values()
             ->all();
 
-        $families = DB::table('families')
-            ->where('f_file', '=', $this->tree->id())
-            ->get()
+        $families = $unions
             ->map(fn (object $row): Family => Registry::familyFactory()->new($row->f_id, $row->f_gedcom, null, $this->tree))
             ->filter(static fn (Family $f): bool => $f->canShow())
             ->sortBy(static fn (Family $f): string => $f->xref(), SORT_NATURAL)
-            ->map(fn (Family $f): array => $this->family($f))
+            ->map(fn (Family $f): array => $this->family($f, $events, false))
             ->values()
             ->all();
 
@@ -91,9 +135,64 @@ final class GraphExtractor
         return [
             'people'   => $people,
             'families' => $families,
-            'sources'  => $this->sources,
-            'media'    => $this->media,
             'pending'  => ['xrefs' => $pending->pluck('xref')->unique()->values()->all(), 'mine' => $mine],
+        ];
+    }
+
+    /**
+     * Who is whose child and partner, and nothing else: for a page that only has to know who
+     * belongs to whom (whose stories are "mine"). Read as chart() reads it, so the same people
+     * and families are there; without names, dates, events and notes it takes a fraction of the
+     * time.
+     *
+     * @return array{people: list<array{id:string,famc:string,status:string,fams:list<string>}>, families: list<array{id:string,husband:string,wife:string,children:list<string>}>}
+     */
+    public function skeleton(): array
+    {
+        [$individuals, $unions] = $this->rows(false);
+
+        $people = $individuals
+            ->map(fn (object $row): Individual => Registry::individualFactory()->new($row->i_id, $row->i_gedcom, null, $this->tree))
+            ->map(fn (Individual $i): array => ['id' => $i->xref()] + $this->links($i))
+            ->values()
+            ->all();
+
+        $families = $unions
+            ->map(fn (object $row): Family => Registry::familyFactory()->new($row->f_id, $row->f_gedcom, null, $this->tree))
+            ->filter(static fn (Family $f): bool => $f->canShow())
+            ->map(static fn (Family $f): array => [
+                'id'       => $f->xref(),
+                'husband'  => $f->husband()?->xref() ?? '',
+                'wife'     => $f->wife()?->xref() ?? '',
+                'children' => $f->children()->map(static fn (Individual $i): string => $i->xref())->values()->all(),
+            ])
+            ->values()
+            ->all();
+
+        return ['people' => $people, 'families' => $families];
+    }
+
+    /**
+     * The family as an outline, from what chart() read: who is who and whose child, with the
+     * years of a life. For pages that only name people and follow how they are related (tasks,
+     * documents): without events, notes, sources and pictures it is a fraction of the size, and
+     * a page does not carry what it does not show.
+     *
+     * @param array{people: list<array<string,mixed>>, families: list<array<string,mixed>>} $graph
+     *
+     * @return array{people: list<array<string,mixed>>, families: list<array<string,mixed>>}
+     */
+    public static function outline(array $graph): array
+    {
+        $year = static fn (mixed $when): array|null => is_array($when) && isset($when['year']) ? ['year' => $when['year']] : null;
+
+        return [
+            'people'   => array_map(static fn (array $p): array => [
+                'id' => $p['id'], 'label' => $p['label'], 'surname' => $p['surname'] ?? '', 'aka' => $p['aka'] ?? [], 'sex' => $p['sex'] ?? 'U', 'private' => $p['private'] ?? false,
+                'famc' => $p['famc'] ?? '', 'status' => $p['status'] ?? '', 'fams' => $p['fams'] ?? [], 'refn' => $p['refn'] ?? [],
+                'birth' => $year($p['birth'] ?? null), 'death' => $year($p['death'] ?? null),
+            ], $graph['people']),
+            'families' => array_map(static fn (array $f): array => ['id' => $f['id'], 'husband' => $f['husband'], 'wife' => $f['wife'], 'children' => $f['children']], $graph['families']),
         ];
     }
 
@@ -192,7 +291,69 @@ final class GraphExtractor
     /**
      * @return array<string,mixed>
      */
-    private function person(Individual $individual): array
+    /**
+     * Every person and every family of the tree, as the rows of the database.
+     *
+     * webtrees looks a record up one at a time whenever a person is asked for their families, a
+     * family for its people, a fact for its source: hundreds of queries for one page. Handing it
+     * the rows that are read here anyway puts them where it looks first (its cache for this
+     * request), so those lookups find them. A lookup would have read the very same row, so what
+     * is found does not change. With `$events` the pictures are handed over too (events name them).
+     *
+     * @return array{0: Collection<int,object>, 1: Collection<int,object>}
+     */
+    private function rows(bool $events): array
+    {
+        $tree     = $this->tree;
+        $people   = DB::table('individuals')->where('i_file', '=', $tree->id())->get();
+        $families = DB::table('families')->where('f_file', '=', $tree->id())->get();
+        foreach ($people as $row) {
+            Registry::individualFactory()->make($row->i_id, $tree, $row->i_gedcom);
+        }
+        foreach ($families as $row) {
+            Registry::familyFactory()->make($row->f_id, $tree, $row->f_gedcom);
+        }
+        foreach (DB::table('sources')->where('s_file', '=', $tree->id())->get(['s_id', 's_gedcom']) as $row) {
+            Registry::sourceFactory()->make($row->s_id, $tree, $row->s_gedcom);
+        }
+        if ($events) {
+            foreach (DB::table('media')->where('m_file', '=', $tree->id())->get(['m_id', 'm_gedcom']) as $row) {
+                Registry::mediaFactory()->make($row->m_id, $tree, $row->m_gedcom);
+            }
+        }
+
+        return [$people, $families];
+    }
+
+    /**
+     * How a person is tied into the family: the family they are a child of (the first one, the
+     * one the chart follows, with how sure that is) and the families they are a partner in.
+     *
+     * @return array{famc:string,status:string,fams:list<string>}
+     */
+    private function links(Individual $individual): array
+    {
+        $links = ['famc' => '', 'status' => '', 'fams' => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all()];
+        foreach ($individual->facts(['FAMC']) as $fact) {
+            $family = $fact->target();
+            if ($family instanceof Family) {
+                $links['famc']   = $family->xref();
+                $links['status'] = strtoupper($fact->attribute('STAT'));
+                break;
+            }
+        }
+
+        return $links;
+    }
+
+    /**
+     * One person: what the map draws, lists and searches; with `$events` what happened to them
+     * and their pictures; with `$notes` the notes at them and at their events, and the events in
+     * order of time, as a life story needs them (putting them in order costs a fifth of reading
+     * everyone, and the pages that count and list do not care). What is not asked for is not
+     * read, and its keys are not there.
+     */
+    private function person(Individual $individual, bool $events, bool $notes): array
     {
         $names   = $individual->getAllNames();
         $primary = $names[$individual->getPrimaryName()] ?? ['full' => '', 'surname' => '', 'givn' => ''];
@@ -210,26 +371,14 @@ final class GraphExtractor
             'birth'   => null,
             'death'   => null,
             'occupation' => '',
-            'notes'      => [],
-            'events'     => [],
-            'media'      => [],
+            ...($notes ? ['notes' => []] : []),
+            ...($events ? ['events' => [], 'media' => []] : []),
             'citations'  => [],
-            'famc'       => '',
-            'status'     => '',
-            'fams'       => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all(),
+            ...$this->links($individual),
             'url'        => $individual->url(),
             // the research repo's markers (e.g. WIDERLEGT, HILFSPERSON: not a person of the lines)
             'refn'       => $individual->facts(['REFN'])->map(static fn (Fact $f): string => trim($f->value()))->values()->all(),
         ];
-
-        foreach ($individual->facts(['FAMC']) as $fact) {
-            $family = $fact->target();
-            if ($family instanceof Family) {
-                $person['famc']   = $family->xref();
-                $person['status'] = strtoupper($fact->attribute('STAT'));
-                break; // the first parent family is the one the chart follows
-            }
-        }
 
         if (!$individual->canShow()) {
             return $person;
@@ -251,28 +400,6 @@ final class GraphExtractor
         }
         $person['occupation'] = implode('; ', array_filter($jobs));
 
-        foreach ($individual->facts(['NOTE']) as $fact) {
-            $note = $this->noteText($fact);
-            if ($note !== '') {
-                $person['notes'][] = $note;
-            }
-        }
-
-        foreach ($individual->facts([], true) as $fact) {
-            if (!$this->isEvent($fact)) {
-                continue;
-            }
-            // tags look like INDI:BIRT; the plain tag is what the label needs
-            $person['events'][] = $this->event($fact);
-        }
-
-        foreach ($individual->facts(['OBJE']) as $fact) {
-            $xref = $this->mediaRef($fact->value());
-            if ($xref !== null) {
-                $person['media'][] = $xref;
-            }
-        }
-
         foreach ($individual->facts(['SOUR']) as $fact) {
             $source = $fact->target();
             if ($source === null || !$source->canShow()) {
@@ -286,13 +413,40 @@ final class GraphExtractor
             ];
         }
 
+        if (!$events) {
+            return $person;
+        }
+
+        foreach ($notes ? $individual->facts(['NOTE']) : [] as $fact) {
+            $note = $this->noteText($fact);
+            if ($note !== '') {
+                $person['notes'][] = $note;
+            }
+        }
+
+        foreach ($individual->facts([], $notes) as $fact) {
+            if (!$this->isEvent($fact)) {
+                continue;
+            }
+            // tags look like INDI:BIRT; the plain tag is what the label needs
+            $person['events'][] = $this->event($fact, $notes);
+        }
+
+        foreach ($individual->facts(['OBJE']) as $fact) {
+            $xref = $this->mediaRef($fact->value());
+            if ($xref !== null) {
+                $person['media'][] = $xref;
+            }
+        }
+
         return $person;
     }
 
     /**
      * @return array<string,mixed>
      */
-    private function family(Family $family): array
+    /** One family; with `$events` what happened to it (part of its partners' life stories), with `$notes` their notes too, in order of time. */
+    private function family(Family $family, bool $events, bool $notes): array
     {
         return [
             'id'       => $family->xref(),
@@ -300,12 +454,13 @@ final class GraphExtractor
             'wife'     => $family->wife()?->xref() ?? '',
             'children' => $family->children()->map(static fn (Individual $i): string => $i->xref())->values()->all(),
             'marriage' => $this->when($family->getMarriageDate(), $family->getMarriagePlace()->gedcomName()),
-            'events'   => $family->facts([], true)
+        ] + ($events ? [
+            'events' => $family->facts([], $notes)
                 ->filter(fn (Fact $f): bool => $this->isEvent($f))
-                ->map(fn (Fact $f): array => $this->event($f))
+                ->map(fn (Fact $f): array => $this->event($f, $notes))
                 ->values()
                 ->all(),
-        ];
+        ] : []);
     }
 
     /**
@@ -348,7 +503,7 @@ final class GraphExtractor
      *
      * @return array<string,mixed>
      */
-    private function event(Fact $fact): array
+    private function event(Fact $fact, bool $notes): array
     {
         $type  = $fact->attribute('TYPE');
         $value = $fact->value();
@@ -359,7 +514,7 @@ final class GraphExtractor
             'year'    => $fact->date()->isOK() ? $fact->date()->gregorianYear() : null,
             'place'   => $fact->place()->gedcomName(),
             'value'   => preg_match('/^@.+@$/', $value) === 1 ? '' : $this->text($value),
-            'notes'   => [],
+            ...($notes ? ['notes' => []] : []),
             'sources' => [],
             'media'   => [],
         ];
@@ -373,9 +528,10 @@ final class GraphExtractor
             if ($level === '2') {
                 $context = null;
                 if ($tag === 'NOTE') {
-                    $text = $this->noteRef($rest);
-                    $event['notes'][] = ['text' => $text, 'quay' => -1];
-                    $context = 'note';
+                    if ($notes) {
+                        $event['notes'][] = ['text' => $this->noteRef($rest), 'quay' => -1];
+                        $context = 'note';
+                    }
                 } elseif ($tag === 'SOUR' && preg_match('/^@(.+)@$/', $rest, $s) === 1) {
                     $source = Registry::sourceFactory()->make($s[1], $this->tree);
                     if ($source !== null && $source->canShow()) {

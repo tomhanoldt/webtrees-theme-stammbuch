@@ -51,25 +51,32 @@
       }
     }
 
-    // Why a task is suggested to the signed-in member (R.personal): "meant for
-    // you", "about you", or how the person it is about is related ("your
-    // great-grandmother", from the Stammbaum's kinship names).
+    // Why a task concerns the signed-in member (R.concern, R.personal): "taken by
+    // you", "meant for you", "about you", or how the person it is about is related
+    // ("your great-grandmother", from the Stammbaum's kinship names). '' when it
+    // does not, or only as a free task.
     function whyForYou(s) {
+      if (!s) return '';
       if (s.reason === 'taken') return t('Taken by you');
       if (s.reason === 'for') return t('Meant for you');
+      if (s.reason !== 'line') return '';
       if (s.person === RAW.myself) return t('About you');
       const rel = G.relationship(model, RAW.myself, s.person, RAW.lang);
       return rel ? window.LupeKinship.yours(rel.name, model.people.get(s.person)?.sex, RAW.lang) : '';
     }
+    // the few tasks put before the member: theirs, filled up to three with free ones
     const suggestions = () => R.personal(RAW.tasks, { model, me: RAW.myself, user: RAW.me });
+    const mine = { lines: R.linesOfMine(model, RAW.myself), me: RAW.myself, user: RAW.me };
+    const concernOf = task => R.concern(task, mine);
 
-    // the row of a task in a list: title, then importance, kind, people, deadline, who
-    function row(task, { action, why } = {}) {
+    // the row of a task in a list: title, then importance, why it concerns the member, kind
+    // (left out in a list that stands under its kind), people, deadline, who
+    function row(task, { action, why, kind = true } = {}) {
       const status = R.status(task);
       const meta = [
-        why ? h('span', { class: 'au-badge au-badge-why' }, why) : null,
         R.importance(task) === 'high' ? h('span', { class: 'au-badge au-badge-high' }, t('Important')) : null,
-        h('span', {}, kindLabel(task)),
+        why ? h('span', { class: 'au-badge au-badge-why' }, why) : null,
+        kind ? h('span', {}, kindLabel(task)) : null,
         ...task.people.filter(names).map(id => h('a', { href: personUrl(id) }, names(id))),
         task.due && status !== 'done' && status !== 'failed' ? h('span', {}, t('by %s', task.due.text)) : null,
         status === 'free' || why === t('Taken by you') ? null : h('span', {}, status === 'done' && task.cdate ? t('Done on %s', task.cdate) : statusLabel(task)),
@@ -111,7 +118,7 @@
       return json.task;
     }
 
-    return { RAW, t, h, R, G, model, names, personUrl, taskUrl, userName, kindLabel, statusLabel, row, send, KIND, whyForYou, suggestions };
+    return { RAW, t, h, R, G, model, names, personUrl, taskUrl, userName, kindLabel, statusLabel, row, send, KIND, whyForYou, suggestions, concernOf };
   }
 
   window.TaskView = { create, h };

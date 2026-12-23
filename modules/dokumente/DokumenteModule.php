@@ -187,7 +187,7 @@ class DokumenteModule extends AbstractModule implements ModuleCustomInterface, M
         }
 
         $extractor = new GraphExtractor($tree);
-        $graph     = $extractor->extract();
+        $graph     = $extractor->chart();
         $panel     = $this->panel($tree, $graph['people'], $graph['families'], $extractor);
 
         return $this->viewResponse($this->name() . '::page', [
@@ -217,6 +217,9 @@ class DokumenteModule extends AbstractModule implements ModuleCustomInterface, M
         $myself   = $tree->getUserPreference(Auth::user(), UserInterface::PREF_TREE_ACCOUNT_XREF);
         $personen = $this->module('_personen_');
         $aufgaben = $this->module('_aufgaben_');
+
+        // to say whom a document is about, the page needs names and family lines, nothing more
+        ['people' => $people, 'families' => $families] = GraphExtractor::outline(['people' => $people, 'families' => $families]);
 
         $data = [
             'people'   => $people,

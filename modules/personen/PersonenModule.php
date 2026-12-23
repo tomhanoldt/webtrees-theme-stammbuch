@@ -172,7 +172,7 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         Auth::checkComponentAccess($this, ModuleMenuInterface::class, $tree, $user);
 
         $names = [];
-        foreach ((new GraphExtractor($tree))->extract()['people'] as $person) {
+        foreach ((new GraphExtractor($tree))->chart()['people'] as $person) {
             if ($person['private'] || $person['label'] === '') {
                 continue;
             }
@@ -274,7 +274,8 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
             throw new HttpNotFoundException(I18N::translate('The People page needs the Stammbaum module.'));
         }
 
-        $extract = (new GraphExtractor($tree))->extract();
+        // the page lists and searches names, places and occupations; the notes stay with the Stammbaum
+        $extract = (new GraphExtractor($tree))->facts();
         $data    = [
             'people'   => $extract['people'],
             'families' => $extract['families'],
@@ -288,11 +289,11 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
         // the anniversaries as the third tab, when the Gedenktage module is there
         $gedenktage = Registry::container()->get(ModuleService::class)->findByName('_gedenktage_');
-        $days       = $gedenktage instanceof GedenktageModule ? $gedenktage->panel($tree, $data['people'], $data['families']) : ['html' => '', 'css' => '', 'js' => []];
+        $days       = $gedenktage instanceof GedenktageModule ? $gedenktage->panel($tree, $data['people'], $data['families'], 'pz-data') : ['html' => '', 'css' => '', 'js' => []];
 
         // the statistics as the fourth tab, when the Zahlen module is there
         $zahlen = Registry::container()->get(ModuleService::class)->findByName('_zahlen_');
-        $stats  = $zahlen instanceof ZahlenModule ? $zahlen->panel($tree, $extract) : ['html' => '', 'css' => '', 'js' => []];
+        $stats  = $zahlen instanceof ZahlenModule ? $zahlen->panel($tree, $extract, 'pz-data') : ['html' => '', 'css' => '', 'js' => []];
 
         return $this->viewResponse($this->name() . '::page', [
             'title' => $this->title(),

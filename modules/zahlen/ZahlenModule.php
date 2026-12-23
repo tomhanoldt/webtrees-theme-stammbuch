@@ -138,12 +138,13 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
      * `html` where it belongs and loads `css` and `js`.
      *
      * @param array{people: list<array<string,mixed>>, families: list<array<string,mixed>>, pending: mixed} $extract
+     * @param string $host the id of the page's own data element, when it has the people and families already: then they are not sent again
      *
      * @return array{html: string, css: string, js: list<string>}
      */
-    public function panel(Tree $tree, array $extract): array
+    public function panel(Tree $tree, array $extract, string $host = ''): array
     {
-        $assets = $this->assets($this->stammbaum(), $tree, $extract);
+        $assets = $this->assets($this->stammbaum(), $tree, $extract, $host);
 
         return [
             'html' => view($this->name() . '::panel', ['title' => '', 'json' => $assets['json']]),
@@ -192,13 +193,13 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
     public function getBlock(Tree $tree, int $block_id, string $context, array $config = []): string
     {
         $stammbaum = $this->stammbaum();
-        $extract   = (new GraphExtractor($tree))->extract();
+        $extract   = (new GraphExtractor($tree))->facts();
         $assets    = $this->assets($stammbaum, $tree, $extract);
         // the latest news from the member's own tree (modules/personen, when it is there)
         $news      = $this->personen()?->homePanel($tree, $extract, 'fz-data') ?? ['html' => '', 'css' => '', 'js' => []];
         // two tasks the member could take on, among the sections (modules/aufgaben, when it is there)
         $aufgaben  = Registry::container()->get(ModuleService::class)->findByName('_aufgaben_');
-        $tasks     = $aufgaben instanceof AufgabenModule ? $aufgaben->homePanel($tree) : ['html' => '', 'css' => '', 'js' => []];
+        $tasks     = $aufgaben instanceof AufgabenModule ? $aufgaben->homePanel($tree, $extract) : ['html' => '', 'css' => '', 'js' => []];
 
         return view($this->name() . '::home', [
             'zahlenUrl' => $this->pageUrl($tree),
@@ -247,12 +248,11 @@ class ZahlenModule extends AbstractModule implements ModuleCustomInterface, Modu
      *
      * @return array{json: string, css: string, js: list<string>}
      */
-    private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null): array
+    private function assets(StammbaumModule $stammbaum, Tree $tree, array|null $extract = null, string $host = ''): array
     {
-        $data = $extract ?? (new GraphExtractor($tree))->extract();
-        $data = [
-            'people'   => $data['people'],
-            'families' => $data['families'],
+        // the statistics count and list; the notes at people and events stay with the Stammbaum
+        $data = $extract ?? (new GraphExtractor($tree))->facts();
+        $data = ($host !== '' ? ['tree' => $host] : ['people' => $data['people'], 'families' => $data['families']]) + [
             'pending'  => $data['pending'],
             'i18n'     => $this->scriptTranslations(),
             'lang'     => I18N::languageTag(),

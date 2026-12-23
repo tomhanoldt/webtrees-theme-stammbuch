@@ -6,7 +6,14 @@ server in `docs/operations.md`.
 ## Stammbuch, the theme (`modules/stammbuch/`)
 
 The Stammbuch theme: all styles in `resources/css/theme.css` (tokens `--fb-*` on `:root`, dark
-mode overrides). It stacks all individual-page tabs (`views/individual-page-tabs.phtml`); view
+mode overrides). Among the tokens is the type scale, `--fb-text-xs` to `--fb-text-2xl`: every
+text besides the page title is one of these sizes, in the theme and in every module
+(`theme-tokens.test.js` holds them to it; the map of the Stammbaum sizes its own labels in the
+script, with the zoom). Buttons, chips, tabs, fields and cards follow the rules in `CLAUDE.md`,
+"Design": each module writes them in its own stylesheet under its own prefix, with the same
+shapes and heights. It stacks all individual-page tabs (`views/individual-page-tabs.phtml`; a script a tab brings
+along moves to the end of the page, so it finds the page's scripts, as the map of the places tab
+needs Leaflet); view
 overrides only register while Stammbuch is the active theme (webtrees boots only the active theme).
 It also gives the menu its first entry, "Start", and arranges the header: one row from 1200px
 (title, menu, search, account), below that the menu in a second row, wrapping on phones (never scrolling: that would clip its dropdowns).
@@ -86,6 +93,19 @@ bigger, the centuries labelled with a faint line down the map. The columns are g
 from its neighbours, 30 years a generation) and `timeRuler()` spreads the years linearly between
 the columns as they are on screen, the lens' squeeze included (both in graph.js, tested).
 
+Stories on the map (when the Geschichten module is there, `StammbaumModule` puts its stories into
+the page data as `stories`): `graph.js` has the logic, tested: `storyIndex()` (the stories of
+each person and of each link, how many someone is at the centre of), `storyShade()` (full, half
+or pale for a person, a parent-child link, a couple), `storyRelated()` (the stories to read on
+with), `frame()` (the camera that takes in a
+group of people) and `yearX()` (where a year lies on the time ruler). `lupe.js` draws the
+counters on cards and the dots on lines, and, while a story is shown (`showStory()`), shades
+people and links by it, marks its years on the ruler, flies the camera to its people and fills
+the story's box with its title and a small Leaflet map of its places; the map then holds,
+besides what the two switches ask for, the story's people and the way from the anchor to them
+(`storyKeep()`, handed to `scope()` as `also`), so the anchor stays. The person
+panel lists a person's stories; the address keeps the story (`chartUrl()`).
+
 ## Statistik (`modules/zahlen/`, "Family in numbers" in English)
 
 Replaces webtrees' statistics chart (`statistics_chart` disabled) with one
@@ -106,7 +126,7 @@ pictures; the header search lands here too, as module middleware on webtrees' Se
 an XREF still opens its record, and suggests people while typing: `header-search.js`, added to
 every page through `ModuleGlobalInterface::bodyContent()`, loads the names once from
 `getNamesAction()` (through GraphExtractor) and ranks them with `suggest.js`, which forgives
-umlauts written out, unfinished words and small typos; its tabs People, Pictures, Anniversaries and Statistics: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`, the Zahlen module its statistics as the fourth tab the same way; their old addresses lead there (`#gedenktage`, `#statistik`), they have no menu entries of their own) · Aufgaben (`modules/aufgaben/`, below) · Familienbücher. The header is the same bar on every page: the window's full width (the page below keeps its own column; the Stammbaum fills the window) and, on wide screens where it is one row, fixed at the top; `--fb-header-h` tells sticky parts of a page where to start. The home page is the Statistik block alone; with the Aufgaben module it shows two tasks the member could take on among its sections (`AufgabenModule::homePanel()`). The People page also has the tab "Neu": what the imports changed (`tools/updates.js` writes `data/updates.json` in `make tree-import`; `resources/js/updates.js`, tested, narrows it to the member's own tree and names the changes; `news.js` draws the rows, also for the box "Neu in deinem Stammbaum" that the Statistik block shows on the home page through `PersonenModule::homePanel()`). The header's right side is one Account menu (theme, `userMenu()`): tasks, person, account, "Sprache: …" (leads to the account page, where the language is chosen), control panel, sign out; signed out, webtrees' language menu and "Anmelden". The person panel of the Stammbaum names how someone is
+umlauts written out, unfinished words and small typos; its tabs People, Pictures, Anniversaries and Statistics: the Gedenktage module, `modules/gedenktage/`, renders the anniversaries a year ahead from `stats.js` `anniversaries()` as that tab with `panel()`, the Zahlen module its statistics as the fourth tab the same way; their old addresses lead there (`#gedenktage`, `#statistik`), they have no menu entries of their own) · Aufgaben (`modules/aufgaben/`, below) · Geschichten (`modules/geschichten/`, below; only once stories are loaded). The header is the same bar on every page: the window's full width (the page below keeps its own column; the Stammbaum fills the window) and, on wide screens where it is one row, fixed at the top; `--fb-header-h` tells sticky parts of a page where to start. The home page is the Statistik block alone; with the Aufgaben module it shows two tasks the member could take on among its sections (`AufgabenModule::homePanel()`). The People page also has the tab "Neu": what the imports changed (`tools/updates.js` writes `data/updates.json` in `make tree-import`; `resources/js/updates.js`, tested, narrows it to the member's own tree and names the changes; `news.js` draws the rows, also for the box "Neu in deinem Stammbaum" that the Statistik block shows on the home page through `PersonenModule::homePanel()`). The header's right side is one Account menu (theme, `userMenu()`): tasks, person, account, "Sprache: …" (leads to the account page, where the language is chosen), control panel, sign out; signed out, webtrees' language menu and "Anmelden". The person panel of the Stammbaum names how someone is
 related to the anchor (`relationship()` in graph.js: path and German name) and draws the way on
 the map, in place of webtrees' relationships chart.
 
@@ -114,35 +134,112 @@ Disabled: the stock menus (trees, charts, lists, calendar, reports, search), the
 all stock charts except the Vorfahrenkarte (needs place coordinates), statistics and
 relationships. The home page has only the "Familie in Zahlen" block in its main column.
 
+A page carries only what it shows, and `GraphExtractor` reads only what a page carries. The
+notes the research writes at people and events are most of what is on record (three of four
+megabytes on 2026-12-22), so no page gets them for everyone:
+
+- `skeleton()`: who is whose child and partner. For a page that only has to know who belongs
+  to whom (whose stories are "mine").
+- `chart()`: everyone with name, dates, occupation, how well sourced, the family's links. What
+  the Stammbaum's map draws, lists and searches; through `outline()` (who is who and whose
+  child, with the years of a life; tested in `tests/OutlineTest.php`) also what the task and
+  document pages and the header search need.
+- `facts()`: `chart()` and what happened to everyone (events with place, date, sources and
+  pictures, no notes). For the pages that count and list: statistics, people, anniversaries.
+- `details()`: everything about one person, notes included, their events in order of time.
+  The Stammbaum asks for it through `/tree/<tree>/stammbaum-person/<xref>` when someone rests
+  on that person (after 150 ms, so the click finds it there) or opens them: `lupe.js` keeps
+  each answer (`graph.js` `once()`: fetched once, a failure tried again on the next asking)
+  and puts it into the model (`addDetails()`); the panel shows a line while it waits, only
+  when that takes a moment, and a way to try again when it failed.
+
+Reading everyone, webtrees would look each family, person and source up one at a time whenever
+a record refers to another: `rows()` hands it the rows that are read anyway, so those lookups
+find them in its cache for the request. A page that needs the family twice (the home page: for
+its statistics and for the tasks) reads it once and passes it on. The lists are drawn whole:
+524 people take 10 ms to draw, so there is nothing to gain from drawing them in parts.
+
 All pages read `Stammbaum\GraphExtractor`, so the Stammbaum module must be enabled; Gedenktage
 also needs Familie in Zahlen (`stats.js`). `GraphExtractor` gives dates known to the day a
 `day` ("MM-DD") for anniversaries.
 
-## Familienbuch (`modules/buch/`)
+## Geschichten (`modules/geschichten/`)
 
-Stores and shows the books the research repo makes (interface and rules: `docs/operations.md`,
-"Familienbücher"). `tools/buch.js` checks and imports a book folder, lists and removes versions;
-`BuchModule.php` has the menu entry, the person-page section and four routes (book, list of all,
-picture, ZIP), all behind login, and decides who may read which book (`maySee`: own linked person
-or manager). Chapters are rendered server-side with webtrees' markdown renderer (raw HTML escaped,
-@XREF@ linked); `resources/js/buch-core.js` (tested) turns K<n>/METHODIK into note links and gives
-headings anchors; it also reads `orte.geojson` (points with chapter number, bundled by place, the
-legend, the points of one chapter) and knows the two lines the book format marks. `buch.js` builds
-the contents, the map of the book with numbered markers and a legend, a small map per chapter
-(drawn when it comes near the window), the chapter openings, captions and "read on" links, all
-with webtrees' Leaflet and text-only DOM. `tests/demo-buch/` is a book in the current format with
-a made-up family.
+Shows the stories the research repo writes (format and rules: `docs/operations.md`, "Geschichten").
+`tools/geschichten.js` checks a stories folder and copies it; the Makefile swaps it in.
+`Stories.php` (plain PHP, tested) reads `data/geschichten/geschichten.json` and narrows it to what
+one member may see (`heads()`: finished stories, none with a protected person at its centre or
+beside it, protected people who are only mentioned left out, related stories only those the
+member sees too); `StoryHtml.php` (plain PHP, tested) makes a story's text safe: it
+parses it as a browser does (PHP's HTML5 parser), keeps only the tags and attributes of prose,
+rewrites pictures to the module's own route, prefixes ids, turns `@I21@` into names and links and
+`G:<schluessel>` into a link to that story (or into plain words, when the member may not read it).
+`GeschichtenModule.php` has the menu entry and three routes, all behind login: the index, a story
+(`/tree/<tree>/geschichten/<schluessel>`) and a picture (served only when a story the member may
+read shows it). The index is drawn in the browser: `resources/js/stories.js` (tested, no DOM)
+filters (line, place, years, person, kind, how we know), orders, counts what the filters offer,
+groups the places by region and country (`placeGroups()`), knows whose stories are a member's own
+(`own()`: the member's tree as graph.js `scope()` gives it with brothers and sisters, from the
+skeleton of the family that `GeschichtenModule::kin()` takes from `GraphExtractor`), puts the
+stories in the order to read them (`reading()`, `around()` for the story before and after,
+`mapPoints()` for the map of all places; a picture of a time, `isEra()`, comes with the stories
+of its epoch in `chosen()` and stands before the first of them in `reading()`), lays the epochs
+as bands in rows (`epochLanes()`), packs the time line into rows and keeps the choices in the
+address; `index.js` draws the tiles, the time line (one bar per story, two
+handles for the years) and the filters; `dom.js` has what both pages share (`h()`, the
+speech-bubble sign for a story someone told), `picker()`, the field with a list that person
+and place are chosen with (a combobox with a listbox as the WAI-ARIA practices describe it; what
+fits what is typed comes from the header search's `suggest.js`, so umlauts written out and small
+typos are forgiven), and what a text and its places need: `refLinks()` (chain numbers as links to
+their notes, split by `stories.js` `linkRefs()`), `figures()` (captions under pictures) and
+`map()` (numbered pins on webtrees' Leaflet, places bundled by `stories.js` `bundle()`). A story
+page reads like a chapter of a book, one column of about 65 characters; `story.js` adds the line
+of facts, the sign and the map of the story's places. Beside the text, rendered in PHP: who is in it by role, the places, how we
+know; under it the story before and after (`story.js`, from the choices in the address) and
+"Weiterlesen", the related stories as the tiles of `at.phtml`. The print rules at the end of
+`geschichten.css` leave one story on paper.
+
+Words the lexicon explains: `StoryHtml` turns `L:<schluessel>` into a link to the word in the
+lexicon and marks it (`class="gs-term"`, `data-term`); the story page carries what the lexicon
+says about the marked words once (`#gs-terms`: not shown on the screen, a list on paper), and
+`story.js` shows a copy of it as a note at the word (hover, tap or Enter; the note has the way
+to the lexicon). `Stories::epochs()` and `Stories::lexicon()` read `epochen.json` and
+`lexikon.json`; the lexicon is a page of its own (`/tree/<tree>/lexikon`, `lexicon.phtml`,
+rendered in PHP; `lexicon.js` narrows it while typing) that shares the menu entry with the
+stories: `tabs.phtml` shows the two as tabs once a lexicon is loaded. The note at a word is
+`dom.js` `wordNotes()`, for a story and for a person's page alike: `OccupationWord.php` takes
+the place of webtrees' element for `INDI:OCCU` (registered in `boot()`), `Stories::explain()`
+(tested) finds the lexicon's words in an occupation, and on a person's page the module adds its
+styles and `person.js` (`ModuleGlobalInterface`), which builds the note from the text that
+comes with the word.
+
+Colours of the epochs: `stories.js` `regionSlots()` gives each region of the epochs one of eight
+colours (`--gs-series-1` to `-8` in `geschichten.css`, with their own values for the dark
+theme; both sets checked against the theme's surfaces for colour-vision deficiencies), in the
+order of the alphabet so a region keeps its colour. A band is a tint with the colour as its
+left edge and its name in the text colour; a legend names the regions.
+
+The stories also show where they belong, each time through this module, so the rules of who may
+read what are in one place: `forTree()` hands the Stammbaum the stories for its map (below); the module is a tab
+of the person page ("Geschichten", `Stories::forPerson()`), `atFamily()` is a section of the
+theme's family page (`Stories::forFamily()`), and `atPlace()` a section of the place page
+(`Stories::forPlace()`; the module replaces webtrees' `modules/place-hierarchy/page` view with
+its own copy that adds the section). `resources/views/at.phtml` draws all three.
 
 ## Aufgaben (`modules/aufgaben/`)
 
-The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). Page with
-groups (mine, free, with others, waiting, finished), filter chips by kind, importance and the
-user's four grandparent lines (`lines()`/`lineOf()`), search while typing; a task view with the
+The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). The page shows no task twice: above, "Für dich", the few tasks put before the member as cards
+(`personal()`); below, every other task under what there is to do (`byKind()`: ask the family,
+write to an archive, ...), one state at a time (free, with others, waiting, finished: chips from
+`groups()`), narrowed by importance, the user's four grandparent lines (`lines()`/`lineOf()`)
+and search while typing. Only the cards carry a filled button; a row's action is quiet; a task view with the
 note's sections, one card per way (first way and alternatives) to copy, print (`#au-print`, a
 letter with the sender from the account) or open as e-mail (mailto built on click); actions
 take, sent, done (result, which way, files), not possible, release, open again. Personal
-suggestions ("Für dich" on the page and the home-page block): `personal()` in tasks.js (taken
-over, `_FOR`, the member's lines; rules in docs/operations.md). Also the home-page
+suggestions ("Für dich" on the page and the home-page block): `personal()` in tasks.js (what
+the member took over and what is meant for them, filled up to three with free tasks; rules in
+docs/operations.md); `concern()` says for any one task why it concerns the member ("dein
+Urgroßvater" in a row). Also the home-page
 block "Was du für die Familie tun kannst", the person-page section "Offene Aufgaben" and
 `accountMenu()` for the theme ("Meine Aufgaben (n)").
 

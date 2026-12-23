@@ -273,7 +273,7 @@ test('lineOfMine: ancestors, siblings of ancestors and descendants, along FAMC o
   assert.equal(T.linesOfMine(m, '').size, 0);
 });
 
-test('personal: taken by me first, then meant for me, then my lines; important first in each', () => {
+test('personal: what I took over and what is meant for me; fewer than three are filled up with free tasks, the most important first', () => {
   const m = bigFamily();
   const tasks = [
     task('l1', { people: ['UV'], priority: 6 }),
@@ -287,24 +287,59 @@ test('personal: taken by me first, then meant for me, then my lines; important f
     task('h1', { people: ['HG'] }),
   ];
   const mine = T.personal(tasks, { model: m, me: 'ME', user: 'erika' });
-  assert.deepEqual(mine.map(s => s.task.id), ['t1', 'f1', 'l2', 'l1']);
-  assert.deepEqual(mine.map(s => s.reason), ['taken', 'for', 'line', 'line']);
-  assert.equal(mine.find(s => s.task.id === 'l1').person, 'UV', 'the person the task is about, for "why for you"');
+  assert.deepEqual(mine.map(s => s.task.id), ['t1', 'f1', 'l2'], 'two are mine, one free task fills up: the most important');
+  assert.deepEqual(mine.map(s => s.reason), ['taken', 'for', 'line']);
+  assert.equal(mine.find(s => s.task.id === 'l2').person, 'ON', 'the person the task is about, for "why for you"');
   // f2 is meant for SI only: not suggested to ME, although GV is ME's grandfather
   assert.ok(!mine.some(s => s.task.id === 'f2'));
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'ME', user: 'erika' }, 5).map(s => s.task.id), ['t1', 'f1', 'l2', 'h1', 'x1'],
+    'of equal importance by title; nothing of mine among them here');
+});
+
+test('personal: what is mine is never cut, and then nothing is added', () => {
+  const m = bigFamily();
+  const tasks = [1, 2, 3, 4].map(i => task(`t${i}`, { people: ['XX'], user: 'erika' })).concat(task('frei', { people: ['KI'], priority: 0 }));
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'ME', user: 'erika' }).map(s => s.task.id), ['t1', 't2', 't3', 't4']);
+});
+
+test('personal: of free tasks of equal importance those of my lines come first', () => {
+  const m = bigFamily();
+  const tasks = [task('a', { title: 'A', people: ['XX'] }), task('b', { title: 'B', people: ['KI'] }), task('c', { title: 'C', people: ['XX'], priority: 1 }), task('d', { title: 'D', people: ['GV'] })];
+  const mine = T.personal(tasks, { model: m, me: 'ME', user: 'erika' });
+  assert.deepEqual(mine.map(s => s.task.id), ['c', 'b', 'd']);
+  assert.deepEqual(mine.map(s => s.reason), ['free', 'line', 'line']);
+});
+
+test('concern: why one task concerns a member, or that it does not', () => {
+  const m = bigFamily();
+  const who = { lines: T.linesOfMine(m, 'ME'), me: 'ME', user: 'erika' };
+  assert.deepEqual(T.concern(task('a', { people: ['XX'], user: 'erika' }), who), { reason: 'taken' });
+  assert.deepEqual(T.concern(task('b', { people: ['XX'], for: ['ME'] }), who), { reason: 'for' });
+  assert.deepEqual(T.concern(task('c', { people: ['XX', 'GV'] }), who), { reason: 'line', person: 'GV' });
+  assert.equal(T.concern(task('d', { people: ['GV'], for: ['SI'] }), who), null, 'meant for someone else');
+  assert.equal(T.concern(task('e', { people: ['XX'] }), who), null);
 });
 
 test('personal: two accounts, two different suggestions', () => {
   const m = bigFamily();
   const tasks = [task('a', { people: ['NE'] }), task('b', { people: ['KI'] }), task('c', { people: ['GV'], for: ['SI'] })];
-  assert.deepEqual(T.personal(tasks, { model: m, me: 'ME', user: 'erika' }).map(s => s.task.id), ['b']);
-  assert.deepEqual(T.personal(tasks, { model: m, me: 'SI', user: 'hans' }).map(s => s.task.id), ['c', 'a']);
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'ME', user: 'erika' }).map(s => s.task.id), ['b', 'a'], 'c is meant for SI');
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'SI', user: 'hans' }).map(s => s.task.id), ['c', 'a', 'b']);
 });
 
-test('personal: without a linked person only what one has taken over', () => {
+test('personal: without a linked person what one has taken over, filled up with free tasks', () => {
   const m = bigFamily();
   const tasks = [task('a', { people: ['ME'] }), task('b', { people: ['XX'], user: 'erika' })];
-  assert.deepEqual(T.personal(tasks, { model: m, me: '', user: 'erika' }).map(s => s.task.id), ['b']);
+  const mine = T.personal(tasks, { model: m, me: '', user: 'erika' });
+  assert.deepEqual(mine.map(s => s.task.id), ['b', 'a']);
+  assert.deepEqual(mine.map(s => s.reason), ['taken', 'free']);
+});
+
+test('byKind: tasks under what there is to do, in the fixed order of the kinds, the most important first', () => {
+  const tasks = [task('a', { title: 'A', cat: 'photo' }), task('b', { title: 'B', cat: 'ask', priority: 6 }), task('c', { title: 'C', cat: 'ask', priority: 1 }),
+    task('d', { title: 'D', cat: 'archive' }), task('e', { title: 'E', cat: 'unbekannt' })];
+  assert.deepEqual(T.byKind(tasks).map(g => [g.kind, g.tasks.map(t => t.id)]), [['archive', ['d']], ['photo', ['a']], ['ask', ['c', 'b']], ['other', ['e']]]);
+  assert.deepEqual(T.byKind([]), []);
 });
 
 test('what became of a finished task: the first line of the result, or of the reason', () => {

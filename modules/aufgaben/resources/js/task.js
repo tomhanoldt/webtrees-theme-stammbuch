@@ -30,7 +30,7 @@
       task.cost ? h('span', {}, t('Costs: %s', task.cost)) : null,
     ].filter(Boolean);
     // why this task is for the signed-in member, when it is
-    const mine = V.suggestions().find(s => s.task.record === task.record && s.task.id === task.id);
+    const mine = V.concernOf(task);
     const why = mine && mine.reason !== 'taken' ? V.whyForYou(mine) : '';
     $('au-why').textContent = why ? t('Why for you: %s', why) : '';
     $('au-meta').replaceChildren(...meta.flatMap((m, i) => (i ? [h('span', { class: 'au-dot', 'aria-hidden': 'true' }, '·'), m] : [m])));

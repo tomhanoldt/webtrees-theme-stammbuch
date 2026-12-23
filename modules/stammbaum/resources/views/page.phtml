@@ -9,7 +9,8 @@ use Fisharebest\Webtrees\View;
  * @var string $title
  * @var string $json   the tree as JSON, already escaped for a script element
  * @var string $view   'tree', 'lens' or '' (the view used last, lupe.js decides)
- * @var object $assets this module, for the asset URLs
+ * @var object $assets  this module, for the asset URLs
+ * @var bool   $stories there are stories to show on the map (the Geschichten module)
  */
 
 ?>
@@ -102,6 +103,16 @@ use Fisharebest\Webtrees\View;
                 </button>
             </div>
         </div>
+        <?php /* The story shown on the map (lupe.js): its title, leading to its page, its places, and the stories to read on with. */ ?>
+        <div class="lupe-story" id="lupe-story" hidden>
+            <button type="button" class="lupe-story-close" id="lupe-story-close" title="<?= e(I18N::translate('Leave the story (Esc)')) ?>">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                <span class="visually-hidden"><?= e(I18N::translate('Leave the story (Esc)')) ?></span>
+            </button>
+            <div class="lupe-story-head" id="lupe-story-head"></div>
+            <div class="lupe-story-map" id="lupe-story-map" hidden></div>
+            <div class="lupe-story-more" id="lupe-story-more" hidden></div>
+        </div>
         <div class="lupe-pop" id="lupe-pop" role="tooltip" hidden></div>
         <p class="lupe-note" id="lupe-note" role="status" aria-live="polite"></p>
     </div>
@@ -164,6 +175,14 @@ use Fisharebest\Webtrees\View;
                 <button type="button" class="lupe-link" id="f-reset"><?= e(I18N::translate('Reset filters')) ?></button>
             </details>
         </div>
+
+        <?php if ($stories) : ?>
+            <?php /* A story on the map: its people stand out, everyone else turns pale. */ ?>
+            <label class="lupe-story-choice">
+                <span><?= e(I18N::translate('Story')) ?></span>
+                <select id="lupe-story-pick"></select>
+            </label>
+        <?php endif ?>
 
         <div class="lupe-count" id="lupe-count" aria-live="polite"></div>
         <ul class="lupe-list" id="lupe-list"></ul>

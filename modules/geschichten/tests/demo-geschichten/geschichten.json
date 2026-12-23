@@ -1,0 +1,656 @@
+[
+ {
+  "schluessel": "die-hochzeit-in-hollerbach",
+  "titel": "Die Hochzeit in Hollerbach",
+  "untertitel": "Ein Schmied aus Eichental heiratet über den Fluss",
+  "art": "szene",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "belegt",
+  "gewicht": 2,
+  "personen": [
+   {
+    "id": "I15",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I16",
+    "rolle": "haupt"
+   }
+  ],
+  "kanten": [
+   "I15=I16"
+  ],
+  "familien": [
+   "F6"
+  ],
+  "linien": [
+   "Becker"
+  ],
+  "orte": [
+   {
+    "ort": "hollerbach",
+    "name": "Hollerbach",
+    "land": "Nordland",
+    "region": "Talkreis",
+    "jahr": 1872,
+    "text": "Die Trauung in der Dorfkirche.",
+    "lat": 52.15,
+    "lon": 12.05
+   },
+   {
+    "ort": "eichental",
+    "name": "Eichental",
+    "land": "Nordland",
+    "region": "Talkreis",
+    "jahr": 1872,
+    "text": "Die Schmiede, in die das Paar zieht.",
+    "lat": 51.93,
+    "lon": 11.74
+   }
+  ],
+  "zeit": {
+   "von": "1872",
+   "bis": "1872",
+   "von_jahr": 1872,
+   "bis_jahr": 1872
+  },
+  "epochen": [
+   "Kaiserreich",
+   "Gründerjahre"
+  ],
+  "belege": [
+   "S1"
+  ],
+  "verwandt": [
+   "der-schatz-im-muehlteich"
+  ],
+  "kurz": "Im Juni 1872 heiratet der Schmied Fritz Becker in Hollerbach. Das Kirchenbuch nennt zwei Zeugen, beide aus Eichental.",
+  "woerter": 420,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/die-hochzeit-in-hollerbach.html"
+ },
+ {
+  "schluessel": "der-brief-aus-der-backstube",
+  "titel": "Der Brief aus der Backstube",
+  "untertitel": "Wie Max um Grete warb",
+  "art": "szene",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "gemischt",
+  "erinnert_von": [
+   "S3"
+  ],
+  "herkunft": "So hat es Clara erzählt; Tag und Ort der Heirat stehen im Register.",
+  "gewicht": 3,
+  "personen": [
+   {
+    "id": "I9",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I10",
+    "rolle": "neben"
+   },
+   {
+    "id": "I12",
+    "rolle": "genannt"
+   },
+   {
+    "id": "I14",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [
+   "I12>I9",
+   "I9=I10"
+  ],
+  "familien": [
+   "F4"
+  ],
+  "linien": [
+   "Becker"
+  ],
+  "orte": [
+   {
+    "ort": "muehlbach",
+    "name": "Mühlbach",
+    "land": "Nordland",
+    "region": "Talkreis",
+    "jahr": 1926,
+    "text": "Die Backstube, in der Max den Brief schrieb.",
+    "lat": 51.71,
+    "lon": 11.98
+   },
+   {
+    "ort": "lindenberg",
+    "name": "Lindenberg",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1926,
+    "text": "Hier wohnte Grete bei ihren Eltern.",
+    "lat": 52.21,
+    "lon": 11.42
+   }
+  ],
+  "zeit": {
+   "von": "1926",
+   "bis": "1926",
+   "von_jahr": 1926,
+   "bis_jahr": 1926
+  },
+  "epochen": [
+   "Weimarer Republik"
+  ],
+  "belege": [
+   "K23",
+   "S2"
+  ],
+  "verwandt": [
+   "walter-der-nie-heiratete",
+   "ein-lehrerhaus",
+   "der-umzug-nach-birkenhain"
+  ],
+  "bild": {
+   "datei": "bilder/brief-1926.png",
+   "text": "Die erste Seite des Briefs von Max Becker, Frühjahr 1926."
+  },
+  "kurz": "Einen Brief schrieb Max Becker in seinem Leben, sagt die Familie: den an Grete. Er ist erhalten, mit Mehl an den Rändern.",
+  "woerter": 850,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/der-brief-aus-der-backstube.html"
+ },
+ {
+  "schluessel": "walter-der-nie-heiratete",
+  "titel": "Walter, der nie heiratete",
+  "untertitel": "Das lange Leben des Schmieds von Lindenberg",
+  "art": "leben",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "erinnert",
+  "erinnert_von": [
+   "S3"
+  ],
+  "herkunft": "So erzählte es Fritz seinen Söhnen.",
+  "gewicht": 2,
+  "personen": [
+   {
+    "id": "I14",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I9",
+    "rolle": "neben"
+   },
+   {
+    "id": "I4",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [
+   "I12>I14"
+  ],
+  "familien": [],
+  "linien": [
+   "Becker"
+  ],
+  "orte": [
+   {
+    "ort": "lindenberg",
+    "name": "Lindenberg",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1900,
+    "text": "Geboren, gearbeitet, gestorben: alles hier.",
+    "lat": 52.21,
+    "lon": 11.42
+   }
+  ],
+  "zeit": {
+   "von": "1900",
+   "bis": "1987",
+   "von_jahr": 1900,
+   "bis_jahr": 1987
+  },
+  "epochen": [
+   "Kaiserreich",
+   "Weimarer Republik",
+   "Nachkriegszeit"
+  ],
+  "belege": [],
+  "verwandt": [
+   "der-brief-aus-der-backstube",
+   "ein-lehrerhaus"
+  ],
+  "kurz": "Walter Becker blieb sein Leben lang in Lindenberg, in der Schmiede, allein. Für seine Neffen war er der Onkel mit den großen Händen.",
+  "woerter": 1100,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/walter-der-nie-heiratete.html"
+ },
+ {
+  "schluessel": "ein-lehrerhaus",
+  "titel": "Ein Lehrerhaus",
+  "untertitel": "Zwei Generationen an der Tafel",
+  "art": "muster",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "belegt",
+  "gewicht": 1,
+  "personen": [
+   {
+    "id": "I10",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I4",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I5",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [
+   "I10>I4"
+  ],
+  "familien": [],
+  "linien": [
+   "Becker"
+  ],
+  "orte": [
+   {
+    "ort": "lindenberg",
+    "name": "Lindenberg",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1924,
+    "lat": 52.21,
+    "lon": 11.42
+   },
+   {
+    "ort": "rosenau",
+    "name": "Rosenau",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1953,
+    "lat": 52.02,
+    "lon": 12.31
+   }
+  ],
+  "zeit": {
+   "von": "1924",
+   "bis": "1993",
+   "von_jahr": 1924,
+   "bis_jahr": 1993
+  },
+  "epochen": [
+   "Weimarer Republik",
+   "Nachkriegszeit",
+   "Bergrepublik"
+  ],
+  "belege": [
+   "S2"
+  ],
+  "verwandt": [
+   "der-umzug-nach-birkenhain",
+   "der-brief-aus-der-backstube",
+   "die-hochzeit-in-hollerbach",
+   "walter-der-nie-heiratete"
+  ],
+  "kurz": "Grete Becker war Lehrerin, ihr Sohn Fritz wurde es auch. Die Schulchroniken beider Orte nennen sie.",
+  "woerter": 600,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/ein-lehrerhaus.html"
+ },
+ {
+  "schluessel": "nach-dem-krieg-in-lindenberg",
+  "titel": "Nach dem Krieg in Lindenberg",
+  "untertitel": "Die Franks fangen neu an",
+  "art": "zeit",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "erinnert",
+  "erinnert_von": [
+   "S3"
+  ],
+  "herkunft": "So hat es Clara ihren Kindern erzählt.",
+  "gewicht": 3,
+  "personen": [
+   {
+    "id": "I33",
+    "rolle": "genannt"
+   },
+   {
+    "id": "I34",
+    "rolle": "genannt"
+   },
+   {
+    "id": "I5",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [],
+  "familien": [
+   "F13"
+  ],
+  "linien": [
+   "Frank"
+  ],
+  "orte": [
+   {
+    "ort": "lindenberg",
+    "name": "Lindenberg",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1945,
+    "text": "Das Haus der Familie, zwei Zimmer.",
+    "lat": 52.21,
+    "lon": 11.42
+   },
+   {
+    "ort": "muehlbach",
+    "name": "Mühlbach",
+    "land": "Nordland",
+    "region": "Talkreis",
+    "jahr": 1953,
+    "text": "Hierhin zog August, als die Werkstatt wieder lief.",
+    "lat": 51.71,
+    "lon": 11.98
+   }
+  ],
+  "zeit": {
+   "von": "1945",
+   "bis": "1953",
+   "von_jahr": 1945,
+   "bis_jahr": 1953
+  },
+  "epochen": [
+   "Nachkriegszeit"
+  ],
+  "belege": [],
+  "kurz": "Von 1945 bis 1953 lebten die Franks zu fünft in zwei Zimmern. Clara erinnerte sich an den Ofen und an die Kartoffeln.",
+  "woerter": 980,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/nach-dem-krieg-in-lindenberg.html",
+  "quellen": [
+   {
+    "titel": "Eine Chronik der Nachkriegsjahre (erfunden)",
+    "url": "https://example.org/chronik/1945-1955"
+   }
+  ]
+ },
+ {
+  "schluessel": "wer-war-frieda",
+  "titel": "Wer war Frieda?",
+  "untertitel": "Eine Frau, von der nur drei Einträge bleiben",
+  "art": "raetsel",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "erschlossen",
+  "gewicht": 2,
+  "personen": [
+   {
+    "id": "I18",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I17",
+    "rolle": "neben"
+   },
+   {
+    "id": "I13",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [
+   "I17=I18",
+   "I18>I13"
+  ],
+  "familien": [],
+  "linien": [
+   "Roth"
+  ],
+  "orte": [
+   {
+    "ort": "weidenfeld",
+    "name": "Weidenfeld",
+    "jahr": 1875,
+    "text": "Hier heiratete sie.",
+    "lat": 51.78,
+    "lon": 11.6
+   }
+  ],
+  "zeit": {
+   "von": "1853",
+   "bis": "1919",
+   "von_jahr": 1853,
+   "bis_jahr": 1919
+  },
+  "epochen": [
+   "Kaiserreich"
+  ],
+  "belege": [
+   "S1"
+  ],
+  "kurz": "Von Frieda Hartmann gibt es eine Taufe, eine Heirat und ein Begräbnis. Was dazwischen war, lässt sich nur erschließen.",
+  "woerter": 700,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/wer-war-frieda.html"
+ },
+ {
+  "schluessel": "der-schatz-im-muehlteich",
+  "titel": "Der Schatz im Mühlteich",
+  "untertitel": "Was man sich in Eichental erzählt",
+  "art": "legende",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "ueberliefert",
+  "herkunft": "In der Familie überliefert; niemand weiß, von wem zuerst.",
+  "gewicht": 1,
+  "personen": [
+   {
+    "id": "I15",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [],
+  "familien": [],
+  "linien": [
+   "Becker"
+  ],
+  "orte": [
+   {
+    "ort": "eichental",
+    "name": "Eichental",
+    "land": "Nordland",
+    "region": "Talkreis",
+    "text": "Der Teich hinter der alten Mühle.",
+    "lat": 51.93,
+    "lon": 11.74
+   }
+  ],
+  "epochen": [],
+  "belege": [],
+  "kurz": "Im Mühlteich soll eine Kiste liegen. Wer sie versenkt hat und warum, erzählt jede Generation ein wenig anders.",
+  "woerter": 350,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/der-schatz-im-muehlteich.html"
+ },
+ {
+  "schluessel": "der-markt-von-rosenau",
+  "titel": "Der Markt von Rosenau",
+  "untertitel": "Ein Ort, an den drei Linien kamen",
+  "art": "ort",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "belegt",
+  "gewicht": 2,
+  "personen": [
+   {
+    "id": "I13",
+    "rolle": "genannt"
+   },
+   {
+    "id": "I4",
+    "rolle": "genannt"
+   },
+   {
+    "id": "I5",
+    "rolle": "genannt"
+   }
+  ],
+  "kanten": [],
+  "familien": [],
+  "linien": [
+   "Becker",
+   "Frank",
+   "Roth"
+  ],
+  "orte": [
+   {
+    "ort": "rosenau",
+    "name": "Rosenau",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1878,
+    "text": "Rosa Roth wird hier geboren.",
+    "lat": 52.02,
+    "lon": 12.31
+   },
+   {
+    "ort": "rosenau",
+    "name": "Rosenau",
+    "land": "Nordland",
+    "region": "Seekreis",
+    "jahr": 1953,
+    "text": "Fritz Becker tritt seine Stelle an.",
+    "lat": 52.02,
+    "lon": 12.31
+   }
+  ],
+  "zeit": {
+   "von": "1878",
+   "bis": "1953",
+   "von_jahr": 1878,
+   "bis_jahr": 1953
+  },
+  "epochen": [],
+  "belege": [
+   "S1",
+   "S2"
+  ],
+  "kurz": "Rosenau taucht in drei Linien auf: als Geburtsort, als Schulort und als Markt, auf dem man sich traf.",
+  "woerter": 500,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/der-markt-von-rosenau.html"
+ },
+ {
+  "schluessel": "der-umzug-nach-birkenhain",
+  "titel": "Der Umzug nach Birkenhain",
+  "untertitel": "Noch nicht fertig",
+  "art": "szene",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "gemischt",
+  "gewicht": 1,
+  "personen": [
+   {
+    "id": "I4",
+    "rolle": "haupt"
+   },
+   {
+    "id": "I5",
+    "rolle": "neben"
+   }
+  ],
+  "kanten": [
+   "I4=I5"
+  ],
+  "familien": [],
+  "linien": [
+   "Becker"
+  ],
+  "orte": [
+   {
+    "ort": "birkenhain",
+    "name": "Birkenhain",
+    "land": "Südland",
+    "region": "Bergkreis",
+    "jahr": 1957,
+    "lat": 51.85,
+    "lon": 12.2
+   }
+  ],
+  "zeit": {
+   "von": "1957",
+   "bis": "1959",
+   "von_jahr": 1957,
+   "bis_jahr": 1959
+  },
+  "epochen": [
+   "Bergrepublik"
+  ],
+  "belege": [],
+  "kurz": "Ein Entwurf: Warum zog die Familie 1957 nach Birkenhain?",
+  "woerter": 120,
+  "status": "entwurf",
+  "stand": "abc1234",
+  "text": "texte/der-umzug-nach-birkenhain.html"
+ },
+ {
+  "schluessel": "das-kaiserreich-auf-dem-land",
+  "titel": "Das Kaiserreich auf dem Land",
+  "untertitel": "Was sich nach 1871 im Dorf änderte, und was nicht",
+  "art": "zeit",
+  "warum": [
+   "MENSCH"
+  ],
+  "grundlage": "belegt",
+  "erinnert_von": [],
+  "herkunft": "",
+  "gewicht": 2,
+  "personen": [],
+  "kanten": [],
+  "familien": [],
+  "linien": [],
+  "orte": [],
+  "zeit": {
+   "von": "1871",
+   "bis": "1918",
+   "von_jahr": 1871,
+   "bis_jahr": 1918
+  },
+  "epochen": [
+   "Kaiserreich"
+  ],
+  "belege": [],
+  "kurz": "Ein Kaiser in der Hauptstadt, im Dorf der Schulze, der Pfarrer und der Schmied: wie die große Zeit im Kleinen aussah.",
+  "woerter": 120,
+  "status": "fertig",
+  "stand": "abc1234",
+  "text": "texte/das-kaiserreich-auf-dem-land.html",
+  "quellen": [
+   {
+    "titel": "Dorfleben im Kaiserreich (erfunden)",
+    "url": "https://example.org/dorfleben"
+   }
+  ]
+ }
+]

@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+use Fisharebest\Webtrees\View;
+
+/**
+ * Geschichten, the index. A fixed outline; resources/js/index.js fills it from the JSON below
+ * and filters while you click or type, no form to send.
+ *
+ * @var string       $title
+ * @var string       $tabs  views/tabs.phtml, rendered ('' without a lexicon)
+ * @var string       $json the stories and the people in them as JSON, already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<article class="gs" id="gs">
+    <header class="gs-head">
+        <h2 class="gs-title"><?= e($title) ?></h2>
+        <?= $tabs ?>
+    </header>
+    <div class="gs-lead">
+        <p class="gs-count" id="gs-count" aria-live="polite"></p>
+        <?php /* the stories shown, one after the other in order of time, from the first */ ?>
+        <a class="gs-read" id="gs-read" hidden><?= e(I18N::translate('Read from the start')) ?></a>
+    </div>
+
+    <section class="gs-time" id="gs-time" aria-label="<?= e(I18N::translate('When the stories happened')) ?>" hidden>
+        <?php /* which colour stands for which region of the epochs (index.js; only with epochs of several regions) */ ?>
+        <p class="gs-legend" id="gs-legend" hidden></p>
+        <?php /* the times the stories happen in, as bands above them; a band narrows to its time (index.js) */ ?>
+        <div class="gs-epochs" id="gs-epochs" role="group" aria-label="<?= e(I18N::translate('The times the stories happen in')) ?>" hidden></div>
+        <div class="gs-track" id="gs-track">
+            <div class="gs-window" id="gs-window"></div>
+            <div class="gs-bars" id="gs-bars"></div>
+        </div>
+        <div class="gs-range">
+            <input type="range" id="gs-from" step="1" aria-label="<?= e(I18N::translate('From the year')) ?>">
+            <input type="range" id="gs-to" step="1" aria-label="<?= e(I18N::translate('To the year')) ?>">
+        </div>
+        <div class="gs-axis" id="gs-axis" aria-hidden="true"></div>
+    </section>
+
+    <div class="gs-filters">
+        <div class="gs-row">
+            <div class="gs-chips gs-whose" role="group" aria-label="<?= e(I18N::translate('Whose stories')) ?>" id="gs-whose" hidden></div>
+            <div class="gs-pick gs-pick-person" id="gs-person"></div>
+            <div class="gs-pick gs-pick-place" id="gs-place"></div>
+            <div class="gs-pick gs-pick-epoch" id="gs-epoch"></div>
+            <div class="gs-chips gs-sort" role="group" aria-label="<?= e(I18N::translate('Order of the stories')) ?>" id="gs-sort"></div>
+        </div>
+        <div class="gs-row gs-row-chips">
+            <div class="gs-chips" role="group" aria-label="<?= e(I18N::translate('Family line')) ?>" id="gs-lines"></div>
+        </div>
+        <div class="gs-row gs-row-chips">
+            <div class="gs-chips" role="group" aria-label="<?= e(I18N::translate('Kind of story')) ?>" id="gs-kinds"></div>
+            <div class="gs-chips" role="group" aria-label="<?= e(I18N::translate('How we know')) ?>" id="gs-basis"></div>
+            <div class="gs-chips" id="gs-eras" hidden></div>
+            <button type="button" class="gs-reset" id="gs-reset" hidden><?= e(I18N::translate('Reset filters')) ?></button>
+        </div>
+    </div>
+
+    <?php /* every place of the stories shown, each pin with its story's number in the order of time (index.js) */ ?>
+    <section class="gs-overview" id="gs-overview" aria-label="<?= e(I18N::translate('Where the stories happened')) ?>" hidden>
+        <div class="gs-overview-map" id="gs-overview-map"></div>
+    </section>
+
+    <ul class="gs-tiles" id="gs-tiles"></ul>
+</article>
+
+<script id="gs-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

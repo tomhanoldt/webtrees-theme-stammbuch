@@ -382,7 +382,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
      *
      * @return array{html: string, css: string, js: list<string>}
      */
-    public function homePanel(Tree $tree): array
+    /** `$family`: the people and families, when the page has read them already (then they are not read again). */
+    public function homePanel(Tree $tree, array|null $family = null): array
     {
         if (!Auth::isMember($tree)) {
             return ['html' => '', 'css' => '', 'js' => []];
@@ -393,7 +394,7 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'html' => view($this->name() . '::home', [
                 'all'  => route(static::class, ['tree' => $tree->name()]),
                 // the whole tree: the suggestions follow the member's own lines
-                'json' => $this->json($this->pageData($tree)),
+                'json' => $this->json($this->pageData($tree, true, $family)),
             ]),
             'css'  => $this->assetUrl('css/aufgaben.css'),
             'js'   => $this->scripts(['js/embed.js']),
@@ -463,7 +464,7 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
      *
      * @return array<string,mixed>
      */
-    private function pageData(Tree $tree, bool $everyone = true): array
+    private function pageData(Tree $tree, bool $everyone = true, array|null $family = null): array
     {
         $extractor = new GraphExtractor($tree);
         $tasks     = $extractor->tasks();
@@ -487,7 +488,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
         ];
 
         if ($everyone) {
-            $graph            = $extractor->extract();
+            // names and who descends from whom is all the tasks need of the family
+            $graph            = GraphExtractor::outline($family ?? $extractor->chart());
             $data['people']   = $graph['people'];
             $data['families'] = $graph['families'];
         } else {
