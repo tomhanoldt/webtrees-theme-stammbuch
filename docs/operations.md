@@ -1,7 +1,15 @@
 # Operations
 
-This instance is the family's real server. Written for agents without session memory: everything
-about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/architecture.md`.
+How any instance of this app is run and which formats it takes in. Written for agents without
+session memory and for anyone who clones the app: everything about running an instance is here.
+Rules: `CLAUDE.md`; how the modules work: `docs/architecture.md`. Notes about a particular
+server (what was set there and when, its accounts, its open points) belong in `INSTANCE.md`, see
+`INSTANCE.example.md`; that file is not in git.
+
+The container is named after the compose project: `<project>-webtrees-1`, where the project is
+`COMPOSE_PROJECT_NAME` from `.env` or, without it, `webtrees-theme-stammbuch`. Where this document
+says "the container of this clone", that is the one `docker compose ps` shows in the clone's
+folder; the port is `WEBTREES_PORT` in `.env`.
 
 ## A fresh instance
 
@@ -20,8 +28,7 @@ make tree-import GED=<abs file> MEDIA=<abs dir>
 - `.env`: the owner sets `WT_PASS` (agents never do) and a free `WEBTREES_PORT`. When another clone
   runs on the same machine, also `COMPOSE_PROJECT_NAME=stammbuch-<name>`: `docker-compose.yml`
   names its project `webtrees-theme-stammbuch`, so two clones would be one project and `make up` in
-  one would replace the other's container. The container is then `<project>-webtrees-1`, wherever
-  this document says `webtrees-theme-stammbuch-webtrees-1`.
+  one would replace the other's container.
 - `make configure` makes the tree `familie` (the name `tree-import` loads into; `TITLE` is its
   title, "Familie" unless given, and is only changed later when `TITLE` is given) and sets the rows
   of the table below from "Login required" to "Default language". It creates no accounts and
@@ -33,20 +40,24 @@ make tree-import GED=<abs file> MEDIA=<abs dir>
   does. A module this webtrees does not have is listed under "To look at" and left alone.
   "Cannot read the database" right after `make up`: webtrees is still setting itself up; wait
   until the site answers.
-- Tried on 2026-12-23 in throwaway containers on scratch copies: on a database made by webtrees'
-  own setup steps (no tree, no module noted yet) and on a copy of an instance with settings
-  changed back. **Not yet run on an instance started with `make up`**: at the first one, run
-  `CHECK=1` before and after and open the home page (it shows "Familie in Zahlen" and nothing of
-  webtrees' own blocks).
+- `make configure` was tried in throwaway containers on scratch copies: on a database made by
+  webtrees' own setup steps (no tree, no module noted yet) and on a copy of an instance with
+  settings changed back. **It has not yet been run on an instance started with `make up`**: at the
+  first one, run `CHECK=1` before and after and open the home page (it shows "Familie in Zahlen"
+  and nothing of webtrees' own blocks).
 - Then, by hand: link the administrator's account to their own person and create the family's
   accounts ("Accounts"). SMTP, cron and hosting: "Suggestions" and "Open points".
 
 ## Running it
 
-- Start/stop: `make up` / `make down` (container `webtrees-theme-stammbuch-webtrees-1`, 127.0.0.1:8082).
-  Never start a second webtrees container on `./data` (the image rewrites `base_url` in
-  `config.ini.php` on every start). After PHP edits `docker exec webtrees-theme-stammbuch-webtrees-1
-  apache2ctl graceful` (opcache).
+- Start/stop: `make up` / `make down` (the container of this clone, on 127.0.0.1 and the port in
+  `.env`). Never start a second webtrees container on `./data` (the image rewrites `base_url` in
+  `config.ini.php` on every start). After PHP edits `docker exec <container> apache2ctl graceful`
+  (opcache), with the container of this clone.
+- Hosting is not part of the app: the container listens on 127.0.0.1 only, and webtrees builds
+  every link from `http://localhost:<port>`. To reach an instance from other devices, something
+  has to publish it (a VPN, a reverse proxy), and the links need the address it is reached by:
+  set `BASE_URL` in `.env` to that address and `make restart`.
 - **Back up before every change to the data**: `make backup` copies `./data` to
   `backups/data-<timestamp>` (git-ignored). Restore = stop, copy the folder back, start.
 - Data: the research repo (`../research`) owns the GEDCOM. It builds GEDCOM and media and runs
@@ -70,9 +81,12 @@ make tree-import GED=<abs file> MEDIA=<abs dir>
   `tree-setting`, `user`, `user-setting`, `user-tree-setting`, `list` for all). Module on/off has no
   CLI command: `update wt_module set status='enabled'|'disabled' where module_name=…` (back up first).
 
-Settings made so far (2026-12-21), so they can be checked or redone. `make configure` sets the rows
-from "Login required" to "Default language" (the list it works from: `tools/Configuration.php`);
-`make configure CHECK=1` shows what differs and writes nothing:
+### Settings made by `make configure`
+
+What an instance is set to and where each setting lives, so it can be checked or redone.
+`make configure` sets the rows from "Login required" to "Default language" (the list it works
+from: `tools/Configuration.php`); `make configure CHECK=1` shows what differs and writes nothing.
+The last two rows are made by hand ("Accounts"):
 
 | What | Where | Value |
 |---|---|---|
@@ -80,16 +94,16 @@ from "Login required" to "Default language" (the list it works from: `tools/Conf
 | Nothing hidden from members | tree setting `HIDE_LIVE_PEOPLE`; `wt_default_resn` | 0; no rows for tree 1 (`RESN privacy` in records shows to members anyway, only `confidential` would hide) |
 | No self-registration | site setting `USE_REGISTRATION_MODULE` | 0 |
 | Default theme | site setting `THEME_DIR` | `_stammbuch_` |
-| Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests). The two themes in `_…_` are rows left from themes that are no longer installed; `make configure` does not name them |
-| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _aufgaben_`. `_buch_` (the family books per member) was taken out on 2026-12-22 with its folder `data/buecher/` (the last copy is in `backups/data-20261222-102332`); its row in `wt_module` stays and does nothing |
-| Home page | `wt_block` (gedcom_id 1) | main column: `_zahlen_` only, side column empty. The `_aufgaben_` block was removed on 2026-12-21 (`delete from wt_block where block_id = 32`): it pushed the page down; the Statistik block now shows two tasks itself |
-| Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
-| Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
-| Stories | `wt_module.status` | `_geschichten_` enabled (2026-12-22, new modules start enabled; its menu entry shows only once stories are loaded) |
-| Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
-| Default language | site setting `LANGUAGE` | wanted: `de`. **On this instance still `en-US`** (2026-12-23; `make configure CHECK=1` reports it, see "Open points"). It is what a visitor gets whose browser asks for none of webtrees' languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All 36 language modules stay enabled. The tree setting `LANGUAGE` (set to `de` on 2026-12-21) does nothing: webtrees 2.2.6 reads only the site setting (its `Migration45` calls the tree setting "no longer used") |
-| Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
-| Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
+| Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests). Rows of other themes an instance may still have (installed once, now gone) are not named by `make configure` |
+| Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _aufgaben_`; `_dokumente_` and `_geschichten_` follow below |
+| Home page | `wt_block` (gedcom_id of the tree) | main column: `_zahlen_` only, side column empty. There is no `_aufgaben_` block on the home page: it pushed the page down; the Statistik block shows two tasks itself |
+| Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled: the Families section and the Stammbaum show the same |
+| Uploads | `wt_module.status` | `_dokumente_` enabled (new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
+| Stories | `wt_module.status` | `_geschichten_` enabled (new modules start enabled; its menu entry shows only once stories are loaded) |
+| Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled; GEDCOM-L tags on with `make gedcom-l` (idempotent) |
+| Default language | site setting `LANGUAGE` | `de`. It is what a visitor gets whose browser asks for none of webtrees' languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All language modules stay enabled. The tree setting `LANGUAGE` does nothing: webtrees 2.2.6 reads only the site setting (its `Migration45` calls the tree setting "no longer used") |
+| Account `admin` | user-tree setting `gedcomid` | the administrator's own person (by hand) |
+| Family accounts | `user`, `user-tree-setting` | one per member (by hand), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
 
 ## Accounts
 
@@ -145,7 +159,8 @@ Notification: `make vorschlaege-melden` mails the administrators (webtrees' own 
 nothing is marked when the mail fails. Meant for cron on the server machine, e.g. every 30 minutes:
 `*/30 * * * * cd <repo> && make vorschlaege-melden >> backups/vorschlaege.log 2>&1`.
 Needs: SMTP set in Verwaltung → Website → E-Mail (the user enters the credentials; the container has
-no sendmail) and a real e-mail address on the admin account (today `admin@example.com`).
+no sendmail) and a real e-mail address on the admin account (not the `admin@example.com` of
+`.env.example`).
 
 ## What is new ("Neu")
 
@@ -157,15 +172,14 @@ alone). The notes pile up in `data/updates.json`, newest first, at most 2000; th
 `make backup`. The People page shows them in the tab "Neu" (`…/personen#neu`), the home page the
 three latest from the member's own tree (ancestors, everyone who descends from them, partner);
 a member without a linked person sees the whole family's. People a member may not see are left
-out. The first notes were made on 2026-12-21 from the GEDCOMs in `backups/`.
+out.
 
 ## Geschichten
 
 Single stories of 300 to 1200 words, each one scene or question, anchored at people, at links
 between people, at family lines, places and a span of years. The research repo writes them and
 loads them here. webtrees only stores and shows them: an index with filters, a time line and a
-map (menu "Geschichten", only once stories are loaded) and a page per story. They took the
-place of the family books per member (2026-12-22).
+map (menu "Geschichten", only once stories are loaded) and a page per story.
 
 Interface (run from the research repo):
 
@@ -280,8 +294,7 @@ overlapping ones in rows of their own; a band, or the field "Welche Zeit?", narr
 stories of that time (`?epoche=<name>`). A band carries its name and wears the colour of its
 `region`, with a legend above: the regions in the order of the alphabet get the first eight
 colours, a ninth region and an epoch without region the theme's plain tint. Eight colours are
-what eyes can tell apart, so the fewer regions the epochs name, the better the line reads (on
-2026-12-22 there were ten). With fewer than two regions no colours are used.
+what eyes can tell apart, so the fewer regions the epochs name, the better the line reads. With fewer than two regions no colours are used.
 
 A picture of a time ("Zeitbild") is an entry of `geschichten.json` with `"art": "zeit"` and at
 least one epoch: it tells an epoch, not one family's story (its people usually only `genannt`).
@@ -384,7 +397,7 @@ So `varianten` should hold the forms that occur in the tree's occupations.
 `modules/geschichten/tests/demo-geschichten/` holds nine stories in this format about the made-up
 family of `docs/screenshots/`: the tests check them, and they are the stories to look at the
 pages with (`make geschichten-import DIR=$PWD/modules/geschichten/tests/demo-geschichten` on a
-test instance, never on the family's server). `data/geschichten/` is part of `make backup`;
+test instance, never on a server in use). `data/geschichten/` is part of `make backup`;
 `tree-import` does not touch it.
 
 ## Aufgaben: research tasks for the family
@@ -583,25 +596,9 @@ Each account remembers its uploads (keys and checksums) in the user setting
 
 ## Open points
 
-- Default language: the site setting `LANGUAGE` is still `en-US` here (the setting made on
-  2026-12-21 was the tree's, which webtrees 2.2.6 does not read). After `make backup`:
-  `docker compose exec -T -u www-data webtrees php index.php site-setting LANGUAGE de` (or
-  `make configure`, which changes the same and nothing else: `make configure CHECK=1` on
-  2026-12-23 listed only this).
-- Hosting (decided 2026-12-21: Tailscale, not public; not set up yet). Every family member installs
-  the Tailscale app. Plan: keep the container on 127.0.0.1:8082, publish it inside the tailnet with
-  `tailscale serve --bg --https=443 http://127.0.0.1:8082` (HTTPS with a `*.ts.net` certificate),
-  share only this machine with each member (Tailscale admin → Machines → Share, invitation by
-  e-mail), set `BASE_URL` (and `WEBTREES_PORT` stays) in `.env` to `https://<machine>.<tailnet>.ts.net`
-  and `make restart`, then check that links no longer point to localhost. Backups of `./data`
-  (`make backup`) still need a routine and a place off this machine.
-- The research export still writes `1 RESN privacy` on 155 people. Harmless for members (they see
-  it), but the user wants nothing marked private; the research repo drops it.
-- I129: its death `DATE` holds a note text; fix in the research GEDCOM.
-- Not every record is sourced yet (27 people without any SOUR on 2026-12-21); the research repo
-  closes that, the home-page promise depends on it.
-- Cron for `make vorschlaege-melden` is not installed yet: it belongs on the machine the server is
-  deployed to, after SMTP is set.
+About the app; what concerns one server is in its `INSTANCE.md`.
+
 - Geschichten, not built yet: `warum` is checked and kept but shown nowhere.
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).
+- `make configure` is not yet tried on an instance started with `make up` ("A fresh instance").

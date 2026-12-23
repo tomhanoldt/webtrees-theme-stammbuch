@@ -11,7 +11,10 @@ services:
       - "127.0.0.1:${WEBTREES_PORT:-8081}:80"
     environment:
       LANG: de
-      BASE_URL: http://localhost:${WEBTREES_PORT:-8081}
+      # The address the family opens. webtrees builds every link from it; the image writes it into
+      # data/config.ini.php on every start. Set BASE_URL in .env when the server is reached by another
+      # name than localhost (a name inside a private network, for example).
+      BASE_URL: ${BASE_URL:-http://localhost:${WEBTREES_PORT:-8081}}
       PRETTY_URLS: "1"
       DB_TYPE: sqlite
       DB_NAME: webtrees

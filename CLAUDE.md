@@ -5,8 +5,13 @@ pages. Details live in `docs/`:
 
 - `docs/architecture.md`: how the modules work (theme, Stammbaum, Statistik, Personen,
   Gedenktage, Aufgaben, menu).
-- `docs/operations.md`: running the server, backups, data import, every setting made in the
-  database, accounts, open points.
+- `docs/operations.md`: how any instance is run (start, backups, data import, a fresh instance
+  with `make configure`, every setting and where it lives, accounts, the formats the research tools
+  write), and the open points of the app.
+- `INSTANCE.md` (repository root, **not in git**): what concerns this one server: that this
+  checkout is the family's real server, its port and container, what was set here and when, its
+  accounts, its open points. An agent reads it first when it exists. A new clone starts from
+  `INSTANCE.example.md`.
 
 ```
 webtrees-theme-stammbuch/              ← this repo
@@ -14,6 +19,7 @@ webtrees-theme-stammbuch/              ← this repo
   Makefile                      ← up/down/tree-import/backup/test
   data/                         ← git-ignored: SQLite DB, media, config.ini.php
   docs/                         ← architecture and operations
+  INSTANCE.md                   ← this one server (git-ignored); INSTANCE.example.md is its form
   modules/
     stammbuch/                  ← the theme "Stammbuch", menu entry "Start"
     stammbaum/                  ← Stammbaum (Baum | Lupe), GraphExtractor, graph.js
@@ -32,7 +38,8 @@ webtrees-theme-stammbuch/              ← this repo
 - Real family data never goes into git or tests: fixtures are synthetic. `data/` and `backups/`
   are git-ignored.
 - `make backup` before any change to the database; settings live there, not in git, so record each
-  one in `docs/operations.md`.
+  one in `docs/operations.md` (a setting every instance needs) or in `INSTANCE.md` (one made on this
+  server only).
 - Only one webtrees container may use `./data` (the image rewrites `base_url` on every start).
 - Agents never choose, type or store passwords; the user sets them.
 - The site requires login; every page reads data through `Stammbaum\GraphExtractor`, so webtrees'

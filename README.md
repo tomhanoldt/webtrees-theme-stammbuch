@@ -83,8 +83,9 @@ make help              # everything else: import, backup, stories, place data
 
 Logic lives in DOM-free scripts with tests (`graph.js`: layout, physics, kinship; `stats.js`:
 figures; `tasks.js`, `updates.js`, `stories.js`); the pages only draw. `docs/architecture.md`
-explains how the modules work, `docs/operations.md` how this instance is run and which formats it
-takes in (tasks, uploads, stories, what an import changed).
+explains how the modules work, `docs/operations.md` how an instance is run and which formats it
+takes in (tasks, uploads, stories, what an import changed). Notes about one particular server go in
+`INSTANCE.md`, which is not in git; `INSTANCE.example.md` is its form.
 
 The pictures above come from a test instance with made-up data: `docs/screenshots/demo-family.js`
 makes the family, `demo-gedcom.js` turns it into a GEDCOM, `modules/geschichten/tests/demo-geschichten/` are the
