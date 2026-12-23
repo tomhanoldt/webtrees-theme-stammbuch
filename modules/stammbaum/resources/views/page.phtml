@@ -8,7 +8,7 @@ use Fisharebest\Webtrees\View;
 /**
  * @var string $title
  * @var string $json   the tree as JSON, already escaped for a script element
- * @var string $view   'tree', 'lens' or '' (the view used last, lupe.js decides)
+ * @var string $view   'tree', 'lens', 'time' or '' (the view used last, lupe.js decides)
  * @var object $assets  this module, for the asset URLs
  * @var bool   $stories there are stories to show on the map (the Geschichten module)
  */
@@ -57,7 +57,8 @@ use Fisharebest\Webtrees\View;
         </button>
         <div class="lupe-hint" id="lupe-hint" aria-hidden="true"
             data-tree="<?= e(I18N::translate('drag · click · double-click = anchor · pinch or Ctrl+wheel = zoom')) ?>"
-            data-lens="<?= e(I18N::translate('drag · click · double-click = anchor · pinch = zoom')) ?>"></div>
+            data-lens="<?= e(I18N::translate('drag · click · double-click = anchor · pinch = zoom')) ?>"
+            data-time="<?= e(I18N::translate('scroll, drag or spread two fingers = walk through the years · click = details')) ?>"></div>
         <?php /* the view switch and the tools in one row, so they never overlap */ ?>
         <div class="lupe-bar">
             <?php /* Two views of the same map; lupe.js switches without reloading. */ ?>
@@ -72,6 +73,11 @@ use Fisharebest\Webtrees\View;
                     <input type="radio" name="lupe-view" value="lens">
                     <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.5 12.5l5 5"/></svg>
                     <span><?= e(I18N::translate('Lens')) ?></span>
+                </label>
+                <label title="<?= e(I18N::translate('A way back through the years: the newest in front, walk on into the past')) ?>">
+                    <input type="radio" name="lupe-view" value="time">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 17L8.5 5M17.5 17L11.5 5M5 12h10M6.7 8.5h6.6"/></svg>
+                    <span><?= e(I18N::translate('Through time')) ?></span>
                 </label>
             </fieldset>
             <div class="lupe-tools" role="toolbar" aria-label="<?= e(I18N::translate('View')) ?>">
@@ -113,6 +119,8 @@ use Fisharebest\Webtrees\View;
             <div class="lupe-story-map" id="lupe-story-map" hidden></div>
             <div class="lupe-story-more" id="lupe-story-more" hidden></div>
         </div>
+        <?php /* The journey through time (zeit.js): the same people and the family's stories along a way that leads back through the years. */ ?>
+        <div class="lupe-time" id="lupe-time" tabindex="0" role="group" aria-label="<?= e(I18N::translate('The family along the years; the people are also listed on the right')) ?>" hidden></div>
         <div class="lupe-pop" id="lupe-pop" role="tooltip" hidden></div>
         <p class="lupe-note" id="lupe-note" role="status" aria-live="polite"></p>
     </div>
@@ -200,5 +208,7 @@ use Fisharebest\Webtrees\View;
 <?php View::push('javascript') ?>
 <script src="<?= e($assets->assetUrl('lang/kinship.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/graph.js')) ?>"></script>
+<script src="<?= e($assets->assetUrl('js/time.js')) ?>"></script>
+<script src="<?= e($assets->assetUrl('js/zeit.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/lupe.js')) ?>"></script>
 <?php View::endpush() ?>

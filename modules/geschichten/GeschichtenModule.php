@@ -435,23 +435,25 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     }
 
     /**
-     * The stories for the Stammbaum's map: those this member may read, with what the map shows
-     * of a story (who and which links it is about, when, where, what to read on with; not its
-     * opening, its sources or its picture), and where a story opens (`__KEY__` stands for its
-     * schluessel).
+     * The stories for the Stammbaum: those this member may read, with what the map and the
+     * journey through time show of a story (its kind, who and which links it is about, when,
+     * where, what to read on with, and its picture; not its opening or its sources), where a
+     * story opens (`__KEY__` stands for its schluessel), and the times the stories name.
      *
-     * @return array{stories: list<array<string,mixed>>, url: string, index: string}
+     * @return array{stories: list<array<string,mixed>>, url: string, index: string, epochs: list<array<string,mixed>>}
      */
     public function forTree(Tree $tree): array
     {
         return [
-            'stories' => array_map(static fn (array $s): array => [
-                'schluessel' => $s['schluessel'], 'titel' => $s['titel'], 'untertitel' => $s['untertitel'], 'zeit' => $s['zeit'],
+            'stories' => array_map(fn (array $s): array => [
+                'schluessel' => $s['schluessel'], 'titel' => $s['titel'], 'untertitel' => $s['untertitel'], 'zeit' => $s['zeit'], 'art' => $s['art'],
+                'bild'       => $s['bild'] !== null && preg_match('/\.pdf$/i', $s['bild']['datei']) !== 1 ? $this->pictureUrl($tree, $s['bild']['datei']) : '',
                 'personen'   => $s['personen'], 'kanten' => $s['kanten'], 'verwandt' => $s['verwandt'],
                 'orte'       => array_map(static fn (array $o): array => ['name' => $o['name'], 'jahr' => $o['jahr'], 'lat' => $o['lat'], 'lon' => $o['lon']], $s['orte']),
             ], $this->heads($tree)),
             'url'     => $this->storyUrl($tree, '__KEY__'),
             'index'   => route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()]),
+            'epochs'  => array_map(static fn (array $e): array => ['name' => $e['name'], 'von' => $e['von'], 'bis' => $e['bis']], $this->epochs()),
         ];
     }
 

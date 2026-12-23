@@ -22,7 +22,7 @@ webtrees-theme-stammbuch/              ← this repo
   INSTANCE.md                   ← this one server (git-ignored); INSTANCE.example.md is its form
   modules/
     stammbuch/                  ← the theme "Stammbuch", menu entry "Start"
-    stammbaum/                  ← Stammbaum (Baum | Lupe), GraphExtractor, graph.js
+    stammbaum/                  ← Stammbaum (Baum | Lupe | Zeit), GraphExtractor, graph.js, time.js
     zahlen/                     ← Familie in Zahlen, home page block, stats.js
     personen/                   ← Personen (search, filters, pictures)
     gedenktage/                 ← Gedenktage
