@@ -3,6 +3,46 @@
 This instance is the family's real server. Written for agents without session memory: everything
 about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/architecture.md`.
 
+## A fresh instance
+
+Another family gets its own clone: its own folder, its own `./data`, its own port.
+
+```sh
+git clone <this repo> <folder> && cd <folder>
+make setup                    # .env from .env.example
+$EDITOR .env                  # WT_PASS (the owner types it), WEBTREES_PORT, COMPOSE_PROJECT_NAME (below)
+make up                       # first start: the image sets webtrees up, the administrator comes from WT_*
+make configure TITLE="…"      # the tree `familie` and every setting the app needs; LANGUAGE=de unless given
+make configure CHECK=1        # must say "Nothing to change."
+make tree-import GED=<abs file> MEDIA=<abs dir>
+```
+
+- `.env`: the owner sets `WT_PASS` (agents never do) and a free `WEBTREES_PORT`. When another clone
+  runs on the same machine, also `COMPOSE_PROJECT_NAME=stammbuch-<name>`: `docker-compose.yml`
+  names its project `webtrees-theme-stammbuch`, so two clones would be one project and `make up` in
+  one would replace the other's container. The container is then `<project>-webtrees-1`, wherever
+  this document says `webtrees-theme-stammbuch-webtrees-1`.
+- `make configure` makes the tree `familie` (the name `tree-import` loads into; `TITLE` is its
+  title, "Familie" unless given, and is only changed later when `TITLE` is given) and sets the rows
+  of the table below from "Login required" to "Default language". It creates no accounts and
+  touches no passwords. What is wanted is plain data in `tools/Configuration.php` (tested);
+  `tools/configure.php` compares it with the instance and changes what differs, one line per
+  change, as an administrator and through webtrees' own services where it has them. It can be
+  repeated: the second run says "Nothing to change." With `CHECK=1` it writes nothing (on SQLite
+  the connection is set to read-only), lists what differs and ends with an error when something
+  does. A module this webtrees does not have is listed under "To look at" and left alone.
+  "Cannot read the database" right after `make up`: webtrees is still setting itself up; wait
+  until the site answers.
+- Tried on 2026-12-23 in throwaway containers on scratch copies: on a database made by webtrees'
+  own setup steps (no tree, no module noted yet) and on a copy of an instance with settings
+  changed back. **Not yet run on an instance started with `make up`**: at the first one, run
+  `CHECK=1` before and after and open the home page (it shows "Familie in Zahlen" and nothing of
+  webtrees' own blocks).
+- Then, by hand: link the administrator's account to their own person and create the family's
+  accounts ("Accounts"). SMTP, cron and hosting: "Suggestions" and "Open points".
+
+## Running it
+
 - Start/stop: `make up` / `make down` (container `webtrees-theme-stammbuch-webtrees-1`, 127.0.0.1:8082).
   Never start a second webtrees container on `./data` (the image rewrites `base_url` in
   `config.ini.php` on every start). After PHP edits `docker exec webtrees-theme-stammbuch-webtrees-1
@@ -30,7 +70,9 @@ about running it is here. Rules: `CLAUDE.md`; how the modules work: `docs/archit
   `tree-setting`, `user`, `user-setting`, `user-tree-setting`, `list` for all). Module on/off has no
   CLI command: `update wt_module set status='enabled'|'disabled' where module_name=…` (back up first).
 
-Settings made so far (2026-12-21), so they can be checked or redone:
+Settings made so far (2026-12-21), so they can be checked or redone. `make configure` sets the rows
+from "Login required" to "Default language" (the list it works from: `tools/Configuration.php`);
+`make configure CHECK=1` shows what differs and writes nothing:
 
 | What | Where | Value |
 |---|---|---|
@@ -38,14 +80,14 @@ Settings made so far (2026-12-21), so they can be checked or redone:
 | Nothing hidden from members | tree setting `HIDE_LIVE_PEOPLE`; `wt_default_resn` | 0; no rows for tree 1 (`RESN privacy` in records shows to members anyway, only `confidential` would hide) |
 | No self-registration | site setting `USE_REGISTRATION_MODULE` | 0 |
 | Default theme | site setting `THEME_DIR` | `_stammbuch_` |
-| Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests) |
+| Disabled modules | `wt_module.status` | themes `webtrees clouds colors fab minimal xenea _jc-theme-justlight_ _webtrees-primer-theme_`; menus `trees-menu charts-menu lists-menu calendar-menu reports-menu search-menu clippings`; charts `ancestors_chart descendancy_chart hourglass_chart tree compact-chart fan_chart family_book_chart timeline_chart lifespans_chart pedigree_chart statistics_chart relationships_chart`; map `openstreetmap` (its tiles refuse webtrees' requests). The two themes in `_…_` are rows left from themes that are no longer installed; `make configure` does not name them |
 | Enabled extra | `wt_module.status` | `esri-maps` (map tiles), the custom modules `_stammbuch_ _stammbaum_ _zahlen_ _personen_ _gedenktage_ _aufgaben_`. `_buch_` (the family books per member) was taken out on 2026-12-22 with its folder `data/buecher/` (the last copy is in `backups/data-20261222-102332`); its row in `wt_module` stays and does nothing |
-| Home page | `wt_block` (gedcom_id 1) | main column: `_zahlen_` only. The `_aufgaben_` block was removed on 2026-12-21 (`delete from wt_block where block_id = 32`): it pushed the page down; the Statistik block now shows two tasks itself |
+| Home page | `wt_block` (gedcom_id 1) | main column: `_zahlen_` only, side column empty. The `_aufgaben_` block was removed on 2026-12-21 (`delete from wt_block where block_id = 32`): it pushed the page down; the Statistik block now shows two tasks itself |
 | Person page sidebars | `wt_module.status` | `family_nav` (Familienlotse) and `descendancy` (Nachkommen) disabled 2026-12-21: the Families section and the Stammbaum show the same |
 | Uploads | `wt_module.status` | `_dokumente_` enabled (2026-12-21, new modules start enabled); per account the user setting `dokumente_uploads` (written by the module) |
 | Stories | `wt_module.status` | `_geschichten_` enabled (2026-12-22, new modules start enabled; its menu entry shows only once stories are loaded) |
 | Research tasks | `wt_module.status`; site setting `CUSTOM_GEDCOM_L_TAGS` | `_aufgaben_` enabled, webtrees' own `todo` block disabled (2026-12-21); GEDCOM-L tags on with `make gedcom-l` (idempotent) |
-| Default language | tree setting `LANGUAGE` | `de` (2026-12-21, was `en-US`): `php index.php tree-setting familie LANGUAGE de`. It is what a visitor gets whose browser asks for none of the active languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All 36 language modules stay enabled |
+| Default language | site setting `LANGUAGE` | wanted: `de`. **On this instance still `en-US`** (2026-12-23; `make configure CHECK=1` reports it, see "Open points"). It is what a visitor gets whose browser asks for none of webtrees' languages; members keep the language of their account ("Mein Konto", reached from Account → "Sprache: …"). All 36 language modules stay enabled. The tree setting `LANGUAGE` (set to `de` on 2026-12-21) does nothing: webtrees 2.2.6 reads only the site setting (its `Migration45` calls the tree setting "no longer used") |
 | Account `admin` | user-tree setting `gedcomid` | `I1` (the administrator's own person) |
 | Family accounts | `user`, `user-tree-setting` | 3 members (2026-12-21), each `canedit edit`, linked to their own person, `TIMEZONE` Europe/Berlin; list with `user-list` |
 
@@ -541,6 +583,11 @@ Each account remembers its uploads (keys and checksums) in the user setting
 
 ## Open points
 
+- Default language: the site setting `LANGUAGE` is still `en-US` here (the setting made on
+  2026-12-21 was the tree's, which webtrees 2.2.6 does not read). After `make backup`:
+  `docker compose exec -T -u www-data webtrees php index.php site-setting LANGUAGE de` (or
+  `make configure`, which changes the same and nothing else: `make configure CHECK=1` on
+  2026-12-23 listed only this).
 - Hosting (decided 2026-12-21: Tailscale, not public; not set up yet). Every family member installs
   the Tailscale app. Plan: keep the container on 127.0.0.1:8082, publish it inside the tailnet with
   `tailscale serve --bg --https=443 http://127.0.0.1:8082` (HTTPS with a `*.ts.net` certificate),
