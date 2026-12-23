@@ -198,8 +198,12 @@ their notes, split by `stories.js` `linkRefs()`), `figures()` (captions under pi
 page reads like a chapter of a book, one column of about 65 characters; `story.js` adds the line
 of facts, the sign and the map of the story's places. Beside the text, rendered in PHP: who is in it by role, the places, how we
 know; under it the story before and after (`story.js`, from the choices in the address) and
-"Weiterlesen", the related stories as the tiles of `at.phtml`. The print rules at the end of
-`geschichten.css` leave one story on paper.
+"Weiterlesen", the related stories as the tiles of `at.phtml`. The boxes beside the text are the
+margin of a chapter and are set so that they do not pull the eye off it: three small sizes, one
+weight but for a box's name, the text colour and its muted shade, the accent only under the
+pointer and on the map; a story's sources are a list, the short ones (a chain's number) on one
+line, every title on its own and cut after three lines (`Stories::sourceLines()`). The print
+rules at the end of `geschichten.css` leave one story on paper.
 
 Words the lexicon explains: `StoryHtml` turns `L:<schluessel>` into a link to the word in the
 lexicon and marks it (`class="gs-term"`, `data-term`); the story page carries what the lexicon

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fisharebest\Webtrees\I18N;
+use Geschichten\Stories;
 use Fisharebest\Webtrees\View;
 
 /**
@@ -37,13 +38,20 @@ $state = ['entwurf' => I18N::translate('Draft'), 'veraltet' => I18N::translate('
 // the story's own words may be in another language than the page around them
 $lang  = $story['sprache'] !== '' ? ' lang="' . e($story['sprache']) . '"' : '';
 
-$links = static function (array $sources): string {
-    $out = [];
-    foreach ($sources as $source) {
-        $out[] = $source['href'] !== '' ? '<a href="' . e($source['href']) . '">' . e($source['label']) . '</a>' : e($source['label']);
+// The sources of a story as a list: the short ones (a chain's number, "K23") share its first
+// line, every title stands on a line of its own. A long title is cut after three lines; it is
+// all there for whoever points at it, and behind its link.
+$refs = static function (array $sources): string {
+    $link  = static fn (array $source): string => $source['href'] !== ''
+        ? '<a href="' . e($source['href']) . '" title="' . e($source['label']) . '">' . e($source['label']) . '</a>'
+        : '<span title="' . e($source['label']) . '">' . e($source['label']) . '</span>';
+    $lines = Stories::sourceLines($sources);
+    $items = $lines['short'] !== [] ? '<li class="gs-refs-short">' . implode(', ', array_map($link, $lines['short'])) . '</li>' : '';
+    foreach ($lines['titles'] as $source) {
+        $items .= '<li class="gs-refs-title">' . $link($source) . '</li>';
     }
 
-    return implode(', ', $out);
+    return '<ul class="gs-refs">' . $items . '</ul>';
 };
 
 ?>
@@ -187,10 +195,12 @@ $links = static function (array $sources): string {
                 <section class="gs-box">
                     <h3><?= e(I18N::translate('How we know')) ?></h3>
                     <?php if ($told !== []) : ?>
-                        <p class="gs-sources"><span class="gs-role"><?= e(I18N::translate('Told by')) ?></span> <?= $links($told) ?></p>
+                        <p class="gs-role"><?= e(I18N::translate('Told by')) ?></p>
+                        <?= $refs($told) ?>
                     <?php endif ?>
                     <?php if ($records !== []) : ?>
-                        <p class="gs-sources"><span class="gs-role"><?= e(I18N::translate('On record')) ?></span> <?= $links($records) ?></p>
+                        <p class="gs-role"><?= e(I18N::translate('On record')) ?></p>
+                        <?= $refs($records) ?>
                     <?php endif ?>
                     <?php if ($story['quellen'] !== []) : ?>
                         <p class="gs-role"><?= e(I18N::translate('To read more')) ?></p>
