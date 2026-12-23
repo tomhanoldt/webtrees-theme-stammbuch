@@ -51,6 +51,19 @@ down: ## Stop the dev server
 .PHONY: restart
 restart: down up ## Restart
 
+# A fresh instance (docs/operations.md, "A fresh instance"): makes the tree `familie` (the name
+# tree-import loads into) if it is missing and sets what the app needs: login required, theme,
+# modules, home page, GEDCOM-L tags, default language. What is wanted: tools/Configuration.php
+# (tested); tools/configure.php compares it with the instance and changes what differs. Safe to
+# repeat; with any CHECK it only reports and writes nothing (it fails when something differs). No
+# accounts, no passwords. LANGUAGE is also a variable of the shell on many systems: only the
+# command line counts.
+.PHONY: configure
+configure: ## Set this instance up for the app: make configure [TITLE="…"] [LANGUAGE=de] [CHECK=1: only report]
+	@$(MAKE) --no-print-directory mounts-check
+	@$(DC) exec -T -u www-data webtrees php /opt/familienbuch/configure.php familie $(if $(CHECK),--check) \
+		--title="$$TITLE" --language="$(if $(filter command,$(origin LANGUAGE)),$$LANGUAGE)"
+
 ##@ Data (the research repo builds GEDCOM and media and calls this)
 
 # The family's suggestions: edits made in webtrees wait as pending changes until the research
@@ -164,11 +177,14 @@ backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consisten
 ##@ Development
 
 .PHONY: test
-test: ## Run the unit tests of all modules: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
+test: ## Run the unit tests of all modules and tools: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
 	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js geschichten/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js dokumente/tests/*.test.js
 	@# the PHP tests run in the webtrees image itself: the same PHP, no extra dependencies
 	@for t in modules/*/tests/*Test.php; do \
 		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app:ro" $(WEBTREES_IMAGE) "/app/$${t#modules/}" || exit 1; \
+	done
+	@for t in tools/tests/*Test.php; do \
+		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app/modules:ro" -v "$(CURDIR)/tools:/app/tools:ro" $(WEBTREES_IMAGE) "/app/$$t" || exit 1; \
 	done
 
 ##@ Inspect

@@ -75,6 +75,7 @@ Everything runs in Docker; no PHP or Node on the host.
 ```sh
 cp .env.example .env   # set a real WT_PASS before the first start
 make up                # webtrees on http://localhost:8082 with the modules mounted
+make configure         # a fresh instance: the tree and every setting the pages need (CHECK=1 only reports)
 make test              # JavaScript (node:test) and PHP tests in throwaway containers
 make i18n-check        # module texts must not clash with webtrees' own translations
 make help              # everything else: import, backup, stories, place data
