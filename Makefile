@@ -73,13 +73,13 @@ PENDING_SQL := select c.change_id, c.change_time, c.xref, u.user_name, u.real_na
 	from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id
 
 # Place data for webtrees' place hierarchy (coordinates for the maps): copied to data/places/ and
-# loaded with webtrees' own import, adding new places and updating known ones (tools/orte-import.php).
-.PHONY: orte-import
-orte-import: ## Load place data: make orte-import GEOJSON=/abs/familie-orte.geojson
+# loaded with webtrees' own import, adding new places and updating known ones (tools/places-import.php).
+.PHONY: places-import
+places-import: ## Load place data: make places-import GEOJSON=/abs/familie-orte.geojson
 	@case "$(GEOJSON)" in *.geojson) ;; *) echo "ERROR: GEOJSON=<file>.geojson needed" >&2; exit 1;; esac
 	@[ -f "$(GEOJSON)" ] || { echo "ERROR: $(GEOJSON) not found" >&2; exit 1; }
 	@mkdir -p data/places && cp "$(GEOJSON)" data/places/
-	@$(DC) exec -T -u www-data webtrees php /opt/familienbuch/orte-import.php "$$(basename "$(GEOJSON)")"
+	@$(DC) exec -T -u www-data webtrees php /opt/familienbuch/places-import.php "$$(basename "$(GEOJSON)")"
 
 .PHONY: pending
 pending: ## Print the family's pending changes as JSON (for the research repo)
@@ -89,8 +89,8 @@ pending: ## Print the family's pending changes as JSON (for the research repo)
 # since the last report; the highest reported change_id is kept in data/vorschlaege-gemeldet.
 NOTIFIED := data/vorschlaege-gemeldet
 
-.PHONY: vorschlaege-melden
-vorschlaege-melden: ## Mail the administrators about new suggestions (run by cron; silent when none)
+.PHONY: suggestions-notify
+suggestions-notify: ## Mail the administrators about new suggestions (run by cron; silent when none)
 	@last=$$(cat $(NOTIFIED) 2>/dev/null || echo 0); \
 	new=$$(sqlite3 $(DB) "select count(*) from wt_change where status = 'pending' and change_id > $$last"); \
 	[ "$$new" = "0" ] && exit 0; \
@@ -98,7 +98,7 @@ vorschlaege-melden: ## Mail the administrators about new suggestions (run by cro
 	{ echo "Im Familienbuch warten $$all Vorschläge, davon $$new neu:"; echo; \
 	  sqlite3 -separator ' · ' $(DB) "select c.change_time, u.real_name, c.xref from wt_change c join wt_user u on u.user_id = c.user_id where c.status = 'pending' order by c.change_id"; \
 	  echo; echo "Zum Einarbeiten den research-Agenten starten (make -C ../webtrees-theme-stammbuch pending)."; } \
-	| $(DC) exec -T -u www-data webtrees php /opt/familienbuch/vorschlaege-mail.php "Familienbuch: $$new neue Vorschläge" \
+	| $(DC) exec -T -u www-data webtrees php /opt/familienbuch/suggestions-mail.php "Familienbuch: $$new neue Vorschläge" \
 	&& sqlite3 $(DB) "select max(change_id) from wt_change where status = 'pending'" > $(NOTIFIED) \
 	&& echo "$$new neue Vorschläge gemeldet."
 
@@ -114,7 +114,7 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 		[ "$(PENDING)" = "done" ] || { echo "ERROR: $$n pending changes would be lost. Build them into the GEDCOM first (make pending), then PENDING=done." >&2; exit 1; }; \
 	fi
 	@[ -z "$(MEDIA)" ] || [ -d "$(MEDIA)" ] || { echo "ERROR: MEDIA=$(MEDIA) is no directory" >&2; exit 1; }
-	@$(MAKE) --no-print-directory aufgaben-check GED="$(GED)"
+	@$(MAKE) --no-print-directory tasks-check GED="$(GED)"
 	@# what this import changes, for "Neu" on the People page and the home page (modules/personen/tools/updates.js):
 	@# compared with the GEDCOM of the last import, noted in data/updates.json
 	@if [ -f data/familie-import.ged ]; then \
@@ -128,8 +128,8 @@ tree-import: ## Load a GEDCOM and its media: make tree-import GED=/abs/file.ged 
 
 # The research tasks in a GEDCOM (docs/operations.md, "Aufgaben"): errors stop tree-import, which
 # runs this first. In a throwaway node container like the tests.
-.PHONY: aufgaben-check
-aufgaben-check: ## Check the research tasks in a GEDCOM before an import: make aufgaben-check GED=/abs/file.ged
+.PHONY: tasks-check
+tasks-check: ## Check the research tasks in a GEDCOM before an import: make tasks-check GED=/abs/file.ged
 	@[ -f "$(GED)" ] || { echo "ERROR: GED=<file> missing" >&2; exit 1; }
 	@docker run --rm -v "$(CURDIR)/modules/aufgaben:/aufgaben:ro" -v "$(abspath $(GED)):/in.ged:ro" $(NODE_IMAGE) node /aufgaben/tools/check.js /in.ged
 
@@ -151,17 +151,17 @@ i18n-check: ## List module texts that clash with webtrees' own German translatio
 		exit($$n > 0 ? 1 : 0);' && echo "no clashes"
 
 # The stories (docs/operations.md, "Geschichten"): the research repo writes a folder with all of them
-# and calls geschichten-import; the tool (modules/geschichten/tools/geschichten.js) checks it and
+# and calls stories-import; the tool (modules/geschichten/tools/geschichten.js) checks it and
 # copies it, then the new folder takes the old one's place in one step. No versions.
 GESCHICHTEN_RUN = docker run --rm --network none -v "$(CURDIR)/modules/geschichten/tools:/tool:ro" -v "$(DIR):/in:ro"
 
-.PHONY: geschichten-check
-geschichten-check: ## Check a stories folder without loading it: make geschichten-check DIR=/abs/stories-folder
+.PHONY: stories-check
+stories-check: ## Check a stories folder without loading it: make stories-check DIR=/abs/stories-folder
 	@[ -d "$(DIR)" ] || { echo "ERROR: DIR=<absolute folder> needed" >&2; exit 1; }
 	@$(GESCHICHTEN_RUN) $(NODE_IMAGE) node /tool/geschichten.js check /in
 
-.PHONY: geschichten-import
-geschichten-import: ## Replace all stories: make geschichten-import DIR=/abs/stories-folder
+.PHONY: stories-import
+stories-import: ## Replace all stories: make stories-import DIR=/abs/stories-folder
 	@[ -d "$(DIR)" ] || { echo "ERROR: DIR=<absolute folder> needed" >&2; exit 1; }
 	@rm -rf data/geschichten.neu data/geschichten.alt && mkdir -p data/geschichten.neu
 	@$(GESCHICHTEN_RUN) -v "$(CURDIR)/data/geschichten.neu:/out" $(NODE_IMAGE) node /tool/geschichten.js import /in /out || { rm -rf data/geschichten.neu; exit 1; }
@@ -196,3 +196,14 @@ logs: ## Follow logs
 .PHONY: shell
 shell: ## Shell into the container
 	$(DC) exec webtrees sh
+
+# The targets below were German until 2026-12-23. Each old name says its new one and stops, so that a command
+# from an older note (or a research folder that was not updated) does not do something else or nothing.
+RENAMED_TARGETS := orte-import:places-import vorschlaege-melden:suggestions-notify aufgaben-check:tasks-check \
+	geschichten-check:stories-check geschichten-import:stories-import
+define renamed_target
+.PHONY: $(1)
+$(1):
+	@echo 'ERROR: make $(1) is now make $(2)' >&2; exit 1
+endef
+$(foreach r,$(RENAMED_TARGETS),$(eval $(call renamed_target,$(word 1,$(subst :, ,$(r))),$(word 2,$(subst :, ,$(r))))))

@@ -1,5 +1,5 @@
 'use strict';
-// The check the research repo runs on its GEDCOM before an import (make aufgaben-check).
+// The check the research repo runs on its GEDCOM before an import (make tasks-check).
 // Made-up data only.
 const test = require('node:test');
 const assert = require('node:assert/strict');

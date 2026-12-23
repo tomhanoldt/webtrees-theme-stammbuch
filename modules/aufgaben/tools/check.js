@@ -3,7 +3,7 @@
  * the format in docs/operations.md, "Aufgaben". Errors would show wrong or
  * not at all on the pages; warnings are allowed but worth a look.
  *
- *   node check.js <file.ged>      (make aufgaben-check GED=…, also run by make tree-import)
+ *   node check.js <file.ged>      (make tasks-check GED=…, also run by make tree-import)
  *
  * Prints one line per problem and exits with 1 when there is an error.
  */

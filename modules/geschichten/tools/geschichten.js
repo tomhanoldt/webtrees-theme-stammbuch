@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * The stories: check a folder from the research repo and copy it. Run by the
- * Makefile (geschichten-import, geschichten-check) in a throwaway node
+ * Makefile (stories-import, stories-check) in a throwaway node
  * container, with the folder mounted read-only. There are no versions: an
  * import replaces all stories at once (the Makefile swaps the folders).
  *

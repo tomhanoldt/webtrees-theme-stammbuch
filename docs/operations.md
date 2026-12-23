@@ -66,9 +66,9 @@ make tree-import GED=<abs file> MEDIA=<abs dir>
   the database, not in the GEDCOM). See "Suggestions" for how the family's edits get in.
   webtrees' CLI runs without a user and cannot see a tree that requires login, so `tree-import`
   runs webtrees' own import as an administrator (`tools/tree-import.php`); the tree stays private.
-  Place data (coordinates for the maps): `make orte-import GEOJSON=<abs file>` copies it to
+  Place data (coordinates for the maps): `make places-import GEOJSON=<abs file>` copies it to
   `data/places/` and runs webtrees' own place import (the one behind Verwaltung → Ortsdaten →
-  Importieren, "add and update") as an administrator (`tools/orte-import.php`); it prints
+  Importieren, "add and update") as an administrator (`tools/places-import.php`); it prints
   "locations updated: n, locations added: m" and can be repeated.
 - Docker Desktop sometimes mounts a module folder empty (after a restart, or after another
   container used the same folder): webtrees then runs without that module (menu entry gone,
@@ -153,11 +153,11 @@ pending change (`wt_change`, status `pending`) and is a suggestion:
    exist, because webtrees' import deletes them. Edits made between `make pending` and the import are
    in that archive; the research repo picks them up from there next time.
 
-Notification: `make vorschlaege-melden` mails the administrators (webtrees' own mail settings,
-`tools/vorschlaege-mail.php` in the container) when suggestions arrived since the last report
+Notification: `make suggestions-notify` mails the administrators (webtrees' own mail settings,
+`tools/suggestions-mail.php` in the container) when suggestions arrived since the last report
 (`data/vorschlaege-gemeldet` keeps the highest reported change_id); silent when there are none, and
 nothing is marked when the mail fails. Meant for cron on the server machine, e.g. every 30 minutes:
-`*/30 * * * * cd <repo> && make vorschlaege-melden >> backups/vorschlaege.log 2>&1`.
+`*/30 * * * * cd <repo> && make suggestions-notify >> backups/vorschlaege.log 2>&1`.
 Needs: SMTP set in Verwaltung → Website → E-Mail (the user enters the credentials; the container has
 no sendmail) and a real e-mail address on the admin account (not the `admin@example.com` of
 `.env.example`).
@@ -184,8 +184,8 @@ map (menu "Geschichten", only once stories are loaded) and a page per story.
 Interface (run from the research repo):
 
 ```sh
-make -C ../webtrees-theme-stammbuch geschichten-check DIR=/abs/stories-folder    # checks only
-make -C ../webtrees-theme-stammbuch geschichten-import DIR=/abs/stories-folder   # replaces all stories
+make -C ../webtrees-theme-stammbuch stories-check DIR=/abs/stories-folder    # checks only
+make -C ../webtrees-theme-stammbuch stories-import DIR=/abs/stories-folder   # replaces all stories
 ```
 
 There are no versions: an import replaces everything. The folder is checked and copied to
@@ -450,7 +450,7 @@ So `varianten` should hold the forms that occur in the tree's occupations.
 
 `modules/geschichten/tests/demo-geschichten/` holds ten stories in this format about the made-up
 family of `docs/screenshots/` (one of them also in English and Spanish): the tests check them, and they are the stories to look at the
-pages with (`make geschichten-import DIR=$PWD/modules/geschichten/tests/demo-geschichten` on a
+pages with (`make stories-import DIR=$PWD/modules/geschichten/tests/demo-geschichten` on a
 test instance, never on a server in use). `data/geschichten/` is part of `make backup`;
 `tree-import` does not touch it.
 
@@ -570,7 +570,7 @@ The task view says why: "Warum für dich: deine Urgroßmutter" (the Stammbaum's 
 ### Checking before the import
 
 ```sh
-make -C ../webtrees-theme-stammbuch aufgaben-check GED=/abs/familie-import.ged
+make -C ../webtrees-theme-stammbuch tasks-check GED=/abs/familie-import.ged
 ```
 
 lists every problem with record and line (`I12, line 3456: error: _CAT "archiv" is not one of …`)
