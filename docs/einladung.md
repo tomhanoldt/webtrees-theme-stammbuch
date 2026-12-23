@@ -10,7 +10,7 @@ gehören nicht ins Repo (persönliche Daten, Passwörter). Vor dem Versand erset
 - `{ABSENDER}`: wer einlädt
 
 Der Server ist nur über Tailscale erreichbar: Vor dieser Mail bekommt die Person die
-Tailscale-Freigabe des Servers (siehe `docs/operations.md`, Hosting).
+Tailscale-Freigabe des Servers (siehe `INSTANCE.md`, Hosting).
 
 ---
 

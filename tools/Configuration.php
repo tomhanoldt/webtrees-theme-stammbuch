@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Familienbuch;
 
 /**
- * What an instance of this app needs to be set to (docs/operations.md, "Settings made so far"),
+ * What an instance of this app needs to be set to (docs/operations.md, "Settings made by make configure"),
  * as plain data, and the comparison with what an instance has. No webtrees, no database:
  * tools/configure.php reads the instance and makes the changes; tests/ConfigurationTest.php
  * tests this.

@@ -2,7 +2,7 @@
 
 /**
  * Sets an instance up for this app: makes the tree if it is missing and sets what
- * docs/operations.md lists under "Settings made so far" (login required, theme, modules, home
+ * docs/operations.md lists under "Settings made by make configure" (login required, theme, modules, home
  * page, ...). What is wanted is plain data in Configuration.php; this file reads the instance,
  * compares, and makes the changes, each one a small step that says what it did. Safe to repeat.
  * It creates no accounts and touches no passwords. Run inside the container by `make configure`:
