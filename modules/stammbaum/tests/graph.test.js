@@ -155,6 +155,7 @@ test('restrict leaves a model of only the kept people, links and family slots in
 test('chartUrl puts the anchor and the view into the address, with pretty URLs and without', () => {
   assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'lens', 'https://x.test/a'), '/tree/t/stammbaum/I12?ansicht=lupe');
   assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'tree', 'https://x.test/a'), '/tree/t/stammbaum/I12?ansicht=baum');
+  assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'time', 'https://x.test/a'), '/tree/t/stammbaum/I12?ansicht=zeit');
   assert.equal(
     G.chartUrl('/index.php?route=%2Ftree%2Ft%2Fstammbaum%2F__XREF__', 'I3', 'lens', 'https://x.test/index.php'),
     '/index.php?route=%2Ftree%2Ft%2Fstammbaum%2FI3&ansicht=lupe',

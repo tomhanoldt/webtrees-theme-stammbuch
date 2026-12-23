@@ -52,7 +52,7 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
     private const string ROUTE_DETAILS = '/tree/{tree}/stammbaum-person/{xref}';
 
     // ?ansicht= in the address bar, to the view names lupe.js uses
-    private const array VIEWS = ['baum' => 'tree', 'lupe' => 'lens'];
+    private const array VIEWS = ['baum' => 'tree', 'lupe' => 'lens', 'zeit' => 'time'];
 
     public function boot(): void
     {
@@ -158,6 +158,8 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
             $stories               = $geschichten->forTree($tree);
             $data['stories']       = $stories['stories'];
             $data['urls']['story'] = $stories['url'];
+            // the times the stories name: called out along the way of the view "Zeit"
+            $data['epochs']        = $stories['epochs'];
             // a story's places as a small map
             $data['leaflet']       = $stories['stories'] !== [] ? Registry::container()->get(LeafletJsService::class)->config() : null;
         }

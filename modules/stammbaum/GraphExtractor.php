@@ -27,6 +27,7 @@ use function is_array;
 use function preg_match;
 use function preg_match_all;
 use function sprintf;
+use function str_contains;
 use function strip_tags;
 use function trim;
 
@@ -370,6 +371,8 @@ final class GraphExtractor
             'dead'    => $individual->isDead(),
             'birth'   => null,
             'death'   => null,
+            // the person's own picture, small ('' without one): for the view "Zeit"
+            'pic'     => '',
             'occupation' => '',
             ...($notes ? ['notes' => []] : []),
             ...($events ? ['events' => [], 'media' => []] : []),
@@ -389,6 +392,11 @@ final class GraphExtractor
             if ($index !== $individual->getPrimaryName() && $other !== '' && $other !== $label && !in_array($other, $person['aka'], true)) {
                 $person['aka'][] = $other;
             }
+        }
+
+        // (only someone with a picture at their own record is asked for it: looking costs a query)
+        if (str_contains($individual->gedcom(), "\n1 OBJE @")) {
+            $person['pic'] = $individual->findHighlightedMediaFile()?->imageUrl(240, 240, 'crop') ?? '';
         }
 
         $person['birth'] = $this->when($individual->getBirthDate(), $individual->getBirthPlace()->gedcomName());

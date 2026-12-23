@@ -364,7 +364,7 @@
   // `story`: the key of the story shown on the map, if one is.
   function chartUrl(template, xref, view, base, story) {
     const u = new URL(template.replace('__XREF__', encodeURIComponent(xref)), base);
-    u.searchParams.set('ansicht', view === 'lens' ? 'lupe' : 'baum');
+    u.searchParams.set('ansicht', { lens: 'lupe', time: 'zeit' }[view] || 'baum');
     if (story) u.searchParams.set('geschichte', story);
     return u.pathname + u.search;
   }

@@ -1,0 +1,146 @@
+'use strict';
+// The journey through time (the third view of the Stammbaum) without a DOM. Made-up family.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const T = require('../resources/js/time.js');
+
+const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg || ''} ${a} is not ${b}`);
+
+// anchor A (1990), parents F (1960) and M (1962), their parents FF, FM and MF, MM; S is A's sister, K A's child
+const person = (id, year, extra = {}) => ({ id, label: id, birth: year == null ? null : { year }, death: null, ...extra });
+const model = {
+  people: new Map([
+    person('A', 1990, { famc: 'F1', fams: ['F4'] }), person('S', 1993, { famc: 'F1' }), person('K', 2020, { famc: 'F4' }),
+    person('F', 1960, { famc: 'F2', fams: ['F1'] }), person('M', 1962, { famc: 'F3', fams: ['F1'] }),
+    person('FF', 1930, { fams: ['F2'] }), person('FM', 1933, { fams: ['F2'] }),
+    person('MF', 1931, { fams: ['F3'] }), person('MM', null, { fams: ['F3'], death: { year: 2001 } }),
+    person('X', null),
+  ].map(p => [p.id, p])),
+  families: new Map([
+    { id: 'F1', husband: 'F', wife: 'M', children: ['A', 'S'] },
+    { id: 'F2', husband: 'FF', wife: 'FM', children: ['F'] },
+    { id: 'F3', husband: 'MF', wife: 'MM', children: ['M'] },
+    { id: 'F4', husband: 'A', wife: '', children: ['K'] },
+  ].map(f => [f.id, f])),
+};
+const story = (schluessel, von_jahr, haupt = [], extra = {}) => ({
+  schluessel, titel: schluessel, art: 'szene', zeit: von_jahr == null ? null : { von_jahr, bis_jahr: von_jahr },
+  personen: haupt.map(id => ({ id, rolle: 'haupt' })), ...extra,
+});
+
+test('project: what stands at the year of the traveller is as large as it is; what lies further back is smaller', () => {
+  near(T.project(1950, 1950).scale, 1);
+  near(T.project(1950 - T.FOCAL, 1950).scale, 0.5);
+  near(T.project(1950 - 3 * T.FOCAL, 1950).scale, 0.25);
+  assert.equal(T.project(1950, 1950).opacity, 1);
+  assert.ok(T.project(1900, 1950).scale > T.project(1850, 1950).scale);
+});
+
+test('project: what the traveller has passed grows on and fades, then it is gone; what is too far is not there yet', () => {
+  const passing = T.project(1950 + T.NEAR / 2, 1950);
+  assert.ok(passing.scale > 1);
+  near(passing.opacity, 0.5);
+  assert.equal(T.project(1950 + T.NEAR, 1950), null);
+  assert.equal(T.project(2000, 1950), null);
+  assert.equal(T.project(1950 - 2000, 1950), null, 'too far to tell apart');
+  const far = T.project(1950 - 200, 1950);
+  assert.ok(far !== null && far.opacity > 0 && far.opacity < 0.6, 'far things are faint');
+});
+
+test('sides: the father and his people on the left, the mother and hers on the right', () => {
+  const sides = T.sides(model, 'A');
+  assert.deepEqual([sides.get('F'), sides.get('FF'), sides.get('FM')], [-1, -1, -1]);
+  assert.deepEqual([sides.get('M'), sides.get('MF'), sides.get('MM')], [1, 1, 1]);
+  assert.equal(sides.has('A'), false, 'the anchor, the sister and the child belong to neither');
+  assert.equal(sides.has('S'), false);
+  assert.equal(T.sides(model, 'nobody').size, 0);
+});
+
+test('entries: people by the year they were born, stories by the year they begin, the newest first', () => {
+  const { entries, undated } = T.entries(model, ['A', 'S', 'K', 'F', 'M', 'FF', 'MM', 'X'], [story('brief', 1955, ['F']), story('sage', null), story('markt', 1931, ['MF'])], 'A');
+  assert.deepEqual(entries.map(e => e.key), ['p:K', 'p:S', 'p:A', 'p:M', 'p:F', 's:brief', 'p:MM', 's:markt', 'p:FF']);
+  assert.equal(entries.find(e => e.key === 'p:MM').year, 2001 - T.LIFE, 'someone known only by a death stands a lifetime before it');
+  assert.equal(entries.find(e => e.key === 'p:MM').guessed, true);
+  assert.equal(undated, 2, 'the person and the story without any year');
+  assert.deepEqual(['p:F', 'p:FF', 's:brief'].map(k => entries.find(e => e.key === k).side), [-1, -1, -1]);
+  assert.deepEqual(['p:M', 'p:MM', 's:markt'].map(k => entries.find(e => e.key === k).side), [1, 1, 1], 'a story stands on the side of the people it is about');
+});
+
+test('entries: who belongs to neither side is put where there is more room, the same way every time', () => {
+  const twice = () => T.entries(model, ['A', 'S', 'K'], [story('zeitbild', 1900)], 'A').entries.map(e => e.side);
+  assert.deepEqual(twice(), twice());
+  const sides = twice();
+  assert.ok(sides.every(s => s === -1 || s === 1));
+  assert.equal(Math.abs(sides.reduce((a, b) => a + b, 0)), 0, 'four entries: two a side');
+});
+
+test('place: every entry gets a spot on its wall, beside the way, and neighbours in time do not cover each other', () => {
+  const { entries } = T.entries(model, ['A', 'S', 'K', 'F', 'M', 'FF', 'FM', 'MF'], [], 'A');
+  const placed = T.place(entries);
+  assert.equal(placed.length, entries.length);
+  for (const e of placed) {
+    assert.equal(Math.sign(e.u), e.side);
+    assert.ok(Math.abs(e.u) >= T.WAY && Math.abs(e.u) <= 1, `the way in the middle stays free: ${e.u}`);
+    assert.ok(Math.abs(e.v) <= 1);
+  }
+  const left = placed.filter(e => e.side === -1);
+  for (let i = 1; i < left.length; i++) {
+    if (Math.abs(left[i].year - left[i - 1].year) < 5) assert.notEqual(left[i].v, left[i - 1].v, 'born within a few years: at different heights');
+  }
+  assert.deepEqual(T.place(entries), placed, 'the same every time');
+});
+
+test('range: the journey starts just before the newest and ends at the oldest', () => {
+  const { entries } = T.entries(model, ['A', 'K', 'FF'], [], 'A');
+  const range = T.range(entries);
+  assert.deepEqual([range.newest, range.oldest], [2020, 1930]);
+  assert.ok(range.start > 2020 && T.project(2020, range.start).scale > 0.75, 'the newest stands large in front');
+  assert.ok(range.end < 1930 && T.project(1930, range.end) !== null, 'the oldest is still in sight at the end');
+  assert.equal(T.range([]), null);
+});
+
+test('travel: steps stay inside the journey, and the wheel moves by years', () => {
+  const range = { start: 2024, end: 1928 };
+  assert.equal(T.step(2000, -10, range), 1990);
+  assert.equal(T.step(1930, -10, range), 1928);
+  assert.equal(T.step(2020, 10, range), 2024);
+  assert.ok(T.wheel(100) < 0, 'pulling the wheel towards oneself goes into the past');
+  assert.ok(T.wheel(-100) > 0);
+  assert.ok(Math.abs(T.wheel(100000)) <= 25, 'one flick is no century');
+});
+
+test('ease: the camera follows its goal smoothly and arrives', () => {
+  const half = T.ease(2000, 1900, 80);
+  assert.ok(half < 2000 && half > 1900);
+  assert.equal(T.ease(1900.004, 1900, 16), 1900);
+  let at = 2000;
+  for (let i = 0; i < 200; i++) at = T.ease(at, 1900, 16);
+  assert.equal(at, 1900);
+  assert.equal(T.ease(2000, 1900, 0), 2000);
+});
+
+test('marks: the years on the way, every tenth nearby and only the round ones far off', () => {
+  const marks = T.marks(1955);
+  const years = marks.map(m => m.year);
+  assert.ok(years.includes(1950) && years.includes(1940) && years.includes(1900));
+  assert.ok(!years.includes(1960), 'passed');
+  assert.ok(!years.includes(1955) && !years.includes(1945), 'only round years');
+  assert.equal(marks.find(m => m.year === 1900).century, true);
+  assert.equal(marks.find(m => m.year === 1940).century, false);
+  assert.ok(!years.includes(1790) && years.includes(1800), 'far off only the centuries and their halves');
+  assert.ok(years.includes(1750));
+  assert.deepEqual(years, [...years].sort((a, b) => b - a), 'the nearest first');
+});
+
+test('eras: the times the traveller is in right now', () => {
+  const epochs = [{ name: 'Kaiserreich', von: 1871, bis: 1918 }, { name: 'Weimarer Republik', von: 1918, bis: 1933 }, { name: 'Industrialisierung', von: 1850, bis: 1914 }];
+  assert.deepEqual(T.erasAt(epochs, 1900).map(e => e.name), ['Industrialisierung', 'Kaiserreich']);
+  assert.deepEqual(T.erasAt(epochs, 1918).map(e => e.name), ['Kaiserreich', 'Weimarer Republik']);
+  assert.deepEqual(T.erasAt(epochs, 1700), []);
+  assert.deepEqual(T.erasAt(undefined, 1900), []);
+});
+
+test('year: the year the traveller stands in, as a whole number', () => {
+  assert.equal(T.yearOf(1926.4), 1926);
+  assert.equal(T.yearOf(1926.6), 1927);
+});

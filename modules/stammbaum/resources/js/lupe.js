@@ -1,11 +1,13 @@
 /*
  * Stammbaum: the interface. All graph maths lives in graph.js.
  *
- * Two views of the same map, switched on the page (Baum | Lupe; the address
- * says ?ansicht=, without it the view used last opens). 'lens': a fixed lens
+ * Three views of the same people, switched on the page (Baum | Lupe | Zeit; the
+ * address says ?ansicht=, without it the view used last opens). 'lens': a fixed lens
  * sits in the middle of the map; you move the map under it, so the person in
  * the middle is always largest and most detailed. 'tree': the same map as
- * cards on a flat plane that you zoom and pan freely. Everything
+ * cards on a flat plane that you zoom and pan freely. 'time': a way back through
+ * the years, the newest in front (zeit.js draws it; this file tells it who is on
+ * the map, who is chosen and what is filtered). Everything
  * built from person data goes through h(), which only ever sets text, never
  * HTML.
  */
@@ -204,8 +206,11 @@
    * the fisheye above. Layout, physics and camera are shared, so switching
    * keeps the same people in the middle.
    */
-  let mode = ['tree', 'lens'].includes(rootEl.dataset.view) ? rootEl.dataset.view
-    : store.get('lupe.view') === 'lens' ? 'lens' : 'tree';
+  // (the third view, the journey through time, is drawn by zeit.js; without that script it is not offered)
+  const timeEl = $('lupe-time');
+  const MODES = ['tree', 'lens', ...(window.LupeTime ? ['time'] : [])];
+  let mode = MODES.includes(rootEl.dataset.view) ? rootEl.dataset.view
+    : MODES.includes(store.get('lupe.view')) ? store.get('lupe.view') : 'tree';
   let zoom = 0.85;
   const ZOOM_MIN = 0.15, ZOOM_MAX = 1.8;
   const CARD_W = 232, CARD_H = 62; // world units; columns are COL_X apart
@@ -224,6 +229,14 @@
 
   let raf = 0;
   const scheduleRender = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
+
+  // the journey through time: it asks for nothing but to be told (update()), and says whom someone picked
+  const timeView = window.LupeTime ? window.LupeTime.mount(timeEl, {
+    h, t, lang: LANG,
+    storyUrl: key => (RAW.urls.story || '').replace('__KEY__', encodeURIComponent(key)),
+    onPerson: id => focusOn(id),
+    reduceMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+  }) : null;
 
   // A person in the tree view. The nearer you zoom, the more it says:
   // a plain block, then the name, then dates and the confidence.
@@ -312,6 +325,7 @@
 
   let lanesMoving = false;
   function render() {
+    if (mode === 'time') { timeView.update({ model, net, stories: STORIES, epochs: RAW.epochs || [], anchor, focus, matches }); return; }
     lanesMoving = false;
     const w = svg.clientWidth, hgt = svg.clientHeight;
     if (!w || !hgt) return;
@@ -1256,6 +1270,8 @@
 
   addEventListener('keydown', e => {
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
+    // on the way through time the arrows walk, wherever the focus is
+    if (mode === 'time' && !e.target.closest('.lupe-side') && timeView.keys(e)) return;
     const step = e.shiftKey ? 220 : 80;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (move && !e.target.closest('.lupe-side')) { e.preventDefault(); cam.x += move[0]; cam.y += move[1]; scheduleRender(); kick(); }
@@ -1309,6 +1325,8 @@
   // factor > 1 shows more. In the tree view the zoom keeps the point under
   // the pointer (or the middle) where it is; in the lens it widens the lens.
   function zoomBy(factor, pointer) {
+    // on the way through time "closer" is ten years on into the past, "more" ten years back
+    if (mode === 'time') { timeView.stepBy(factor < 1 ? -10 : 10); return; }
     if (mode === 'tree') {
       const next = clamp(zoom / factor, ZOOM_MIN, ZOOM_MAX);
       const w = svg.clientWidth, hgt = svg.clientHeight;
@@ -1331,13 +1349,17 @@
   function setMode(next) {
     mode = next;
     rootEl.dataset.view = stage.dataset.view = mode;
+    timeEl.hidden = mode !== 'time';
     for (const r of views) r.checked = r.value === mode;
     hint.textContent = hint.dataset[mode];
     store.set('lupe.view', mode);
     writeUrl();
     scheduleRender();
   }
-  for (const r of views) r.addEventListener('change', () => { if (r.checked) setMode(r.value); });
+  for (const r of views) {
+    if (!MODES.includes(r.value)) r.closest('label').hidden = true;
+    r.addEventListener('change', () => { if (r.checked) setMode(r.value); });
+  }
   setMode(mode);
   // back to the anchor; this also leaves a story
   $('lupe-center').addEventListener('click', () => { showStory(''); focusOn(anchor); });
