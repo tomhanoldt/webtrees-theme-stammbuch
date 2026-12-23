@@ -3,9 +3,9 @@
 /**
  * Mails a text (from standard input) to the site's administrators, with
  * webtrees' own mail settings (Verwaltung → Website → E-Mail). Run inside the
- * container by `make vorschlaege-melden`:
+ * container by `make suggestions-notify`:
  *
- *   ... | php /opt/familienbuch/vorschlaege-mail.php "<subject>"
+ *   ... | php /opt/familienbuch/suggestions-mail.php "<subject>"
  *
  * Exits non-zero when a mail could not be sent, so the caller does not mark
  * the suggestions as reported.

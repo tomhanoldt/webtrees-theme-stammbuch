@@ -75,7 +75,7 @@ use function view;
 /**
  * Geschichten: the family's stories, each one scene or question of 300 to
  * 1200 words, anchored at people, places and a span of years. The research
- * repo writes them and loads them with `make geschichten-import` into
+ * repo writes them and loads them with `make stories-import` into
  * data/geschichten/ (tools/geschichten.js checks them there); this module
  * shows them: an index with filters, a time line and a map, and a page per
  * story that reads like a chapter of a book and leads on to the next story
@@ -135,7 +135,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     public function description(): string
     {
-        return I18N::translate('The family\'s stories with filters and a time line, written in the research repository and loaded with make geschichten-import.');
+        return I18N::translate('The family\'s stories with filters and a time line, written in the research repository and loaded with make stories-import.');
     }
 
     public function customModuleAuthorName(): string

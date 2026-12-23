@@ -5,9 +5,9 @@
  * place hierarchy, with webtrees' own import, the one behind Verwaltung →
  * Ortsdaten → Importieren ("Eine Datei auf dem Server", "add and update").
  * It runs as an administrator, like tools/tree-import.php. Run inside the
- * container by `make orte-import`:
+ * container by `make places-import`:
  *
- *   php /opt/familienbuch/orte-import.php <file name in data/places>
+ *   php /opt/familienbuch/places-import.php <file name in data/places>
  */
 
 declare(strict_types=1);
