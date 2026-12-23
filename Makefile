@@ -178,7 +178,7 @@ backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consisten
 
 .PHONY: test
 test: ## Run the unit tests of all modules and tools: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
-	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbaum/tests/*.test.js zahlen/tests/*.test.js geschichten/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js dokumente/tests/*.test.js
+	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbuch/tests/*.test.js stammbaum/tests/*.test.js zahlen/tests/*.test.js geschichten/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js dokumente/tests/*.test.js
 	@# the PHP tests run in the webtrees image itself: the same PHP, no extra dependencies
 	@for t in modules/*/tests/*Test.php; do \
 		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app:ro" $(WEBTREES_IMAGE) "/app/$${t#modules/}" || exit 1; \

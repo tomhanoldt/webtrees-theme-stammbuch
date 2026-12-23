@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const MODULES = ['stammbaum', 'zahlen', 'personen', 'gedenktage', 'geschichten', 'aufgaben', 'dokumente'];
+const MODULES = ['stammbuch', 'stammbaum', 'zahlen', 'personen', 'gedenktage', 'geschichten', 'aufgaben', 'dokumente'];
 // elements of webtrees' own page layout
 const FROM_WEBTREES = new Set(['quick-search']);
 

@@ -1854,3 +1854,260 @@ a.fb-rel-person:focus-visible {
     display: block;
     text-align: center;
 }
+
+/* ------------------------------------------------- a picture, large (lightbox) */
+
+/* One viewer for every picture of the site (resources/js/lightbox.js). A picture is looked at on
+   a dark ground, whatever the page's own colours are: these are the viewer's own. */
+[data-lightbox] {
+    cursor: zoom-in;
+}
+
+[data-lightbox][role="button"]:focus-visible {
+    outline: 2px solid var(--fb-primary);
+    outline-offset: 3px;
+}
+
+html.fb-lb-open {
+    overflow: hidden;
+}
+
+.fb-lb {
+    --lb-ink: #f3f5f8;
+    --lb-muted: #aeb5c0;
+    --lb-ground: rgba(10, 12, 16, 0.95);
+    --lb-glass: rgba(28, 32, 39, 0.82);
+    --lb-line: rgba(255, 255, 255, 0.16);
+    --lb-hover: rgba(255, 255, 255, 0.14);
+
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    color: var(--lb-ink);
+    background: var(--lb-ground);
+    border: 0;
+}
+
+.fb-lb::backdrop {
+    background: var(--lb-ground);
+}
+
+.fb-lb[open] {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+}
+
+/* the room of the picture: it takes every gesture itself (no scrolling, no zoom of the page) */
+.fb-lb-stage {
+    position: relative;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.fb-lb-stage.is-large {
+    cursor: grab;
+}
+
+.fb-lb-stage.is-large.is-held {
+    cursor: grabbing;
+}
+
+.fb-lb-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    will-change: transform;
+    -webkit-user-drag: none;
+}
+
+.fb-lb-stage:not(.is-large) .fb-lb-img {
+    cursor: zoom-in;
+}
+
+.fb-lb-note {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 24px;
+    font-size: var(--fb-text-base);
+    color: var(--lb-muted);
+    text-align: center;
+}
+
+/* (what is hidden stays hidden, whatever a rule below says about how it is laid out) */
+.fb-lb [hidden] {
+    display: none !important;
+}
+
+/* under the picture: what it shows, and what can be done with it */
+.fb-lb-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+.fb-lb-caption {
+    flex: 1 1 16rem;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--fb-text-md);
+    line-height: 1.4;
+    color: var(--lb-ink);
+}
+
+.fb-lb-title {
+    overflow-wrap: anywhere;
+}
+
+.fb-lb-more,
+.fb-lb-count {
+    margin-left: 12px;
+    font-size: var(--fb-text-sm);
+    color: var(--lb-muted);
+    white-space: nowrap;
+}
+
+.fb-lb-more {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.fb-lb-more:hover {
+    color: var(--lb-ink);
+}
+
+.fb-lb-count:empty {
+    display: none;
+}
+
+.fb-lb-tools {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    background: var(--lb-glass);
+    border: 1px solid var(--lb-line);
+    border-radius: 999px;
+}
+
+/* (.fb-lb before it: webtrees' own sheet takes the round corners off every button) */
+.fb-lb .fb-lb-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--fb-tap);
+    height: var(--fb-tap);
+    padding: 0;
+    color: var(--lb-ink);
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.fb-lb .fb-lb-btn:hover {
+    color: var(--lb-ink);
+    background: var(--lb-hover);
+}
+
+.fb-lb .fb-lb-btn:focus-visible {
+    outline: 2px solid var(--lb-ink);
+    outline-offset: 2px;
+}
+
+.fb-lb .fb-lb-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+    background: none;
+}
+
+.fb-lb-btn svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.fb-lb-size {
+    min-width: 3.6em;
+    font-size: var(--fb-text-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--lb-muted);
+    text-align: center;
+}
+
+/* over the picture: close, and from one picture to the next */
+.fb-lb .fb-lb-close,
+.fb-lb .fb-lb-turn {
+    position: absolute;
+    background: var(--lb-glass);
+    border: 1px solid var(--lb-line);
+}
+
+.fb-lb-close {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: 12px;
+}
+
+.fb-lb-turn {
+    top: calc(50% - 40px);
+}
+
+.fb-lb-before {
+    left: 12px;
+}
+
+.fb-lb-after {
+    right: 12px;
+}
+
+@media (max-width: 600px) {
+    .fb-lb-foot {
+        justify-content: center;
+    }
+
+    .fb-lb-caption {
+        flex-basis: 100%;
+        text-align: center;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .fb-lb[open] {
+        animation: fb-lb-in 0.14s ease-out;
+    }
+}
+
+@keyframes fb-lb-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media print {
+    .fb-lb {
+        display: none !important;
+    }
+}

@@ -940,17 +940,7 @@
   const bestOf = items => items.reduce((m, i) => Math.max(m, i.quay ?? -1), -1);
   const quayCls = q => q >= 0 && QUAY[q] ? QUAY[q].cls : 'none';
 
-  const lightbox = $('lupe-lightbox');
-  function openLightbox(file) {
-    fill(lightbox,
-      h('button', { type: 'button', class: 'lb-close', 'aria-label': t('Close'), onclick: closeLightbox }, '×'),
-      h('figure', {}, h('img', { src: file.full, alt: file.title }), h('figcaption', {}, file.title)));
-    lightbox.hidden = false;
-  }
-  function closeLightbox() { lightbox.hidden = true; lightbox.replaceChildren(); }
-  lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
-
-  // thumbnails for images, plain links for documents
+  // thumbnails for images (they open in the site's viewer, the theme's lightbox.js), plain links for documents
   function mediaStrip(xrefs) {
     const out = [];
     for (const x of [...new Set(xrefs)]) {
@@ -958,12 +948,12 @@
       if (!m) continue;
       for (const f of m.files) {
         out.push(f.image && f.thumb
-          ? h('button', { type: 'button', class: 'thumb', title: f.title, onclick: () => openLightbox(f) },
+          ? h('button', { type: 'button', class: 'thumb', title: f.title, 'data-lightbox': f.full, 'data-lightbox-original': f.original, 'data-lightbox-title': f.title },
             h('img', { src: f.thumb, alt: f.title, loading: 'lazy' }), h('span', {}, f.title))
           : h('a', { class: 'doc', href: f.full || m.url, target: '_blank', rel: 'noopener' }, h('b', {}, f.type || t('Document')), h('span', {}, f.title)));
       }
     }
-    return out.length ? h('div', { class: 'media-strip' }, ...out) : null;
+    return out.length ? h('div', { class: 'media-strip', 'data-lightbox-group': true }, ...out) : null;
   }
 
   const paragraphs = text => text.split(/\n+/).filter(Boolean).map(t => h('p', {}, t));
@@ -1274,7 +1264,7 @@
     if (e.key === 'Escape') {
       hover = null;
       scheduleRender();
-      if (!lightbox.hidden) closeLightbox(); else showStory('');
+      showStory('');
     }
   });
 

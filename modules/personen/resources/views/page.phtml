@@ -52,7 +52,7 @@ use Fisharebest\Webtrees\View;
     </section>
 
     <section id="pz-media" role="tabpanel" aria-labelledby="pz-tab-media" hidden>
-        <div class="pz-gallery" id="pz-gallery"></div>
+        <div class="pz-gallery" id="pz-gallery" data-lightbox-group></div>
     </section>
 
     <section id="pz-news" role="tabpanel" aria-labelledby="pz-tab-news" hidden>
@@ -72,7 +72,6 @@ use Fisharebest\Webtrees\View;
         </section>
     <?php endif ?>
 
-    <dialog class="pz-lightbox" id="pz-lightbox" aria-label="<?= e(I18N::translate('Picture')) ?>"></dialog>
 </article>
 
 <script id="pz-data" type="application/json"><?= $json ?></script>

@@ -2,9 +2,9 @@
  * Geschichten: what the index and the story page both put on the page. Text
  * only: everything is added as text nodes and elements (h()), never HTML.
  * picker() is the field to choose one of many (a person, a place): type to
- * narrow, or open the list and pick. refLinks(), figures() and map() are what
- * a text and its places need: chain numbers as links, captions under the
- * pictures, a map with numbered pins. wordNotes() opens the note at a word
+ * narrow, or open the list and pick. refLinks(), figures(), zoomable() and map()
+ * are what a text and its places need: chain numbers as links, captions under
+ * the pictures, pictures that open large, a map with numbered pins. wordNotes() opens the note at a word
  * the lexicon explains.
  */
 (() => {
@@ -167,6 +167,24 @@
   }
 
   /**
+   * The pictures of a text open in the site's viewer (the theme's lightbox.js), where they can be
+   * enlarged and saved: each says where it lies, what it shows (its caption) and under which
+   * name it is saved (the file's own, not the address it is served from).
+   */
+  function zoomable(root) {
+    for (const img of root.querySelectorAll('img')) {
+      const address = img.currentSrc || img.src;
+      if (!address) continue;
+      img.dataset.lightbox = address;
+      img.dataset.lightboxTitle = img.alt || '';
+      try {
+        const file = (new URL(address, location.href).searchParams.get('pfad') || '').split('/').pop();
+        if (file) img.dataset.lightboxName = file;
+      } catch (e) { /* an address that is none: the browser names the file */ }
+    }
+  }
+
+  /**
    * A map with one pin per place, on webtrees' Leaflet (`leaflet`: its setup). `points`:
    * {lat, lng, nummer, name, text}; a pin shows the numbers of its points in a circle (a pill
    * when several share the place, the first three and how many more) and opens what stands there: each point's name, its text, and
@@ -259,5 +277,5 @@
 
   const canDraw = () => Boolean(window.webtrees?.buildLeafletJsMap && window.L);
 
-  window.StoryDom = { h, translator, bubble, picker, refLinks, figures, map, canDraw, wordNotes };
+  window.StoryDom = { h, translator, bubble, picker, refLinks, figures, zoomable, map, canDraw, wordNotes };
 })();

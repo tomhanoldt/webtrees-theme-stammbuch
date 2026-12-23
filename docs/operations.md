@@ -397,6 +397,9 @@ So `varianten` should hold the forms that occur in the tree's occupations.
 - A tile shows a story's picture (`bild`, its `text` as the picture's description and tooltip)
   and its opening (`kurz`), both whenever they are there; so do the sections at a person, a
   family and a place, and "Weiterlesen".
+- A picture in a story (and in a word's explanation) opens large with a click: the site's
+  viewer, where it can be enlarged, moved and saved; the pictures of one story are turned like
+  pages (`docs/architecture.md`, the theme).
 - Print: "Drucken / als PDF speichern" on a story's page opens the browser's print dialog; on
   paper there is the title, subtitle, where the story comes from, the text with its pictures
   and captions, its places as a list and the titles to read on with, nothing else. There is no
