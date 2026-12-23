@@ -54,10 +54,10 @@ make tree-import GED=<abs file> MEDIA=<abs dir>
   `.env`). Never start a second webtrees container on `./data` (the image rewrites `base_url` in
   `config.ini.php` on every start). After PHP edits `docker exec <container> apache2ctl graceful`
   (opcache), with the container of this clone.
-- Hosting is not part of the app: the container listens on 127.0.0.1 only, and `BASE_URL` in
-  `docker-compose.yml` is `http://localhost:<port>`. To reach an instance from other devices,
-  something has to publish it (a VPN, a reverse proxy) and the links have to be given the
-  address it is reached by.
+- Hosting is not part of the app: the container listens on 127.0.0.1 only, and webtrees builds
+  every link from `http://localhost:<port>`. To reach an instance from other devices, something
+  has to publish it (a VPN, a reverse proxy), and the links need the address it is reached by:
+  set `BASE_URL` in `.env` to that address and `make restart`.
 - **Back up before every change to the data**: `make backup` copies `./data` to
   `backups/data-<timestamp>` (git-ignored). Restore = stop, copy the folder back, start.
 - Data: the research repo (`../research`) owns the GEDCOM. It builds GEDCOM and media and runs
