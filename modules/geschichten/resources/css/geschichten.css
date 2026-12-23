@@ -407,6 +407,23 @@ a.gs-turn-link:focus-visible { outline: 2px solid var(--gs-accent); outline-offs
 }
 .gs-story .gs-print:hover { border-color: var(--gs-accent); }
 .gs-story .gs-print:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+/* the languages a story comes in: chips at the end of the row of actions, the one shown pressed;
+   the row ends where the columns under it end (.gs-body) */
+.gs-story .gs-actions { max-width: calc(59rem + 32px); }
+@media (max-width: 1000px) { .gs-story .gs-actions { max-width: 40rem; } }
+.gs-langs { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.gs-story .gs-lang {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px;
+  font-size: var(--fb-text-md, .875rem); color: var(--gs-text); background: var(--gs-surface);
+  border: 1px solid var(--gs-line); border-radius: 999px; text-decoration: none;
+}
+.gs-story .gs-lang:hover { border-color: var(--gs-accent); }
+.gs-story .gs-lang[aria-current="true"] { color: var(--gs-accent); background: var(--gs-soft); border-color: var(--gs-accent); font-weight: 600; }
+.gs-story .gs-lang:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+/* (a hairline around the flag: a white or a dark field would run into the chip without it) */
+.gs-flag { flex: none; width: 21px; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px var(--gs-line); }
+@media (pointer: coarse) { .gs-story .gs-lang { min-height: var(--gs-tap); } }
+@media (max-width: 600px) { .gs-langs { margin-left: 0; flex-basis: 100%; } }
 
 /* the stories to read on with, under the text (the tiles are .gs-at's) */
 .gs-more { margin: 32px 0 8px; padding-top: 24px; border-top: 1px solid var(--gs-line); }

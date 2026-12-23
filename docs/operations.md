@@ -199,7 +199,9 @@ fails the check changes nothing. The checks are `modules/geschichten/tools/gesch
 - `geschichten.json`, a list with one entry per story (below);
 - optionally `epochen.json` (the times the stories name) and `lexikon.json` (words explained),
   both below under "Epochs, pictures of a time, the lexicon";
-- `texte/<schluessel>.html`, the text of each story as HTML (below), no other texts;
+- `texte/<schluessel>.html`, the text of each story as HTML (below), and
+  `texte/<schluessel>.<code>.html` for each translation a story names (below under "A story in
+  more than one language"), no other texts;
 - `bilder/` with `jpg jpeg png gif webp pdf`, no subfolders.
 Anything else (other files, symlinks, a text without a story, a picture or link in a text that
 is not `bilder/<name>`, `http(s):`, `mailto:`, `#…`, `G:<schluessel>` of a story in the folder
@@ -228,7 +230,9 @@ One entry of `geschichten.json`:
   "bild": {"datei": "bilder/brief.png", "text": "The first page of the letter."},
   "kurz": "Three or four sentences.",
   "woerter": 850, "status": "fertig", "stand": "<git commit>",
-  "text": "texte/die-muehle.html"
+  "text": "texte/die-muehle.html",
+  "sprache": "de",
+  "sprachen": {"en": {"titel": "The mill at the brook", "text": "texte/die-muehle.en.html"}}
 }
 ```
 
@@ -256,6 +260,8 @@ One entry of `geschichten.json`:
 | `stand` | | the research repo's commit, shown to managers |
 | `warum` | | the research repo's own reasons; checked, not shown |
 | `text` | yes | must be `texte/<schluessel>.html` |
+| `sprache` | with `sprachen` | the language the story is written in, as webtrees writes its languages: `de`, `en-GB`, `pt-BR` |
+| `sprachen` | | the story's translations, by the code of their language (below) |
 
 The text is HTML as a markdown renderer writes it. What reaches the page is what
 `modules/geschichten/StoryHtml.php` lets through (tested): the tags of running prose (`p`, `h2` to
@@ -277,6 +283,51 @@ draft, a protected main person) the link is taken away and its words stay.
 In the GEDCOM the research repo also writes a shared note per story (`0 @N…@ NOTE` with
 `1 REFN G:<schluessel>`, linked at the people and families), so a story shows at its people even
 without these pages.
+
+### A story in more than one language
+
+A story is written in one language and may carry translations. The original says which language
+it is in (`sprache`), each translation is an entry of `sprachen` under the code of its language:
+
+```json
+"sprache": "de",
+"sprachen": {
+  "en": {
+    "titel": "The mill at the brook", "untertitel": "A purchase in March",
+    "herkunft": "So Anna tells it.", "kurz": "Three or four sentences.", "woerter": 790,
+    "text": "texte/die-muehle.en.html",
+    "bild": {"text": "The first page of the letter."},
+    "orte": [{"ort": "eichental", "text": "The mill."}]
+  }
+}
+```
+
+A translation carries the words of a story and nothing else: `titel` and `text`
+(`texte/<schluessel>.<code>.html`, HTML under the same rules as the story's own text) are needed;
+`untertitel`, `herkunft`, `kurz`, `woerter`, the caption of the story's picture (`bild.text`) and
+the notes at its places (`orte`: `ort` of a place the story has, `text`, and `jahr` where the
+story names that place more than once) may follow. What a
+translation leaves out is shown as the original has it. Everything a story is anchored at
+(people, links, places, time, epochs, sources, the picture itself, `status`) is the story's and
+the same in every language; the check refuses any other field in a translation, a code that is
+none, the original's own language among the translations, and a text file in another language
+that no story names. Epochs, the lexicon and the names of places are not translated.
+
+What a reader gets:
+- Everywhere stories are shown (index, tiles, a person, a family, a place, the Stammbaum, the
+  lexicon) a story appears in the language the reader has chosen for the pages (Account,
+  language), when it has that version: first the same language and region (`en-GB`), then the
+  language as such (`en`), then another region of it (`en-US`). Without such a version the story
+  is shown as it was written. Nothing is mixed on purpose: only where a translation leaves a
+  field out does the original's stand in.
+- A story's page lists its languages in its head, the original first, as chips with a small flag
+  and the language's name in its own words; the one shown is marked. A chip leads to that
+  version (`?sprache=<code>`), whatever language the pages are in. A code the story has no
+  version for shows the story as the reader's language decides. A flag stands for a language,
+  not for a country (`modules/geschichten/LanguageFlag.php` draws German, English and Spanish;
+  any other language is listed by its name alone).
+- The story's own words are marked with their language (`lang`), so a screen reader pronounces
+  them right. The shared note of a story in the tree (`REFN G:<schluessel>`) stays the original.
 
 ### Epochs, pictures of a time, the lexicon
 
@@ -394,8 +445,8 @@ So `varianten` should hold the forms that occur in the tree's occupations.
   as text, never as HTML (`make test` holds the scripts to that). The import checks the copy it
   made, not the folder it was shown, follows no links, and runs without network.
 
-`modules/geschichten/tests/demo-geschichten/` holds nine stories in this format about the made-up
-family of `docs/screenshots/`: the tests check them, and they are the stories to look at the
+`modules/geschichten/tests/demo-geschichten/` holds ten stories in this format about the made-up
+family of `docs/screenshots/` (one of them also in English and Spanish): the tests check them, and they are the stories to look at the
 pages with (`make geschichten-import DIR=$PWD/modules/geschichten/tests/demo-geschichten` on a
 test instance, never on a server in use). `data/geschichten/` is part of `make backup`;
 `tree-import` does not touch it.

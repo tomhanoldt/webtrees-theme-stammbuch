@@ -165,6 +165,53 @@ test('the lexicon: lexikon.json explains words; its epochs, stories and links mu
   assert.ok(taught({}, null, [{ ...TERMS[0] }, TERMS[1]]).some(e => e.includes('epoche')), 'an epoch needs epochen.json');
 });
 
+// a story in two languages: the original says which language it is in, the translation lies beside it
+const ENGLISH = { titel: 'The mill at the brook', untertitel: 'A purchase in March', kurz: 'Paul buys the mill.', woerter: 790, text: 'texte/die-muehle.en.html' };
+const ENGLISH_TEXT = '<p>In March 1902 @I21@ bought the mill.</p><p><img src="bilder/brief.png" alt="The letter"></p>';
+const spoken = (version = {}, story = {}, text = ENGLISH_TEXT, code = 'en') => T.check(folder(good(
+  [{ ...STORY, sprache: 'de', sprachen: { [code]: { ...ENGLISH, ...version } }, ...story }],
+  text === null ? {} : { 'texte/die-muehle.en.html': text },
+))).errors;
+
+test('languages: a story may come with translations, each with its own text beside the original', () => {
+  assert.deepEqual(spoken(), []);
+  assert.deepEqual(spoken({ herkunft: 'So Anna tells it.', bild: { text: 'The letter.' }, orte: [{ ort: 'eichental', text: 'The mill.' }] }), []);
+  assert.deepEqual(errorsOf({ sprache: 'de' }), [], 'a language without translations is fine');
+  assert.deepEqual(errorsOf({ sprache: 'pt-BR' }), []);
+  const { titel, text } = ENGLISH;
+  assert.deepEqual(T.check(folder(good([{ ...STORY, sprache: 'de', sprachen: { en: { titel, text } } }], { 'texte/die-muehle.en.html': ENGLISH_TEXT }))).errors, [], 'a translation needs only its title and its text');
+});
+
+test('languages: the codes are those of webtrees, the original names its own, and no language is there twice', () => {
+  assert.ok(errorsOf({ sprache: 'Deutsch' }).some(e => e.includes('"sprache"')));
+  assert.ok(errorsOf({ sprachen: { en: ENGLISH } }, { 'texte/die-muehle.en.html': ENGLISH_TEXT }).some(e => e.includes('"sprachen"') && e.includes('"sprache"')), 'translations of what?');
+  assert.ok(errorsOf({ sprache: 'de', sprachen: [ENGLISH] }).some(e => e.includes('"sprachen"')));
+  assert.ok(errorsOf({ sprache: 'de', sprachen: { EN: ENGLISH } }).some(e => e.includes('"EN"')));
+  assert.ok(errorsOf({ sprache: 'de', sprachen: { de: { ...ENGLISH, text: 'texte/die-muehle.de.html' } } }, { 'texte/die-muehle.de.html': '<p>x</p>' }).some(e => e.includes('"de"') && e.includes('original')));
+});
+
+test('languages: a translation is checked like the story: its fields, its text, where its links lead', () => {
+  assert.ok(spoken({ titel: '' }).some(e => e.includes('"en"') && e.includes('"titel"')));
+  assert.ok(spoken({ untertitel: 7 }).some(e => e.includes('"untertitel"')));
+  assert.ok(spoken({ woerter: 'many' }).some(e => e.includes('"woerter"')));
+  assert.ok(spoken({ text: 'texte/die-muehle.html' }).some(e => e.includes('texte/die-muehle.en.html')), 'the text of a translation carries its code');
+  assert.ok(spoken({}, {}, null).some(e => e.includes('texte/die-muehle.en.html') && e.includes('missing')));
+  assert.ok(spoken({ bild: { datei: 'bilder/other.png', text: 'x' } }).some(e => e.includes('"bild"')), 'the picture is the story\'s; a translation only says what stands under it');
+  assert.ok(spoken({ orte: [{ ort: 'rosenau', text: 'The market.' }] }).some(e => e.includes('"orte"') && e.includes('rosenau')), 'only places the story has');
+  assert.ok(spoken({ orte: [{ ort: 'eichental' }] }).some(e => e.includes('"orte"')));
+  assert.deepEqual(spoken({ orte: [{ ort: 'eichental', jahr: 1902, text: 'The mill.' }] }), [], 'the year tells apart the notes of a place the story names twice');
+  assert.ok(spoken({ orte: [{ ort: 'eichental', jahr: 1950, text: 'The mill.' }] }).some(e => e.includes('"orte"') && e.includes('1950')), 'only a year the story has at that place');
+  assert.ok(spoken({ orte: [{ ort: 'eichental', jahr: '1902', text: 'The mill.' }] }).some(e => e.includes('"orte"')));
+  assert.ok(spoken({ art: 'leben' }).some(e => e.includes('"art"')), 'what is not words belongs to the story, not to a translation');
+  assert.ok(spoken({}, {}, '<p><a href="G:gibt-es-nicht">x</a></p>').some(e => e.includes('texte/die-muehle.en.html') && e.includes('G:gibt-es-nicht')));
+  assert.ok(spoken({}, {}, '<p><img src="bilder/fehlt.png"></p>').some(e => e.includes('bilder/fehlt.png')));
+});
+
+test('languages: a text in another language that no story names does not belong in the folder', () => {
+  assert.ok(T.check(folder(good([STORY], { 'texte/die-muehle.en.html': ENGLISH_TEXT }))).errors.some(e => e.includes('texte/die-muehle.en.html')));
+  assert.ok(spoken({}, {}, ENGLISH_TEXT, 'es').some(e => e.includes('texte/die-muehle.en.html')), 'the story has a Spanish version, not an English one');
+});
+
 test('only the known kinds of files, no symlinks, no text without a story', () => {
   for (const bad of ['notiz.txt', 'texte/die-muehle.md', 'bilder/logo.svg', 'bilder/unter/tief.jpg', 'meta.json']) {
     assert.ok(T.check(folder(good([STORY], { [bad]: 'x' }))).errors.some(e => e.includes(bad)), `${bad} should be refused`);

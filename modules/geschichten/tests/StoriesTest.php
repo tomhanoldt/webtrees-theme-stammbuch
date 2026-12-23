@@ -7,7 +7,9 @@ declare(strict_types=1);
 
 require __DIR__ . '/../Stories.php';
 require __DIR__ . '/../StoryHtml.php';
+require __DIR__ . '/../LanguageFlag.php';
 
+use Geschichten\LanguageFlag;
 use Geschichten\Stories;
 use Geschichten\StoryHtml;
 
@@ -215,6 +217,96 @@ check('read: the list from a folder, an empty list without one', function () use
     same('die-muehle', Stories::read($dir . '/')[0]['schluessel']);
     file_put_contents($dir . '/geschichten.json', '{kaputt');
     same([], Stories::read($dir . '/'));
+});
+
+/* ---------- a story in more than one language ---------- */
+
+$english = ['titel' => 'The mill at the brook', 'untertitel' => 'A purchase in March', 'herkunft' => 'So Anna tells it.', 'kurz' => 'Paul buys the mill.',
+    'woerter' => 790, 'text' => 'texte/die-muehle.en.html', 'bild' => ['text' => 'The letter.'], 'orte' => [['ort' => 'eichental', 'text' => 'The mill.']]];
+$spoken  = static fn (array $versions, array $extra = []): array => $story(['sprache' => 'de', 'sprachen' => $versions] + $extra);
+$shown   = static fn (array $raw, string $language): array => Stories::heads([$raw], $everyone, false, $language)[0];
+
+check('languages: a story without any says nothing about languages, whatever the reader speaks', function () use ($story, $shown): void {
+    $head = $shown($story(), 'en');
+    same('Die Mühle am Bach', $head['titel']);
+    same(['sprache' => '', 'original' => '', 'sprachen' => []], ['sprache' => $head['sprache'], 'original' => $head['original'], 'sprachen' => $head['sprachen']]);
+    same('texte/die-muehle.html', Stories::textPath($head));
+});
+
+check('languages: the reader gets the version in their language, with everything that is words', function () use ($spoken, $shown, $english): void {
+    $head = $shown($spoken(['en' => $english]), 'en');
+    same(['The mill at the brook', 'A purchase in March', 'So Anna tells it.', 'Paul buys the mill.', 790], [$head['titel'], $head['untertitel'], $head['herkunft'], $head['kurz'], $head['woerter']]);
+    same(['datei' => 'bilder/brief.png', 'text' => 'The letter.'], $head['bild'], 'the picture is the same, its caption is not');
+    same('The mill.', $head['orte'][0]['text']);
+    same('Eichental', $head['orte'][0]['name'], 'a place keeps its name: the filters and the place pages go by it');
+    same(['sprache' => 'en', 'original' => 'de', 'sprachen' => ['de', 'en']], ['sprache' => $head['sprache'], 'original' => $head['original'], 'sprachen' => $head['sprachen']]);
+    same('texte/die-muehle.en.html', Stories::textPath($head));
+    same(false, isset($head['text']), 'the path of the text is still not for the browser');
+});
+
+check('languages: a place a story names twice gets its notes by the year', function () use ($spoken, $shown, $english): void {
+    $twice = ['orte' => [['ort' => 'eichental', 'name' => 'Eichental', 'jahr' => 1902, 'text' => 'Der Kauf.'], ['ort' => 'eichental', 'name' => 'Eichental', 'jahr' => 1910, 'text' => 'Der Verkauf.'], ['ort' => 'rosenau', 'name' => 'Rosenau', 'text' => 'Der Markt.']]];
+    $notes = static fn (array $places): array => array_column($shown($spoken(['en' => ['orte' => $places] + $english], $twice), 'en')['orte'], 'text');
+    same(['The purchase.', 'The sale.', 'The market.'], $notes([['ort' => 'eichental', 'jahr' => 1902, 'text' => 'The purchase.'], ['ort' => 'eichental', 'jahr' => 1910, 'text' => 'The sale.'], ['ort' => 'rosenau', 'text' => 'The market.']]));
+    same(['The mill.', 'The mill.', 'Der Markt.'], $notes([['ort' => 'eichental', 'text' => 'The mill.']]), 'a note without a year is for the place, whenever');
+    same(['The mill.', 'The sale.', 'Der Markt.'], $notes([['ort' => 'eichental', 'text' => 'The mill.'], ['ort' => 'eichental', 'jahr' => 1910, 'text' => 'The sale.']]), 'the year is the closer fit');
+});
+
+check('languages: without a version in the reader\'s language the story is shown as it was written', function () use ($spoken, $shown, $english): void {
+    foreach (['de', 'fr', '', 'de-DE'] as $language) {
+        $head = $shown($spoken(['en' => $english]), $language);
+        same(['Die Mühle am Bach', 'de', 'texte/die-muehle.html'], [$head['titel'], $head['sprache'], Stories::textPath($head)], "asked for \"$language\"");
+        same(['de', 'en'], $head['sprachen'], 'the other version is still on offer');
+    }
+});
+
+check('languages: the region of a language is tried first, then the language itself', function () use ($spoken, $shown, $english): void {
+    $both = $spoken(['pt' => ['titel' => 'Portugal'] + $english, 'pt-BR' => ['titel' => 'Brasil'] + $english, 'en' => $english]);
+    same('Brasil', $shown($both, 'pt-BR')['titel']);
+    same('Brasil', $shown($both, 'pt-br')['titel'], 'however the tag is written');
+    same('Portugal', $shown($both, 'pt-PT')['titel']);
+    same('The mill at the brook', $shown($both, 'en-GB')['titel'], 'webtrees calls its English en-GB or en-US');
+    same('zh-Hans', $shown($spoken(['zh-Hans' => $english]), 'zh-Hans')['sprache'], 'a script instead of a region');
+    $american = $spoken(['en-US' => $english]);
+    same('en-US', $shown($american, 'en-GB')['sprache'], 'another region of the same language is better than another language');
+});
+
+check('languages: what a version leaves out is taken from the original', function () use ($spoken, $shown): void {
+    $head = $shown($spoken(['en' => ['titel' => 'The mill', 'text' => 'texte/die-muehle.en.html']]), 'en');
+    same(['The mill', 'Ein Kauf im März', 'So erzählt es Anna.', 'Paul kauft die Mühle.', 850], [$head['titel'], $head['untertitel'], $head['herkunft'], $head['kurz'], $head['woerter']]);
+    same(['Der Brief.', 'Die Mühle.'], [$head['bild']['text'], $head['orte'][0]['text']]);
+});
+
+check('languages: a version that cannot be read is not there; the story stays', function () use ($spoken, $shown, $story, $english): void {
+    foreach ([['en' => 'The mill'], ['en' => ['titel' => '']], ['en' => ['titel' => 7]], ['EN' => $english], ['english' => $english], ["en\n" => $english], ['de' => $english]] as $versions) {
+        $head = $shown($spoken($versions), 'en');
+        same(['Die Mühle am Bach', 'de', ['de']], [$head['titel'], $head['sprache'], $head['sprachen']], json_encode($versions));
+    }
+    $head = $shown($story(['sprachen' => ['en' => $english]]), 'en');
+    same(['Die Mühle am Bach', '', []], [$head['titel'], $head['sprache'], $head['sprachen']], 'without the language of the original nobody can say what is a translation');
+    $head = $shown($story(['sprache' => 'Deutsch', 'sprachen' => ['en' => $english]]), 'en');
+    same(['Die Mühle am Bach', '', []], [$head['titel'], $head['sprache'], $head['sprachen']]);
+    $head = $shown($spoken(['en' => ['orte' => 'x', 'bild' => 'y', 'woerter' => 'viele'] + $english]), 'en');
+    same(['Die Mühle.', 'Der Brief.', 850], [$head['orte'][0]['text'], $head['bild']['text'], $head['woerter']], 'a field that is not what it should be is left as the original has it');
+});
+
+check('languages: every text file of a story, the original first', function () use ($spoken, $story, $english): void {
+    same(['texte/die-muehle.html', 'texte/die-muehle.en.html', 'texte/die-muehle.es.html'], Stories::textPaths($spoken(['en' => $english, 'es' => $english, 'x' => $english])));
+    same(['texte/die-muehle.html'], Stories::textPaths($story()));
+    same([], Stories::textPaths(['schluessel' => '../x']));
+});
+
+check('languages: a flag for the languages the stories are written in, none for any other', function (): void {
+    foreach (['de', 'en', 'es'] as $code) {
+        $flag = LanguageFlag::svg($code);
+        same(1, preg_match('/^<svg class="gs-flag" viewBox="0 0 30 20" aria-hidden="true" focusable="false">.+<\/svg>$/', $flag), $code);
+    }
+    same(LanguageFlag::svg('en'), LanguageFlag::svg('en-GB'), 'the flag stands for the language, whatever the region');
+    same(LanguageFlag::svg('de'), LanguageFlag::svg('de-AT'));
+    same(3, count(array_unique([LanguageFlag::svg('de'), LanguageFlag::svg('en'), LanguageFlag::svg('es')])));
+    same('', LanguageFlag::svg('fr'), 'no flag is drawn for it yet: the name of the language stands alone');
+    same('', LanguageFlag::svg(''));
+    same('', LanguageFlag::svg('"><script>'));
 });
 
 /* ---------- the stories at a person, a family, a place ---------- */

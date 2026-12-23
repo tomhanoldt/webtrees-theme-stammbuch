@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Geschichten;
 
 use Aura\Router\Route;
+use DomainException;
+use Fisharebest\Localization\Locale;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Contracts\UserInterface;
 use Fisharebest\Webtrees\DB;
@@ -47,6 +49,7 @@ use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_values;
+use function count;
 use function file_get_contents;
 use function html_entity_decode;
 use function implode;
@@ -54,6 +57,8 @@ use function is_array;
 use function is_file;
 use function is_string;
 use function json_encode;
+use function mb_strtoupper;
+use function mb_substr;
 use function preg_match;
 use function preg_match_all;
 use function preg_replace;
@@ -82,7 +87,9 @@ use function view;
  * too, OccupationWord). The stories also show where they belong:
  * on the Stammbaum's map (forTree()), at each person (a section of the person
  * page), at a family and at a place (atFamily(), atPlace()). Every member reads the finished stories,
- * except those about people the member may not see (Stories::heads()).
+ * except those about people the member may not see (Stories::heads()). A story that comes in
+ * more than one language is shown in the language the member reads the pages in, where it has
+ * that version; its page offers the others (`?sprache=<code>`).
  * See docs/operations.md, "Geschichten".
  */
 class GeschichtenModule extends AbstractModule implements ModuleCustomInterface, ModuleMenuInterface, ModuleTabInterface, ModuleGlobalInterface, RequestHandlerInterface
@@ -252,14 +259,15 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     /**
      * @param list<mixed> $raw
+     * @param string      $language the language to show the stories in where they have that version; '' for the one the member reads the pages in
      *
      * @return array{0: list<array<string,mixed>>, 1: array<string,array{label:string,life:string}>} the stories and the people in them
      */
-    private function visible(Tree $tree, array $raw): array
+    private function visible(Tree $tree, array $raw, string $language = ''): array
     {
         $people = $this->people($tree, $raw);
 
-        return [Stories::heads($raw, array_fill_keys(array_keys($people), true), Auth::isManager($tree)), $people];
+        return [Stories::heads($raw, array_fill_keys(array_keys($people), true), Auth::isManager($tree), $language !== '' ? $language : I18N::languageTag()), $people];
     }
 
     /** @var array<int,list<array<string,mixed>>> tree id => the stories this member may read, read once per request */
@@ -282,13 +290,14 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     }
 
     /**
-     * A story's text as the research repo wrote it, '' without one. Read only when the file
+     * A text of a story as the research repo wrote it (`$path`: texte/<name>.html, as
+     * Stories::textPath() and textPaths() give it), '' without one. Read only when the file
      * lies in texte/ itself: a link that leads out of the folder is not followed.
      */
-    private function rawText(string $key): string
+    private function rawText(string $path): string
     {
         $dir  = realpath($this->root() . 'texte');
-        $file = realpath($this->root() . 'texte/' . $key . '.html');
+        $file = realpath($this->root() . $path);
 
         return $dir !== false && $file !== false && str_starts_with($file, $dir . '/') ? (string) file_get_contents($file) : '';
     }
@@ -463,9 +472,22 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         };
     }
 
-    private function storyUrl(Tree $tree, string $key): string
+    /** Where a story opens: in the language the member reads the pages in, or in the version asked for. */
+    private function storyUrl(Tree $tree, string $key, string $language = ''): string
     {
-        return route(static::class . self::ROUTE_STORY, ['tree' => $tree->name(), 'schluessel' => $key]);
+        return route(static::class . self::ROUTE_STORY, ['tree' => $tree->name(), 'schluessel' => $key] + ($language !== '' ? ['sprache' => $language] : []));
+    }
+
+    /** A language in its own words ("Deutsch", "Español"); its code when webtrees does not know it. */
+    private static function languageName(string $code): string
+    {
+        try {
+            $name = Locale::create($code)->endonym();
+        } catch (DomainException) {
+            return $code;
+        }
+
+        return mb_strtoupper(mb_substr($name, 0, 1)) . mb_substr($name, 1);
     }
 
     private function pictureUrl(Tree $tree, string $path): string
@@ -563,7 +585,9 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     private function storyPage(ServerRequestInterface $request, Tree $tree): ResponseInterface
     {
         $key = Validator::attributes($request)->string('schluessel');
-        [$stories, $people] = $this->visible($tree, Stories::read($this->root()));
+        // the version asked for (a flag in the story's head); without one, the member's language decides
+        $asked = Validator::queryParams($request)->string('sprache', '');
+        [$stories, $people] = $this->visible($tree, Stories::read($this->root()), preg_match(Stories::LANGUAGE, $asked) === 1 ? $asked : '');
         $story = array_values(array_filter($stories, static fn (array $s): bool => $s['schluessel'] === $key))[0] ?? null;
         // a story the member may not read is, for the member, not there
         if ($story === null) {
@@ -572,7 +596,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
         $byKey = array_column($stories, null, 'schluessel');
         $words = $this->words($stories);
-        $raw   = $this->rawText($key);
+        $raw   = $this->rawText(Stories::textPath($story));
         $text  = $this->clean($tree, $raw, $byKey, $words);
         // the words the text marks, with what the lexicon says: for the note at the word, and for the list on paper
         $terms = array_map(fn (string $word): array => [
@@ -607,6 +631,14 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             'tree'     => $tree,
             'story'    => $story,
             'text'     => $text,
+            // the versions of a story that comes in more than one language, the original first
+            'versions' => count($story['sprachen']) > 1 ? array_map(fn (string $code): array => [
+                'code'    => $code,
+                'name'    => self::languageName($code),
+                'flag'    => LanguageFlag::svg($code),
+                'url'     => $this->storyUrl($tree, $key, $code),
+                'current' => $code === $story['sprache'],
+            ], $story['sprachen']) : [],
             // the tile's picture opens the story, unless the text shows it anyway
             'lead'     => $story['bild'] !== null && preg_match('/\.pdf$/i', $story['bild']['datei']) !== 1 && !str_contains($raw, $story['bild']['datei'])
                 ? ['src' => $this->pictureUrl($tree, $story['bild']['datei']), 'text' => $story['bild']['text']] : null,
@@ -779,9 +811,16 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
                 return true;
             }
         }
-        foreach ($stories as $story) {
-            if (str_contains($this->rawText($story['schluessel']), $path)) {
-                return true;
+        // a picture in a text, in whichever language the story is read
+        $shown = array_fill_keys(array_column($stories, 'schluessel'), true);
+        foreach (Stories::read($this->root()) as $entry) {
+            if (!is_array($entry) || !is_string($entry['schluessel'] ?? null) || !isset($shown[$entry['schluessel']])) {
+                continue;
+            }
+            foreach (Stories::textPaths($entry) as $text) {
+                if (str_contains($this->rawText($text), $path)) {
+                    return true;
+                }
             }
         }
         // a picture in a word's explanation: the lexicon is every member's

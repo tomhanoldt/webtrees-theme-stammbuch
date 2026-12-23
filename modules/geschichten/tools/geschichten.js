@@ -11,6 +11,9 @@
  * lexikon.json (words explained). Nothing else, no symlinks, and links in the
  * texts stay inside the folder: to its pictures, to another of its stories
  * (G:<schluessel>) or to a word of its lexicon (L:<schluessel>).
+ * A story may come in more languages: it says which one it is written in
+ * ("sprache") and carries its translations ("sprachen"), each with its text
+ * in texte/<schluessel>.<code>.html.
  * The format is in docs/operations.md, "Geschichten".
  */
 'use strict';
@@ -23,6 +26,10 @@ const XREF = /^[A-Za-z0-9_]+$/;
 const LINK = /^[A-Za-z0-9_]+[>=][A-Za-z0-9_]+$/;
 const PICTURE = /^bilder\/[^/]+\.(jpe?g|png|gif|webp|pdf)$/;
 const TEXT = /^texte\/([^/]+)\.html$/;
+// the code of a language as webtrees writes it: de, en-GB, pt-BR, zh-Hans
+const LANGUAGE = /^[a-z]{2,3}(?:-[A-Z][A-Za-z]{1,3})?$/;
+// what a translation may carry: the words of a story, nothing of what it is anchored at
+const VERSION_FIELDS = ['titel', 'untertitel', 'kurz', 'herkunft', 'woerter', 'text', 'bild', 'orte'];
 const STORY_LINK = /^G:/;
 const TERM_LINK = /^L:/;
 const EXTRA = ['epochen.json', 'lexikon.json'];
@@ -73,6 +80,42 @@ function keyed(name, list, errors, faults) {
   return keys;
 }
 
+// The translations of a story that can be told apart: [code, translation] for every code of a language other than the story's own.
+const versionsOf = s => (s?.sprachen && typeof s.sprachen === 'object' && !Array.isArray(s.sprachen) ? Object.entries(s.sprachen) : [])
+  .filter(([code]) => LANGUAGE.test(code) && code !== s.sprache);
+
+// What is wrong with one translation of a story, as texts without the story's name and the language.
+function versionFaults(s, code, v, present) {
+  if (!LANGUAGE.test(code)) return ['is not the code of a language as webtrees writes it, like de, en-GB or pt-BR.'];
+  if (code === s.sprache) return ['is the language of the original, not a translation.'];
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return ['must be an object with "titel" and "text".'];
+  const out = [];
+  for (const k of Object.keys(v)) {
+    if (!VERSION_FIELDS.includes(k)) out.push(`"${k}" does not belong in a translation (only the words: ${VERSION_FIELDS.join(', ')}).`);
+  }
+  if (!isText(v.titel)) out.push('"titel" is missing.');
+  for (const k of ['untertitel', 'kurz', 'herkunft']) if (v[k] != null && typeof v[k] !== 'string') out.push(`"${k}" must be a text.`);
+  if (v.woerter != null && !(Number.isInteger(v.woerter) && v.woerter >= 0)) out.push('"woerter" must be a number.');
+  const text = `texte/${s.schluessel}.${code}.html`;
+  if (v.text !== text) out.push(`"text" must be ${text}.`);
+  else if (!present.has(text)) out.push(`${text} is missing.`);
+  if (v.bild != null && !(typeof v.bild === 'object' && Object.keys(v.bild).every(k => k === 'text') && typeof v.bild.text === 'string')) {
+    out.push('"bild" may only carry "text", what stands under the story\'s picture.');
+  }
+  if (v.orte != null) {
+    // a place of the story, and with a year the place in that year (a story may name a place twice)
+    const places = new Set((Array.isArray(s.orte) ? s.orte : []).flatMap(o => [o?.ort, `${o?.ort} ${o?.jahr}`]));
+    if (!isList(v.orte, o => isText(o?.ort) && isText(o?.text) && (o.jahr == null || isYear(o.jahr)) && Object.keys(o).every(k => ['ort', 'jahr', 'text'].includes(k)))) {
+      out.push('"orte" must be a list of {ort, jahr?, text}: the note at a place of the story.');
+    } else {
+      for (const o of v.orte) {
+        if (!places.has(o.jahr == null ? o.ort : `${o.ort} ${o.jahr}`)) out.push(`"orte" names ${o.ort}${o.jahr == null ? '' : ` in ${o.jahr}`}, which is not a place of the story.`);
+      }
+    }
+  }
+  return out;
+}
+
 // What is wrong with one entry of geschichten.json, as texts without the story's name.
 function faults(s, present) {
   const out = [];
@@ -104,6 +147,13 @@ function faults(s, present) {
       && (o.land == null || isText(o.land)) && (o.region == null || (isText(o.region) && isText(o.land)))
       && (none || (both && Math.abs(o.lat) <= 90 && Math.abs(o.lon) <= 180));
   }), 'must be a list of {ort, name, land?, region?, jahr?, text?, lat?, lon?}, with lat and lon together and on the globe, and no region without its land');
+
+  optional('sprache', v => LANGUAGE.test(v), 'must be the code of a language as webtrees writes it, like de, en-GB or pt-BR');
+  if (s.sprachen != null) {
+    if (!LANGUAGE.test(s.sprache ?? '')) out.push('"sprachen" needs "sprache": the language the story itself is written in.');
+    if (typeof s.sprachen !== 'object' || Array.isArray(s.sprachen)) out.push('"sprachen" must be an object: the code of a language, and the translation into it.');
+    else for (const [code, v] of Object.entries(s.sprachen)) for (const fault of versionFaults(s, code, v, present)) out.push(`"sprachen", "${code}": ${fault}`);
+  }
 
   if (s.text !== `texte/${s.schluessel}.html`) out.push(`"text" must be texte/${s.schluessel}.html.`);
   else if (!present.has(s.text)) out.push(`${s.text} is missing.`);
@@ -200,11 +250,17 @@ function check(dir) {
   };
   for (const t of terms || []) if (KEY.test(t?.schluessel ?? '') && isText(t.text)) linkFaults(`lexikon.json, ${t.schluessel}`, t.text);
 
+  // the texts the stories name: each story's own, and one per translation
+  const texts = new Set();
+  for (const s of stories) {
+    if (!KEY.test(s?.schluessel ?? '')) continue;
+    texts.add(`texte/${s.schluessel}.html`);
+    for (const [code] of versionsOf(s)) texts.add(`texte/${s.schluessel}.${code}.html`);
+  }
   for (const f of files) {
-    const text = TEXT.exec(f);
     if (f === 'geschichten.json' || EXTRA.includes(f) || PICTURE.test(f)) continue;
-    if (!text) errors.push(`${f}: this file does not belong here (allowed: geschichten.json, epochen.json, lexikon.json, texte/<schluessel>.html, bilder/*.jpg|png|gif|webp|pdf).`);
-    else if (!keys.has(text[1])) errors.push(`${f}: no story has this schluessel.`);
+    if (!TEXT.test(f)) errors.push(`${f}: this file does not belong here (allowed: geschichten.json, epochen.json, lexikon.json, texte/<schluessel>.html, texte/<schluessel>.<code>.html of a translation, bilder/*.jpg|png|gif|webp|pdf).`);
+    else if (!texts.has(f)) errors.push(`${f}: no story has this text (a story's text is texte/<schluessel>.html, a translation's texte/<schluessel>.<code>.html).`);
     else linkFaults(f, fs.readFileSync(path.join(dir, f), 'utf8'));
   }
   return { errors, stories };
