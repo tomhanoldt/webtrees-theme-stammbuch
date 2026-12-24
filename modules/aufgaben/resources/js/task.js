@@ -137,7 +137,9 @@
       ...s.ways.filter((w, i) => i === 0 ? (w.to || w.subject || w.text || w.enclose) : true).map((w, i, all) => wayCard(w, s.ways.indexOf(w), all)),
       s.after ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Afterwards')), rich(s.after)) : null,
       files.length ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Documents')),
-        h('ul', { class: 'au-files' }, ...files.map(f => h('li', {}, h('a', { href: f.full, download: '' }, f.title))))) : null,
+        h('ul', { class: 'au-files' }, ...files.map(f => h('li', {},
+          // (a video of YouTube is played by the theme's lightbox.js, nothing to save)
+          f.video ? h('a', { href: f.full, 'data-video': f.video, 'data-video-title': f.title }, f.title) : h('a', { href: f.full, download: '' }, f.title))))) : null,
     ].filter(Boolean));
   }
 

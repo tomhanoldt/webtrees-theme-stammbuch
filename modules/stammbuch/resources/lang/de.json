@@ -20,6 +20,7 @@
   "Child": "Kind",
   "Children": "Kinder",
   "Close the picture": "Bild schließen",
+  "Close the video": "Video schließen",
   "Daughter": "Tochter",
   "Download the picture": "Bild herunterladen",
   "Facts and events": "Tatsachen und Ereignisse",
@@ -32,6 +33,7 @@
   "Next picture": "Nächstes Bild",
   "No facts exist for this family.": "Es sind keine Ereignisse für diese Familie vorhanden.",
   "No family is known yet.": "Noch ist keine Familie bekannt.",
+  "Open on YouTube": "Auf YouTube öffnen",
   "Parents": "Eltern",
   "Picture %s of %s": "Bild %s von %s",
   "Picture, enlarged": "Bild, vergrößert",
@@ -49,6 +51,7 @@
   "Start": "Start",
   "Stories": "Geschichten",
   "The picture could not be loaded.": "Das Bild konnte nicht geladen werden.",
+  "Video from YouTube": "Video von YouTube",
   "Wife": "Ehefrau",
   "Your account": "Account"
 }

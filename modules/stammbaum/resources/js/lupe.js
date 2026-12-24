@@ -971,6 +971,10 @@
   const bestOf = items => items.reduce((m, i) => Math.max(m, i.quay ?? -1), -1);
   const quayCls = q => q >= 0 && QUAY[q] ? QUAY[q].cls : 'none';
 
+  // a video of YouTube among the thumbnails: the theme's sign for one; a click plays it (the theme's lightbox.js)
+  const videoThumb = (f, cls) => h('button', { type: 'button', class: cls, title: f.title, 'data-video': f.video, 'data-video-title': f.title },
+    h('i', { class: 'fb-play', 'aria-hidden': 'true' }), h('span', {}, f.title));
+
   // thumbnails for images (they open in the site's viewer, the theme's lightbox.js), plain links for documents
   function mediaStrip(xrefs) {
     const out = [];
@@ -978,7 +982,7 @@
       const m = MEDIA[x];
       if (!m) continue;
       for (const f of m.files) {
-        out.push(f.image && f.thumb
+        out.push(f.video ? videoThumb(f, 'thumb') : f.image && f.thumb
           ? h('button', { type: 'button', class: 'thumb', title: f.title, 'data-lightbox': f.full, 'data-lightbox-original': f.original, 'data-lightbox-title': f.title },
             h('img', { src: f.thumb, alt: f.title, loading: 'lazy' }), h('span', {}, f.title))
           : h('a', { class: 'doc', href: f.full || m.url, target: '_blank', rel: 'noopener' }, h('b', {}, f.type || t('Document')), h('span', {}, f.title)));

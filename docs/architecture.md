@@ -30,6 +30,19 @@ dates, colour by sex, the person themselves marked); the ways to add someone are
 leads to the tree's home page, not webtrees' "My page" (`process()`, a middleware); the account
 menu has no "My page" or block editing.
 
+A video is shown without loading anything from YouTube until someone asks for it. The research
+names a video by its address on YouTube (in a story's text, or as the file of a media object at a
+person: `docs/operations.md`); the server turns it into the video's id (`Stammbaum\Video`,
+tested; `StoryHtml` for a story's text, `GraphExtractor` for a media file: `video`), and the page
+shows a tile drawn by the theme alone: `a.fb-video` in a story, `i.fb-play` in the place of a
+thumbnail among a person's pictures (Stammbaum details, Personen "Bilder", a task's documents).
+A click on an element with `data-video="<id>"` (`data-video-title`) plays it: with
+`data-video-inline` where the tile stands, otherwise over the page. The player is an `iframe` to
+`youtube-nocookie.com` (`resources/js/video.js`, no DOM, tested, knows the addresses;
+`lightbox.js` plays), sandboxed so it cannot move the page, and told the site's address only
+(`referrerpolicy`: YouTube refuses a player that names no site). Closing the player removes it.
+On paper a video is its name and address. webtrees' own pages show such a media object as a link.
+
 One viewer for every picture (`resources/js/lightbox.js`, on every page through `bodyContent()`
 and `views/lightbox.phtml`): a click or Enter on a picture opens it over the page on a dark
 ground, where it is enlarged and moved with the buttons, the wheel, a double click, the keys

@@ -636,12 +636,19 @@ final class GraphExtractor
         $files = [];
         foreach ($media->mediaFiles() as $file) {
             $isImage = $file->isImage();
+            // a file that is the address of a video on YouTube: the page gets the video's id and plays it when asked
+            $video = $file->isExternal() ? Video::id($file->filename()) : '';
             $files[] = [
-                'title' => $this->text($file->title() !== '' ? $file->title() : $file->filename()),
+                'title' => $this->text($file->title() !== '' ? $file->title() : ($video !== '' ? $media->fullName() : $file->filename())),
                 'type'  => $this->text($file->type()),
                 'image' => $isImage,
+                'video' => $video,
                 'thumb' => $isImage ? $file->imageUrl(360, 360, 'contain') : '',
-                'full'  => $isImage ? $file->imageUrl(1600, 1600, 'contain') : $file->downloadUrl('inline'),
+                'full'  => match (true) {
+                    $isImage      => $file->imageUrl(1600, 1600, 'contain'),
+                    $video !== '' => Video::watchUrl($video),
+                    default       => $file->downloadUrl('inline'),
+                },
                 // the picture as it was loaded: what the viewer fetches when a reader enlarges it, and what it saves
                 'original' => $isImage ? $file->downloadUrl('inline') : '',
             ];
