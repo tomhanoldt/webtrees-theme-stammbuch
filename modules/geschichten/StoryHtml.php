@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\HTMLDocument;
 use Dom\Node;
 use Dom\Text;
+use Stammbaum\Video;
 
 use function array_filter;
 use function array_unique;
@@ -30,7 +31,9 @@ use const PREG_SPLIT_DELIM_CAPTURE;
  * (texte/<schluessel>.html); what reaches the browser is only what this class lets through:
  * the tags of running prose, links to the web, to other stories (G:<schluessel>) and to words of
  * the lexicon (L:<schluessel>, marked so the page can explain them), pictures from the story's
- * own bilder/ folder, and @I21@ turned into the person's name and link. It parses as a browser does (PHP's HTML5
+ * own bilder/ folder, a video of YouTube (a link marked class="video": the page gets the video's
+ * id and plays it only when the reader asks, so nothing of YouTube is loaded with the page), and
+ * @I21@ turned into the person's name and link. It parses as a browser does (PHP's HTML5
  * parser), so nothing is read differently here and there. Plain PHP without webtrees, so it
  * can be tested (tests/StoriesTest.php): where a picture, a record or another story lives comes in
  * as functions.
@@ -65,6 +68,9 @@ final class StoryHtml
     private const string TERM    = '/^L:([a-z0-9]+(?:-[a-z0-9]+)*)$/';
     /** How a word of the lexicon is marked in a cleaned text. */
     private const string TERM_CLASS = 'gs-term';
+    /** How a text marks a link as a video to show, and how the page marks the one it plays (the theme's player.js). */
+    private const string VIDEO       = 'video';
+    private const string VIDEO_CLASS = 'fb-video';
     /** Ids of a text get this prefix, so a text cannot take a name the page itself uses. */
     private const string PREFIX  = 'g-';
 
@@ -148,7 +154,14 @@ final class StoryHtml
                 $node->replaceWith(...iterator_to_array($node->childNodes));
                 continue;
             }
+            $video = $node->localName === 'a' && in_array(self::VIDEO, preg_split('/\s+/', (string) $node->getAttribute('class')) ?: [], true) ? Video::id($href) : '';
             self::attributes($node, $picture, (string) $to);
+            if ($video !== '') {
+                $node->setAttribute('href', Video::watchUrl($video));
+                $node->setAttribute('class', self::VIDEO_CLASS);
+                $node->setAttribute('data-video', $video);
+                $node->setAttribute('data-video-inline', '');
+            }
             if ($word !== '') {
                 $node->setAttribute('class', self::TERM_CLASS);
                 $node->setAttribute('data-term', $word);

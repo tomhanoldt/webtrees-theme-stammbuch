@@ -120,7 +120,10 @@
   // a picture opens in the site's viewer (the theme's lightbox.js), with the way to its record
   const files = Object.values(RAW.media || {}).flatMap(m => m.files.map(f => ({ f, m })));
   $('pz-tab-media').append(' ', h('span', { class: 'pz-tab-n' }, num.format(files.length)));
-  $('pz-gallery').replaceChildren(...(files.length ? files.map(({ f, m }) => (f.image && f.thumb
+  $('pz-gallery').replaceChildren(...(files.length ? files.map(({ f, m }) => (f.video
+    // a video of YouTube: the theme's sign for one; a click plays it (lightbox.js)
+    ? h('button', { type: 'button', class: 'pz-thumb', 'data-video': f.video, 'data-video-title': f.title }, h('i', { class: 'fb-play', 'aria-hidden': 'true' }), h('span', {}, f.title))
+    : f.image && f.thumb
     ? h('button', { type: 'button', class: 'pz-thumb', 'data-lightbox': f.full, 'data-lightbox-original': f.original, 'data-lightbox-title': f.title,
       'data-lightbox-more-href': m.url || null, 'data-lightbox-more-label': m.url ? t('Go to the media object') : null },
       h('img', { src: f.thumb, alt: '', loading: 'lazy' }), h('span', {}, f.title))

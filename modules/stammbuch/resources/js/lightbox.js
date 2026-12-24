@@ -14,6 +14,12 @@
  * The pictures inside one element with data-lightbox-group belong together; without such an
  * element, all pictures of the page do.
  *
+ * A video from YouTube is played here too, when someone asks for it and not before: until then
+ * a page loads nothing from YouTube. What starts it is an element with data-video="<id of the
+ * video>" and optionally data-video-title; with data-video-inline it plays where it stands (in
+ * a story's text), otherwise over the page. The player is YouTube's address without cookies
+ * (video.js, tested). Held with a modifier key, a link opens as links do.
+ *
  * Text only: everything is added as text nodes and elements, never HTML. The arithmetic is in
  * zoom.js (tested); the texts come from the theme (#fb-lightbox-texts).
  */
@@ -380,6 +386,76 @@
     openFrom(el);
   });
 
+  /* ---------- videos ---------- */
+
+  const V = window.StammbuchVideo;
+  let player = null;       // the viewer for a video over the page, made when the first one is played
+  let playedFrom = null;
+
+  // YouTube's player for one video. It may play, go full screen and open YouTube in a new tab; it
+  // may not move this page elsewhere. It is told the site's address only, not the page's.
+  function frame(video, title) {
+    return h('iframe', {
+      class: 'fb-video-player', src: V.embedUrl(video), title: title || t('Video from YouTube'),
+      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true,
+      sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox',
+      referrerpolicy: 'strict-origin-when-cross-origin',
+    });
+  }
+
+  function buildPlayer() {
+    const stage = h('div', { class: 'fb-vp-stage' });
+    const title = h('span', { class: 'fb-lb-title' });
+    const more = h('a', { class: 'fb-lb-more', target: '_blank', rel: 'noopener' }, t('Open on YouTube'));
+    const close = button('close', t('Close the video'), 'fb-lb-close', () => dialog.close());
+    const dialog = h('dialog', { class: 'fb-lb fb-vp', 'aria-label': t('Video from YouTube') },
+      stage, close, h('div', { class: 'fb-lb-foot' }, h('p', { class: 'fb-lb-caption' }, title, more)));
+    document.body.append(dialog);
+    player = { dialog, stage, title, more, close };
+    dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove('fb-lb-open');
+      stage.replaceChildren();   // the video stops
+      if (playedFrom && document.contains(playedFrom)) playedFrom.focus();
+      playedFrom = null;
+    });
+    dialog.addEventListener('keydown', e => e.stopPropagation());
+    // a click beside the video closes
+    stage.addEventListener('click', e => { if (e.target === stage) dialog.close(); });
+  }
+
+  /** Plays a video over the page; `from` gets the focus back. False when `video` is no id of one. */
+  function play(video, title, from) {
+    if (!V || !V.embedUrl(video)) return false;
+    if (!player) buildPlayer();
+    playedFrom = from || null;
+    player.title.textContent = title || '';
+    player.more.href = V.watchUrl(video);
+    player.stage.replaceChildren(frame(video, title));
+    document.documentElement.classList.add('fb-lb-open');
+    if (!player.dialog.open) player.dialog.showModal();
+    player.close.focus();
+    return true;
+  }
+
+  /** Plays a video where its tile stands: the player takes the tile's place. */
+  function playInPlace(el, video, title) {
+    if (!V || !V.embedUrl(video)) return false;
+    const box = h('div', { class: 'fb-video-frame' }, frame(video, title));
+    el.replaceWith(box);
+    box.firstChild.focus();
+    return true;
+  }
+
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const el = e.target instanceof Element ? e.target.closest('[data-video]') : null;
+    if (!el || el.closest('.fb-lb')) return;
+    const title = el.dataset.videoTitle || el.textContent.trim();
+    const played = el.hasAttribute('data-video-inline') ? playInPlace(el, el.dataset.video, title) : play(el.dataset.video, title, el);
+    // (anything that is no video stays what it is: a link goes where it leads)
+    if (played) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
   upgrade(document);
-  window.StammbuchLightbox = { open, upgrade };
+  window.StammbuchLightbox = { open, upgrade, play };
 })();

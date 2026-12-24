@@ -82,7 +82,8 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
 
     /**
      * Every picture the site shows opens in one viewer, where it can be enlarged, moved and
-     * saved (resources/js/lightbox.js; zoom.js has its arithmetic, tested). The viewer gets its
+     * saved (resources/js/lightbox.js; zoom.js has its arithmetic, tested), and a video of YouTube
+     * is played by it when a reader asks (video.js knows the addresses, tested). The viewer gets its
      * texts in the page's language: those of resources/lang/de.json it asks for with t().
      */
     public function bodyContent(): string
@@ -95,7 +96,7 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
 
         return view($this->name() . '::lightbox', [
             'texts' => json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            'js'    => [$this->assetUrl('js/zoom.js'), $this->assetUrl('js/lightbox.js')],
+            'js'    => [$this->assetUrl('js/zoom.js'), $this->assetUrl('js/video.js'), $this->assetUrl('js/lightbox.js')],
         ]);
     }
 

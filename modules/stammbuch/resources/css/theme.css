@@ -2111,3 +2111,138 @@ html.fb-lb-open {
         display: none !important;
     }
 }
+
+/* ---------- a video from YouTube: a tile that says what it is; a click plays it (lightbox.js) ---------- */
+
+/* in a story's text: as wide as the text, with what it shows written on it */
+.fb-video {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    aspect-ratio: 16 / 9;
+    padding: 16px 18px;
+    font-size: var(--fb-text-base);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--fb-text);
+    text-decoration: none;
+    background: var(--fb-primary-soft);
+    border: 1px solid var(--fb-outline);
+    border-radius: var(--fb-radius);
+    cursor: pointer;
+}
+
+.fb-video:hover {
+    color: var(--fb-text);
+    border-color: var(--fb-primary);
+}
+
+.fb-video:focus-visible {
+    outline: 2px solid var(--fb-primary);
+    outline-offset: 3px;
+}
+
+/* the button to play, in the middle; where the video comes from, in the corner */
+.fb-video::before,
+.fb-play::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    background: var(--fb-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 7.5v9l7-4.5z' fill='%23fff'/%3E%3C/svg%3E") center / 100% no-repeat;
+    border-radius: 50%;
+    box-shadow: var(--fb-shadow-1);
+}
+
+.fb-video:hover::before,
+:hover > .fb-play::before {
+    background-color: var(--fb-primary-hover);
+}
+
+.fb-video::after,
+.fb-play::after {
+    content: "YouTube";
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    font-size: var(--fb-text-xs);
+    font-weight: 600;
+    color: var(--fb-muted);
+}
+
+/* among thumbnails (a person's pictures): the same sign, small, in the place of a picture */
+.fb-play {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    font-style: normal;
+    background: var(--fb-primary-soft);
+}
+
+.fb-play::before {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+}
+
+.fb-play::after {
+    top: 6px;
+    right: 8px;
+}
+
+/* the player, where the tile stood */
+.fb-video-frame {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--fb-surface-2);
+    border-radius: var(--fb-radius);
+}
+
+.fb-video-player {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* the player over the page: as large as the window allows */
+.fb-vp-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 8px;
+}
+
+.fb-vp-stage .fb-video-player {
+    width: min(100%, calc((100dvh - 190px) * 16 / 9));
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: #000;
+    border-radius: var(--fb-radius);
+}
+
+@media print {
+    /* on paper a video is its name and where to find it */
+    .fb-video {
+        display: block;
+        aspect-ratio: auto;
+        padding: 0;
+        background: none;
+        border: 0;
+    }
+
+    .fb-video::before {
+        content: none;
+    }
+
+    .fb-video::after {
+        content: " (" attr(href) ")";
+        position: static;
+        font-weight: 400;
+    }
+}

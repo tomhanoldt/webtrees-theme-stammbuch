@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Which stories a member sees, and what of their text reaches the page. Plain PHP with
 // assert, run by `make test` in the webtrees image (no extra dependencies). Made-up data only.
 
+require __DIR__ . '/../../stammbaum/Video.php';
 require __DIR__ . '/../Stories.php';
 require __DIR__ . '/../StoryHtml.php';
 require __DIR__ . '/../LanguageFlag.php';
@@ -375,6 +376,21 @@ check('text: plain prose stays as it is, umlauts and all', function () use ($cle
 check('text: scripts, styles and frames go with all they hold; unknown wrappers go, their words stay', function () use ($clean): void {
     same('<p>vorher</p><p>nachher</p>', $clean('<p>vorher</p><script>alert(1)</script><style>p{}</style><iframe src="https://example.org"></iframe><p>nachher</p>'));
     same('<p>ein Wort</p>', $clean('<p><font color="red">ein <marquee>Wort</marquee></font></p>'));
+});
+
+check('text: a video of YouTube is a link the page plays in place, and nothing of YouTube is loaded before', function () use ($clean): void {
+    $tile = '<figure><a href="https://www.youtube.com/watch?v=aB3_dE-6gH9" class="fb-video" data-video="aB3_dE-6gH9" data-video-inline="">Oma erzählt vom Umzug</a></figure>';
+    same($tile, $clean('<figure><a class="video" href="https://www.youtube.com/watch?v=aB3_dE-6gH9">Oma erzählt vom Umzug</a></figure>'));
+    // (the address is the plain one of the video, whatever the text wrote)
+    same($tile, $clean('<figure><a class="video" href="https://youtu.be/aB3_dE-6gH9?t=10" onclick="x()">Oma erzählt vom Umzug</a></figure>'));
+    // an ordinary link to YouTube stays an ordinary link
+    same('<p><a href="https://youtu.be/aB3_dE-6gH9">dort</a></p>', $clean('<p><a href="https://youtu.be/aB3_dE-6gH9">dort</a></p>'));
+    // marked as a video without being one: a link, or only its words
+    same('<p><a href="https://example.org/film">Film</a></p>', $clean('<p><a class="video" href="https://example.org/film">Film</a></p>'));
+    same('<p><a>Film</a></p>', $clean('<p><a class="video" href="javascript:alert(1)">Film</a></p>'));
+    same('<p>Film</p>', $clean('<p class="video">Film</p>'));
+    // a text cannot make a tile of its own
+    same('<p><a href="https://example.org/">x</a></p>', $clean('<p><a class="fb-video" data-video="aB3_dE-6gH9" data-video-inline href="https://example.org/">x</a></p>'));
 });
 
 check('text: no attribute gets through that could run something', function () use ($clean): void {
