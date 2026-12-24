@@ -110,23 +110,31 @@ bigger, the centuries labelled with a faint line down the map. The columns are g
 from its neighbours, 30 years a generation) and `timeRuler()` spreads the years linearly between
 the columns as they are on screen, the lens' squeeze included (both in graph.js, tested).
 
-The third view, 'Zeit' (`?ansicht=zeit`), is a journey back through the years instead of a map:
-the newest person or story stands large in front, what lies further back is smaller and nearer
-to the point the way runs to; scrolling, dragging, spreading two fingers, the arrow keys, the two
-zoom buttons (ten years) or the line at the bottom walk into the past, past what stands in front,
-while what lies behind it grows. People stand at the year they were born (someone known only by
-a death a lifetime before it), stories at the year they begin; the father's people and their
-stories on the left of the way, the mother's on the right, everyone else where there is more
-room. The years lie across the way; a time the stories name (`epochen.json`) is called out where
-the traveller enters it, and the times of the year the traveller stands in are named under that
-year. It shows who the map shows (the anchor, "Geschwister", "Umfeld", the filters dim), a
-story when someone it is about is on the map, and every picture of a time. A click on a person
-opens their details as in the other views, a story's card leads to the story; someone chosen
-in the list is walked to. `time.js` (no DOM, `tests/time.test.js`) has the arithmetic
-(`project()`, `sides()`, `entries()`, `place()`, `marks()`), `zeit.js` draws it as plain elements
-moved by transforms, only what is in sight; `lupe.js` tells it who is on the map and what is
-chosen (`update()`) and hears whom someone picked. The server adds what it needs to what it sent
-already: a story's kind and picture and the epochs (`GeschichtenModule::forTree()`), and a
+The third view, 'Zeit' (`?ansicht=zeit`), is a journey back through the years instead of a map,
+seen by someone who walks it: the ground runs up the picture to a far end under the year the
+traveller stands in. What happened in that year stands at their feet in full size and can be
+read; what lies further back stands higher up and smaller (far off a plain tile without words).
+Scrolling, dragging, spreading two fingers, the arrow keys, the two zoom buttons (ten years) or
+the line at the bottom walk into the past: what is passed sinks away at the feet, what lies
+behind it grows. People stand at the year they were born (someone known only by a death a
+lifetime before it), stories at the year they begin. The way in the middle carries the years
+(every tenth, the single ones just ahead as on a ruler), the times the stories name
+(`epochen.json`) as tinted stretches, named where the traveller enters them, and, where the
+picture is wide enough, the stories themselves; the father's people stand in lanes on its left,
+the mother's on its right, everyone else where there is more room. On a narrow picture the way
+carries the years only and the stories stand on the side of their people. How many lanes a side
+has and how wide a card is follows from the room (`layout()`); far off the ground keeps some of
+its width, so the lanes stay apart. The times of the year the traveller stands in are named
+under that year. It shows who the map shows (the anchor, "Geschwister", "Umfeld", the filters
+dim), a story when someone it is about is on the map, and every picture of a time. As on the
+map, a click on a person opens their details, a double click makes them the anchor (the
+traveller stays in their year), and a mouse resting on a card brings it to the front and shows
+the popover of the map beside it; a story's card leads to the story; someone chosen in the list
+is walked to. `time.js` (no DOM, `tests/time.test.js`) has the arithmetic (`project()`,
+`sides()`, `entries()`, `layout()`, `place()`, `band()`, `marks()`, `steps()`), `zeit.js` draws
+it as plain elements moved by transforms, only what is in sight; `lupe.js` tells it who is on
+the map and what is chosen (`update()`) and hears whom someone picked, pointed at or made the
+anchor. The server adds what it needs to what it sent already: a story's kind and picture and the epochs (`GeschichtenModule::forTree()`), and a
 person's own picture where the tree gives them one (`pic`, asked for only when the record has
 a picture: `GraphExtractor::person()`). With reduced motion the camera jumps instead of gliding.
 

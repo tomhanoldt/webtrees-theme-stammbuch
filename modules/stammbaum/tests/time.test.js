@@ -40,6 +40,9 @@ test('project: what the traveller has passed grows on and fades, then it is gone
   const passing = T.project(1950 + T.NEAR / 2, 1950);
   assert.ok(passing.scale > 1);
   near(passing.opacity, 0.5);
+  near(passing.sink, 0.5, 'half way down');
+  assert.equal(T.project(1950, 1950).sink, 0);
+  assert.equal(T.project(1900, 1950).sink, 0, 'what lies ahead stands');
   assert.equal(T.project(1950 + T.NEAR, 1950), null);
   assert.equal(T.project(2000, 1950), null);
   assert.equal(T.project(1950 - 2000, 1950), null, 'too far to tell apart');
@@ -74,20 +77,75 @@ test('entries: who belongs to neither side is put where there is more room, the 
   assert.equal(Math.abs(sides.reduce((a, b) => a + b, 0)), 0, 'four entries: two a side');
 });
 
-test('place: every entry gets a spot on its wall, beside the way, and neighbours in time do not cover each other', () => {
-  const { entries } = T.entries(model, ['A', 'S', 'K', 'F', 'M', 'FF', 'FM', 'MF'], [], 'A');
-  const placed = T.place(entries);
+test('layout: the way in the middle, lanes beside it as the picture has room, everything inside the picture', () => {
+  for (const [w, stories] of [[1920, true], [1380, true], [1380, false], [1024, true], [768, true], [600, true], [360, true], [320, false]]) {
+    const L = T.layout(w, 700, { top: 120, bottom: 90, stories });
+    assert.equal(L.vx, w / 2);
+    assert.equal(L.vy, 120);
+    assert.equal(L.ground, 700 - 120 - 90, 'what stands at the traveller\'s year stands above the foot of the picture');
+    assert.ok(L.perSide >= 1 && L.perSide <= 3);
+    assert.ok(L.card >= 96, `a card is wide enough to read at ${w}: ${L.card}`);
+    assert.equal(L.x(0), 0, 'the way is the middle');
+    for (let lane = 1; lane <= L.perSide; lane++) {
+      assert.equal(L.x(-lane), -L.x(lane), 'both sides alike');
+      const inner = L.x(lane) - L.card / 2;
+      const before = lane === 1 ? (L.onWay ? Math.max(L.path, L.story) / 2 : L.path / 2) : L.x(lane - 1) + L.card / 2;
+      assert.ok(inner > before, `lane ${lane} at ${w} stands clear of what is nearer to the way`);
+    }
+    assert.ok(L.x(L.perSide) + L.card / 2 <= w / 2, `the outermost lane is inside the picture at ${w}`);
+  }
+  const wide = T.layout(1380, 700, { top: 120, bottom: 90, stories: true });
+  near(wide.across(1), 1, 'at the traveller\'s feet the ground has its full width');
+  assert.ok(wide.across(0.1) > 0.1 && wide.across(0.1) < wide.across(0.5), 'far off it is narrower, but wider than the things on it are small');
+  assert.ok(wide.across(0) > 0, 'the far end of the way is a line, not a point');
+  assert.equal(T.layout(1380, 700, { top: 120, bottom: 90, stories: true }).perSide, 2);
+  assert.equal(T.layout(1920, 700, { top: 120, bottom: 90, stories: true }).perSide, 3);
+  assert.equal(T.layout(1380, 700, { top: 120, bottom: 90, stories: true }).onWay, true, 'a wide picture: the stories stand on the way');
+  assert.equal(T.layout(360, 700, { top: 120, bottom: 90, stories: true }).onWay, false, 'a phone: they stand beside it');
+  assert.equal(T.layout(1380, 700, { top: 120, bottom: 90, stories: false }).onWay, false);
+  assert.ok(T.layout(1380, 700, { top: 120, bottom: 90, stories: false }).path < T.layout(1380, 700, { top: 120, bottom: 90, stories: true }).path, 'a way nothing stands on is narrow');
+});
+
+test('place: stories on the way, people in the lanes of their side, and neighbours in time not behind each other', () => {
+  const { entries } = T.entries(model, ['A', 'S', 'K', 'F', 'M', 'FF', 'FM', 'MF'], [story('brief', 1955, ['F'])], 'A');
+  const placed = T.place(entries, { perSide: 2, onWay: true });
   assert.equal(placed.length, entries.length);
   for (const e of placed) {
-    assert.equal(Math.sign(e.u), e.side);
-    assert.ok(Math.abs(e.u) >= T.WAY && Math.abs(e.u) <= 1, `the way in the middle stays free: ${e.u}`);
-    assert.ok(Math.abs(e.v) <= 1);
+    if (e.kind === 'story') assert.equal(e.lane, 0);
+    else { assert.equal(Math.sign(e.lane), e.side); assert.ok(Math.abs(e.lane) >= 1 && Math.abs(e.lane) <= 2); }
   }
-  const left = placed.filter(e => e.side === -1);
+  const left = placed.filter(e => e.side === -1 && e.kind === 'person');
   for (let i = 1; i < left.length; i++) {
-    if (Math.abs(left[i].year - left[i - 1].year) < 5) assert.notEqual(left[i].v, left[i - 1].v, 'born within a few years: at different heights');
+    if (Math.abs(left[i].year - left[i - 1].year) < 5) assert.notEqual(left[i].lane, left[i - 1].lane, 'born within a few years: in different lanes');
   }
-  assert.deepEqual(T.place(entries), placed, 'the same every time');
+  assert.deepEqual(T.place(entries, { perSide: 2, onWay: true }), placed, 'the same every time');
+  const beside = T.place(entries, { perSide: 1, onWay: false });
+  assert.equal(beside.find(e => e.kind === 'story').lane, -1, 'no room on the way: a story stands on the side of its people');
+  assert.ok(beside.every(e => Math.abs(e.lane) === 1));
+});
+
+test('place: the first of a side stands next to the way', () => {
+  const { entries } = T.entries(model, ['F', 'M'], [], 'A');
+  assert.deepEqual(T.place(entries, { perSide: 3, onWay: true }).map(e => e.lane).sort(), [-1, 1]);
+});
+
+test('detail: far off a thing is a plain tile, nearer it says who it is', () => {
+  assert.equal(T.detail(1), 'full');
+  assert.equal(T.detail(T.DETAIL), 'full');
+  assert.equal(T.detail(T.DETAIL - 0.01), 'tile');
+});
+
+test('band: a time lies on the way from its first year to its last', () => {
+  const band = T.band(1918, 1933, 1950);
+  near(band.near, T.project(1933, 1950).scale);
+  near(band.far, T.project(1918, 1950).scale);
+  const inside = T.band(1918, 1933, 1925);
+  assert.ok(inside.near > 1, 'the traveller stands in it: it reaches under their feet and beyond');
+  near(inside.far, T.project(1918, 1925).scale);
+  assert.equal(T.band(1918, 1933, 1900), null, 'passed');
+  assert.equal(T.band(1918, 1933, 1918 + 1000), null, 'too far to tell apart');
+  const long = T.band(1000, 1900, 1950);
+  assert.ok(long.far > 0 && long.far < long.near, 'it ends where the sight ends');
 });
 
 test('range: the journey starts just before the newest and ends at the oldest', () => {
@@ -130,6 +188,14 @@ test('marks: the years on the way, every tenth nearby and only the round ones fa
   assert.ok(!years.includes(1790) && years.includes(1800), 'far off only the centuries and their halves');
   assert.ok(years.includes(1750));
   assert.deepEqual(years, [...years].sort((a, b) => b - a), 'the nearest first');
+});
+
+test('steps: the single years just ahead, as on a ruler', () => {
+  const steps = T.steps(1955.5);
+  assert.ok(steps.includes(1955) && steps.includes(1949));
+  assert.ok(!steps.includes(1956), 'passed');
+  assert.ok(!steps.includes(1950) && !steps.includes(1940), 'the round years are marked already');
+  assert.ok(steps.every(y => T.project(y, 1955.5).scale >= 0.5), 'only where a year is wide enough to tell');
 });
 
 test('eras: the times the traveller is in right now', () => {

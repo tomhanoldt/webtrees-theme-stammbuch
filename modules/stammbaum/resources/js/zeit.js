@@ -1,13 +1,16 @@
 /*
- * Stammbaum, the view "Zeit": a journey back through time. The newest person or story stands
- * large in front; scrolling, dragging or spreading two fingers walks into the past, past what
- * stands in front, while what lies behind it grows. The father's people and their stories are
- * on the left of the way, the mother's on the right; the way carries the years, and the times
- * the family's stories name (epochs) are called out where the traveller enters them.
+ * Stammbaum, the view "Zeit": a journey back through time, seen by someone who walks it. The
+ * way runs up the picture to a point near its top. What happened in the year the traveller
+ * stands in is at their feet, large enough to read; what lies further back stands higher up
+ * and smaller. Scrolling, dragging or spreading two fingers walks into the past, past what
+ * stands in front, while what lies behind it grows. The way carries the years, the times the
+ * family's stories name (epochs) and, where the picture is wide enough, the stories themselves;
+ * the father's people stand in lanes on its left, the mother's on its right.
  *
  * lupe.js owns the page: it says who is on the map, who is chosen and what is filtered
- * (update()), and is told when someone is picked here. The arithmetic is in time.js (tested).
- * Text only: everything is added as text nodes and elements, never HTML.
+ * (update()), and is told when someone is picked, pointed at or made the anchor here. The
+ * arithmetic is in time.js (tested). Text only: everything is added as text nodes and elements,
+ * never HTML.
  */
 (() => {
   'use strict';
@@ -16,51 +19,65 @@
   if (!C) return;
 
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const DRAG = 0.16;     // years a finger's pixel travels
+  const DRAG = 0.12;     // years a finger's pixel travels
   const SPREAD = 46;     // years two fingers travel when they move apart to twice their distance
   const SLIP = 6;        // pixels a finger may slip and still have tapped
-  const HORIZON = 0.4;   // how far down the picture the point lies that the way runs to
+  const SINK = 150;      // pixels a thing the traveller has passed sinks before it is gone: it does not stand in front of what comes next
+  const FRONT = 5000;    // the z-index of what the pointer rests on: in front of everything on the way
+
+  const svg = (name, attrs = {}) => {
+    const node = document.createElementNS(SVGNS, name);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
 
   /**
    * @param el   the element the view lives in (empty)
-   * @param api  { h, t, lang, storyUrl(key), onPerson(id), reduceMotion() }
+   * @param api  { h, t, lang, hint, storyUrl(key), onPerson(id), onAnchor(id), onPoint(id | null, box), reduceMotion() }
    */
   function mount(el, api) {
     const { h, t } = api;
     const number = new Intl.NumberFormat(api.lang || undefined, { useGrouping: false });
 
-    const rails = document.createElementNS(SVGNS, 'svg');
-    rails.setAttribute('class', 'zt-rails');
-    rails.setAttribute('aria-hidden', 'true');
-    const railLeft = document.createElementNS(SVGNS, 'line');
-    const railRight = document.createElementNS(SVGNS, 'line');
-    rails.append(railLeft, railRight);
+    // the ground: the way, the times lying on it, its two edges
+    const ground = svg('svg', { class: 'zt-ground', 'aria-hidden': 'true' });
+    const way = svg('polygon', { class: 'zt-way' });
+    const bands = svg('g');
+    const edges = [svg('line', { class: 'zt-edge' }), svg('line', { class: 'zt-edge' })];
+    ground.append(way, bands, ...edges);
 
     const floor = h('div', { class: 'zt-floor', 'aria-hidden': 'true' });
     const scene = h('div', { class: 'zt-scene' });
     const yearEl = h('p', { class: 'zt-year', 'aria-hidden': 'true' });
     const erasEl = h('p', { class: 'zt-eras', 'aria-hidden': 'true' });
+    const hud = h('div', { class: 'zt-hud' }, yearEl, erasEl);
     const scrub = h('input', { type: 'range', class: 'zt-scrub', step: '1', 'aria-label': t('The year you stand in') });
     const oldestEl = h('span', { class: 'zt-end' });
     const newestEl = h('span', { class: 'zt-end' });
     const noteEl = h('p', { class: 'zt-note', hidden: true });
+    const foot = h('div', { class: 'zt-foot' }, h('div', { class: 'zt-scrubber' }, oldestEl, scrub, newestEl),
+      api.hint ? h('p', { class: 'zt-hint', 'aria-hidden': 'true' }, api.hint) : null, noteEl);
     const emptyEl = h('p', { class: 'zt-empty', hidden: true }, t('Nobody here has a year yet: there is nothing to travel to.'));
-    el.append(rails, floor, scene,
-      h('div', { class: 'zt-hud' }, yearEl, erasEl),
-      h('div', { class: 'zt-foot' }, h('div', { class: 'zt-scrubber' }, oldestEl, scrub, newestEl), noteEl),
-      emptyEl);
+    el.append(ground, floor, scene, hud,
+      h('p', { class: 'zt-side zt-side-left', 'aria-hidden': 'true' }, t('The father’s side')),
+      h('p', { class: 'zt-side zt-side-right', 'aria-hidden': 'true' }, t('The mother’s side')),
+      foot, emptyEl);
 
     let state = null;          // what lupe.js said last
-    let placed = [];           // what stands along the way, the newest first
+    let found = [];            // what stands along the way, the newest first
+    let placed = [];           // the same, each with its lane
     let journey = null;
     let camera = 0;            // the year the traveller stands in
     let goal = 0;              // the year the traveller walks to
     let size = { w: 1, h: 1 };
+    let room = null;           // the room of the picture (time.js, layout())
     let raf = 0;
     let last = 0;
     const cards = new Map();   // key => element, made when first in sight
-    const lines = new Map();   // year => element
+    const lines = new Map();   // a year or a time => its mark across the way
+    const tints = new Map();   // a time => its stretch of the way
     let chosenHere = null;     // the person picked in this view last: lupe.js names them back, no need to walk there
+    let pointed = null;        // the key of the card the pointer rests on
 
     /* ---------- what stands along the way ---------- */
 
@@ -78,37 +95,58 @@
             h('span', { class: 'zt-name' }, p.label),
             h('span', { class: 'zt-sub' }, life(p))));
       }
+      // a story says what it is called first: standing behind another, it still shows its name
       const s = state.stories.find(x => x.schluessel === entry.id);
       const span = s.zeit.von_jahr === s.zeit.bis_jahr ? String(s.zeit.von_jahr) : `${s.zeit.von_jahr}–${s.zeit.bis_jahr}`;
       return h('a', { class: `zt-card zt-story${s.art === 'zeit' ? ' zt-era-story' : ''}`, 'data-key': entry.key, href: api.storyUrl(s.schluessel), draggable: 'false' },
-        s.bild ? h('img', { class: 'zt-shot', src: s.bild, alt: '', loading: 'lazy', draggable: 'false' }) : null,
         h('span', { class: 'zt-text' },
-          h('span', { class: 'zt-kind' }, s.art === 'zeit' ? t('Picture of a time') : t('Story')),
+          h('span', { class: 'zt-kind' }, s.art === 'zeit' ? t('Picture of a time') : t('Story'), h('span', { class: 'zt-when' }, span)),
           h('span', { class: 'zt-name' }, s.titel),
-          h('span', { class: 'zt-sub' }, span)));
+          s.untertitel ? h('span', { class: 'zt-more' }, s.untertitel) : null),
+        s.bild ? h('img', { class: 'zt-shot', src: s.bild, alt: '', loading: 'lazy', draggable: 'false' }) : null);
     }
 
     /* ---------- drawing ---------- */
 
+    /** The room of the picture, and who stands in which lane of it. */
     function measure() {
       const r = el.getBoundingClientRect();
       size = { w: Math.max(1, r.width), h: Math.max(1, r.height) };
-      const vx = size.w / 2, vy = size.h * HORIZON;
-      rails.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
-      for (const [line, x] of [[railLeft, 0], [railRight, size.w]]) {
-        line.setAttribute('x1', x); line.setAttribute('y1', size.h);
-        line.setAttribute('x2', vx); line.setAttribute('y2', vy);
-      }
+      // the way runs to a point under the year, and what stands at the traveller's feet stays clear of the line of the journey
+      const top = hud.getBoundingClientRect().bottom - r.top + 12;
+      const bottom = r.bottom - foot.getBoundingClientRect().top + 16;
+      const before = room;
+      room = C.layout(size.w, size.h, { top, bottom: Math.min(bottom, size.h - top - 120), stories: found.some(e => e.kind === 'story') });
+      if (!before || before.perSide !== room.perSide || before.onWay !== room.onWay || placed.length !== found.length) placed = C.place(found, room);
+      el.style.setProperty('--zt-card', `${room.card}px`);
+      el.style.setProperty('--zt-story', `${room.story}px`);
+      el.style.setProperty('--zt-feet', `${size.h - room.vy - room.ground}px`);
+      el.style.setProperty('--zt-vx', `${room.vx}px`);
+      el.style.setProperty('--zt-vy', `${room.vy}px`);
+
+      ground.setAttribute('viewBox', `0 0 ${size.w} ${size.h}`);
+      // the way: from the point it runs to down to the foot of the picture and beyond
+      const deep = (size.h - room.vy) / room.ground + 0.2;
+      const far = room.path / 2 * room.across(0), half = room.path / 2 * room.across(deep), low = room.vy + room.ground * deep;
+      way.setAttribute('points', `${room.vx - far},${room.vy} ${room.vx + far},${room.vy} ${room.vx + half},${low} ${room.vx - half},${low}`);
+      edges.forEach((line, i) => {
+        line.setAttribute('x1', room.vx + (i ? far : -far)); line.setAttribute('y1', room.vy);
+        line.setAttribute('x2', room.vx + (i ? half : -half)); line.setAttribute('y2', low);
+      });
+    }
+
+    /** Where the pointer rests: lupe.js says more about that person beside their card. */
+    function tell() {
+      const entry = pointed && placed.find(e => e.key === pointed);
+      const node = entry && cards.get(pointed);
+      if (!entry || entry.kind !== 'person' || !node || node.hidden) { api.onPoint(null); return; }
+      api.onPoint(entry.id, node.getBoundingClientRect());
     }
 
     function draw() {
-      if (!journey) return;
-      const vx = size.w / 2, vy = size.h * HORIZON;
-      // the walls stand wide apart, so that what hangs on them keeps its distance far down the way;
-      // what the traveller is about to pass slides out of the picture at its edge
-      const reachX = size.w * 0.52;
-      const reachY = size.h * 0.4;
-      const ground = (size.h - vy) * 0.94;
+      if (!journey || !room) return;
+      const { vx, vy } = room;
+      const down = scale => vy + room.ground * scale;
 
       const inSight = new Set();
       for (const entry of placed) {
@@ -120,32 +158,53 @@
         const off = state.matches && entry.kind === 'person' && !state.matches.has(entry.id);
         const opacity = view.opacity * (off ? 0.22 : 1);
         node.hidden = false;
-        node.style.transform = `translate(${vx + entry.u * reachX * view.scale}px, ${vy + entry.v * reachY * view.scale}px) translate(-50%, -50%) scale(${view.scale})`;
-        node.style.opacity = opacity.toFixed(3);
-        node.style.zIndex = String(Math.round(view.scale * 1000));
+        // a card stands on the ground at its year, in its lane
+        node.style.transform = `translate(${vx + room.x(entry.lane) * room.across(view.scale)}px, ${down(view.scale) + view.sink * SINK}px) translate(-50%, -100%) scale(${view.scale})`;
+        node.style.opacity = entry.key === pointed ? '1' : opacity.toFixed(3);
+        node.style.zIndex = String(entry.key === pointed ? FRONT : Math.round(view.scale * 1000));
         // what is hardly there is not in the way of what stands behind it
         node.style.pointerEvents = opacity < 0.35 ? 'none' : '';
+        node.classList.toggle('is-tile', C.detail(view.scale) === 'tile');
+        node.classList.toggle('is-pointed', entry.key === pointed);
         node.classList.toggle('is-chosen', entry.kind === 'person' && entry.id === state.focus);
         node.classList.toggle('is-anchor', entry.kind === 'person' && entry.id === state.anchor);
       }
       for (const [key, node] of cards) if (!inSight.has(key)) node.hidden = true;
+      if (pointed && !inSight.has(pointed)) pointed = null;
 
-      // the years on the way, and where a time begins for someone walking back
-      const wanted = new Map(C.marks(camera).map(m => [String(m.year), { year: m.year, label: number.format(m.year), cls: m.century ? ' zt-line-century' : '' }]));
-      for (const era of state.epochs || []) wanted.set(`e:${era.name}`, { year: era.bis, label: `${era.name} ${era.von}–${era.bis}`, cls: ' zt-line-era' });
+      // the years across the way, the single ones just ahead, and where a time begins for someone walking back
+      const wanted = new Map(C.marks(camera).map(m => [String(m.year), { year: m.year, label: number.format(m.year), cls: m.century ? ' zt-line-century' : '', from: 0.2 }]));
+      for (const year of C.steps(camera)) wanted.set(String(year), { year, cls: ' zt-tick' });
+      for (const era of state.epochs || []) wanted.set(`e:${era.name}`, { year: era.bis, label: `${era.name} ${era.von}–${era.bis}`, cls: ' zt-line-era', from: 0.45 });
       for (const [key, mark] of wanted) {
         const view = C.project(mark.year, camera);
         let node = lines.get(key);
         if (!view || mark.year > camera) { if (node) node.hidden = true; continue; }
-        if (!node) { node = h('div', { class: `zt-line${mark.cls}` }, h('span', {}, mark.label)); lines.set(key, node); floor.append(node); }
+        if (!node) { node = h('div', { class: `zt-line${mark.cls}` }, mark.label ? h('span', {}, mark.label) : null); lines.set(key, node); floor.append(node); }
         node.hidden = false;
-        node.style.width = `${size.w * view.scale}px`;
-        node.style.transform = `translate(${vx - size.w * view.scale / 2}px, ${vy + ground * view.scale}px)`;
-        node.style.opacity = (view.opacity * (mark.cls ? 0.95 : 0.6)).toFixed(3);
-        // far off the names would run into each other: a year is named from some way off, a time only when the traveller is nearly there
-        node.firstChild.hidden = view.scale < (mark.cls === ' zt-line-era' ? 0.42 : mark.cls ? 0.14 : 0.22);
+        // painted on the way: as wide as the way is there, its words as small as the way is far
+        const wide = room.path * room.across(view.scale);
+        node.style.transform = `translate(${vx - wide / 2}px, ${down(view.scale)}px)`;
+        node.style.width = `${mark.label ? wide : 14 * view.scale}px`;
+        node.style.opacity = view.opacity.toFixed(3);
+        // far off the words would be specks: a year is named from some way off, a time only when the traveller is nearly there
+        if (mark.label) { node.firstChild.hidden = view.scale < mark.from; node.firstChild.style.setProperty('--zt-size', view.scale.toFixed(3)); }
       }
       for (const [key, node] of lines) if (!wanted.has(key)) node.hidden = true;
+
+      // the times as stretches of the way
+      const lying = new Set();
+      for (const era of state.epochs || []) {
+        const band = C.band(era.von, era.bis, camera);
+        if (!band) continue;
+        lying.add(era.name);
+        let node = tints.get(era.name);
+        if (!node) { node = svg('polygon', { class: 'zt-band' }); tints.set(era.name, node); bands.append(node); }
+        const far = room.path / 2 * room.across(band.far), near = room.path / 2 * room.across(band.near);
+        node.setAttribute('points', `${vx - far},${down(band.far)} ${vx + far},${down(band.far)} ${vx + near},${down(band.near)} ${vx - near},${down(band.near)}`);
+        node.removeAttribute('display');
+      }
+      for (const [name, node] of tints) if (!lying.has(name)) node.setAttribute('display', 'none');
 
       const year = C.yearOf(camera);
       yearEl.textContent = number.format(year);
@@ -153,6 +212,7 @@
       erasEl.textContent = eras.join(' · ');
       if (document.activeElement !== scrub) scrub.value = String(year);
       scrub.setAttribute('aria-valuetext', eras.length ? `${number.format(year)}, ${eras.join(', ')}` : number.format(year));
+      tell();
     }
 
     function frame(now) {
@@ -185,22 +245,23 @@
         // a story is shown when someone it is about is on the map; a picture of a time always
         const onMap = new Set(ids);
         const stories = next.stories.filter(s => s.art === 'zeit' || (s.personen || []).some(p => p.rolle !== 'genannt' && onMap.has(p.id)));
-        const found = C.entries(next.model, ids, stories, next.anchor);
-        placed = C.place(found.entries);
-        journey = C.range(placed);
+        const all = C.entries(next.model, ids, stories, next.anchor);
+        found = all.entries;
+        placed = [];
+        journey = C.range(found);
         for (const node of cards.values()) node.remove();
         cards.clear();
+        pointed = null;
         emptyEl.hidden = journey !== null;
-        noteEl.hidden = found.undated === 0;
-        noteEl.textContent = found.undated === 1 ? t('One entry has no year and is not on the way.') : t('%s entries have no year and are not on the way.', found.undated);
+        noteEl.hidden = all.undated === 0;
+        noteEl.textContent = all.undated === 1 ? t('One entry has no year and is not on the way.') : t('%s entries have no year and are not on the way.', all.undated);
         if (journey) {
           scrub.min = String(Math.ceil(journey.end));
           scrub.max = String(Math.floor(journey.start));
           oldestEl.textContent = number.format(journey.oldest);
           newestEl.textContent = number.format(journey.newest);
-          // a new map: the journey starts in front; the same map again: the traveller stays where they are
-          const keep = seen.net !== undefined && next.anchor === seen.anchor && camera <= journey.start && camera >= journey.end;
-          if (!keep) camera = goal = journey.start;
+          // the first map: the journey starts in front; another one (a new anchor, more people): the traveller stays where they are
+          camera = goal = seen.net === undefined ? journey.start : C.step(camera, 0, journey);
         }
       }
       // someone was chosen elsewhere (the list, the search): walk to them
@@ -210,7 +271,7 @@
       }
       chosenHere = null;
       seen = { net: next.net, stories: next.stories, anchor: next.anchor, focus: next.focus, matches: next.matches, epochs: next.epochs };
-      if (changed) { measure(); draw(); }
+      if (changed) { measure(); draw(); } else tell();
     }
 
     /* ---------- wheel, fingers, keys ---------- */
@@ -246,6 +307,7 @@
       } else if (stroke) {
         if (Math.abs(e.clientY - stroke.from) > SLIP && !moved) {
           moved = true;
+          pointed = null;
           // from here on the finger travels: it keeps the pointer, whatever it passes over
           try { el.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is gone already */ }
         }
@@ -261,7 +323,17 @@
     el.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
     // (the map under this view has its own meaning for a click and a double click)
     el.addEventListener('click', stop);
-    el.addEventListener('dblclick', stop);
+    // a double click makes someone the anchor, as on the map
+    el.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      const entry = placed.find(x => x.key === e.target.closest('.zt-card')?.dataset.key);
+      if (entry && entry.kind === 'person') api.onAnchor(entry.id);
+    });
+    // the card a mouse rests on comes to the front, and the page says more about that person
+    const point = key => { if (key !== pointed) { pointed = key; draw(); } };
+    scene.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && fingers.size === 0) point(e.target.closest('.zt-card')?.dataset.key || null); });
+    scene.addEventListener('pointerout', e => { if (e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.zt-card')) point(null); });
+    el.addEventListener('pointerleave', () => point(null));
     el.addEventListener('dragstart', e => e.preventDefault());
 
     /** The keys of the journey (the page hands them over): up and left walk into the past. True when the key was one of them. */

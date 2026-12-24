@@ -234,7 +234,10 @@
   const timeView = window.LupeTime ? window.LupeTime.mount(timeEl, {
     h, t, lang: LANG,
     storyUrl: key => (RAW.urls.story || '').replace('__KEY__', encodeURIComponent(key)),
+    hint: $('lupe-hint').dataset.time,
     onPerson: id => focusOn(id),
+    onAnchor: id => setAnchor(id),
+    onPoint: (id, box) => pointAt(id, box),
     reduceMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   }) : null;
 
@@ -611,6 +614,20 @@
     const left = p.x < w / 2 ? p.x + gap : p.x - gap - pw;
     pop.style.left = clamp(left, 8, Math.max(8, w - pw - 8)) + 'px';
     pop.style.top = clamp(p.y - 28, 8, Math.max(8, hgt - ph - 8)) + 'px';
+  }
+
+  // The journey through time says whom the pointer rests on (nobody: null): the same words about
+  // them as on the map, beside their card (`box`, in the window).
+  function pointAt(id, box) {
+    hover = id;
+    if (!id) { pop.hidden = true; popFor = null; return; }
+    if (popFor !== id) { pop.replaceChildren(...buildPopover(id).filter(Boolean)); popFor = id; prefetch(id); }
+    pop.hidden = false;
+    const room = stage.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    const onLeft = (box.left + box.right) / 2 < room.left + room.width / 2;
+    const left = onLeft ? box.right - room.left + 12 : box.left - room.left - 12 - pw;
+    pop.style.left = clamp(left, 8, Math.max(8, room.width - pw - 8)) + 'px';
+    pop.style.top = clamp(box.top - room.top, 8, Math.max(8, room.height - ph - 8)) + 'px';
   }
 
   /* ---------- camera ---------- */
@@ -1348,6 +1365,7 @@
   const views = rootEl.querySelectorAll('input[name="lupe-view"]'), hint = $('lupe-hint');
   function setMode(next) {
     mode = next;
+    hover = null;
     rootEl.dataset.view = stage.dataset.view = mode;
     timeEl.hidden = mode !== 'time';
     for (const r of views) r.checked = r.value === mode;

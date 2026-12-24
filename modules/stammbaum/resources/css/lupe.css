@@ -546,66 +546,89 @@
    traveller enters them. */
 .lupe-time {
   position: absolute; inset: 0; z-index: 1; overflow: hidden; touch-action: none; cursor: ns-resize; outline: none;
+  /* light where the way runs to, as on a horizon */
   background:
-    radial-gradient(ellipse 60% 46% at 50% 40%, var(--lupe-surface), transparent 72%),
+    radial-gradient(ellipse 50% 38% at var(--zt-vx, 50%) var(--zt-vy, 22%), var(--lupe-surface), transparent 72%),
     var(--lupe-bg);
 }
 .lupe-time[hidden] { display: none; }
 .lupe-time:focus-visible { box-shadow: inset 0 0 0 2px var(--lupe-accent); }
-/* the map and what belongs to it are not there while the way is shown */
-/* (the hint stands above the line of the journey, not on it) */
-.lupe-stage[data-view="time"] .lupe-hint { bottom: 64px; }
-.lupe-stage[data-view="time"] > svg, .lupe-stage[data-view="time"] .lupe-legend,
+/* the map and what belongs to it are not there while the way is shown; what the view asks of a hand stands under its own line */
+.lupe-stage[data-view="time"] > svg, .lupe-stage[data-view="time"] .lupe-legend, .lupe-stage[data-view="time"] .lupe-hint,
 .lupe-stage[data-view="time"] #lupe-picture, .lupe[data-view="time"] > .lupe-ruler, #lupe-ruler:has(+ .lupe[data-view="time"]) { display: none; }
 
-.lupe-time .zt-rails { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.zt-rails line { stroke: var(--lupe-line); stroke-width: 1; }
+/* the ground: the way in the middle, and the times lying on it */
+.lupe-time .zt-ground { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.zt-way { fill: color-mix(in srgb, var(--lupe-surface) 72%, transparent); }
+.zt-edge { stroke: var(--lupe-line); stroke-width: 1; }
+.zt-band { fill: color-mix(in srgb, var(--lupe-accent) 7%, transparent); }
 .zt-floor, .zt-scene { position: absolute; inset: 0; pointer-events: none; }
+/* what the traveller has passed sinks away below their feet (--zt-feet: how far above the foot of the picture they stand) */
+.zt-floor, .zt-scene, .lupe-time .zt-ground {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--zt-feet, 90px)), transparent calc(100% - var(--zt-feet, 90px) + 48px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--zt-feet, 90px)), transparent calc(100% - var(--zt-feet, 90px) + 48px));
+}
 
-/* a year across the way */
-.zt-line { position: absolute; left: 0; top: 0; height: 0; border-top: 1px solid var(--lupe-line); will-change: transform, opacity; }
+/* a year painted across the way: as wide as the way, and with it as small as it is far */
+.zt-line { position: absolute; left: 0; top: 0; height: 0; border-top: 1px solid var(--lupe-edge); will-change: transform, opacity; }
 .zt-line[hidden], .zt-line span[hidden] { display: none; }
 .zt-line span {
-  position: absolute; left: 10px; top: 3px; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
+  position: absolute; left: calc(12px * var(--zt-size, 1)); top: calc(6px * var(--zt-size, 1)); transform: scale(var(--zt-size, 1)); transform-origin: 0 0; font-size: var(--fb-text-xl, 1.25rem); font-weight: 600; line-height: 1.2;
+  color: var(--lupe-muted); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.zt-line-century { border-top-color: var(--lupe-edge); }
-.zt-line-century span { font-weight: 600; color: var(--lupe-text); }
-/* where a time of the stories begins for someone walking back: named on the other side of the way */
+.zt-line-century { border-top-width: 2px; }
+.zt-line-century span { font-weight: 700; color: var(--lupe-text); }
+/* the single years just ahead, as on a ruler */
+.zt-tick { border-top-color: var(--lupe-line); }
+/* where a time of the stories begins for someone walking back: named on the other edge of the way */
 .zt-line-era { border-top: 2px solid color-mix(in srgb, var(--lupe-accent) 55%, transparent); }
-.zt-line-era span { left: auto; right: 10px; top: 4px; font-weight: 600; color: var(--lupe-accent); }
+.zt-line-era span { left: auto; right: calc(12px * var(--zt-size, 1)); top: calc(8px * var(--zt-size, 1)); transform-origin: 100% 0; font-size: var(--fb-text-md, .875rem); color: var(--lupe-accent); }
 
-/* a person or a story at its year (.lupe-time before it: webtrees' own sheet takes the round corners off every button) */
+/* a person or a story, standing on the ground at its year (.lupe-time before it: webtrees' own sheet takes the round corners off every button) */
 .lupe-time .zt-card {
-  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; width: 232px; margin: 0; padding: 10px 12px;
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 12px; width: var(--zt-card, 264px); margin: 0; padding: 12px 14px;
   font: inherit; text-align: left; text-decoration: none; color: var(--lupe-text); background: var(--lupe-surface);
   border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius); box-shadow: var(--lupe-shadow);
-  cursor: pointer; pointer-events: auto; user-select: none; -webkit-user-select: none; will-change: transform, opacity;
+  cursor: pointer; pointer-events: auto; user-select: none; -webkit-user-select: none;
+  transform-origin: 50% 100%; will-change: transform, opacity;
 }
 .lupe-time .zt-card[hidden] { display: none; }
-.lupe-time .zt-card:hover { border-color: var(--lupe-accent); }
+.lupe-time .zt-card.is-pointed { border-color: var(--lupe-accent); box-shadow: 0 0 0 1px var(--lupe-accent), var(--lupe-shadow); }
 .lupe-time .zt-card:focus-visible { outline: 2px solid var(--lupe-accent); outline-offset: 2px; }
 .lupe-time .zt-card.is-chosen { border-color: var(--lupe-accent); box-shadow: 0 0 0 2px var(--lupe-accent), var(--lupe-shadow); }
-.lupe-time .zt-card.is-anchor { outline: 1.5px dashed var(--lupe-accent); outline-offset: 3px; }
+.lupe-time .zt-card.is-anchor { outline: 2px dashed var(--lupe-accent); outline-offset: 3px; }
+/* too far to read: a plain tile; a story keeps its picture */
+.lupe-time .zt-card.is-tile > * { visibility: hidden; }
+.lupe-time .zt-story.is-tile > .zt-shot { visibility: visible; }
 .zt-text { display: flex; flex-direction: column; min-width: 0; }
-.zt-name { font-size: var(--fb-text-md, .875rem); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.zt-sub { font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); font-variant-numeric: tabular-nums; }
-.zt-kind { font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-accent); }
-.zt-face { flex: none; width: 44px; height: 44px; object-fit: cover; background: var(--lupe-line); border-radius: 50%; }
-/* a story: its picture, then what it is called */
-.lupe-time .zt-story { flex-direction: column; align-items: stretch; gap: 0; width: 264px; padding: 0; overflow: hidden; }
-.zt-story .zt-text { padding: 10px 12px 12px; }
-.zt-shot { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--lupe-line); }
+.zt-name { font-size: var(--fb-text-base, 1rem); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.zt-sub { font-size: var(--fb-text-md, .875rem); color: var(--lupe-muted); font-variant-numeric: tabular-nums; }
+.zt-face { flex: none; width: 48px; height: 48px; object-fit: cover; background: var(--lupe-line); border-radius: 50%; }
+/* a story: what it is called, then its picture; standing behind another it still shows its name */
+.lupe-time .zt-story { flex-direction: column; align-items: stretch; gap: 0; width: var(--zt-story, 296px); padding: 0; overflow: hidden; }
+.zt-story .zt-text { padding: 12px 14px; }
+.zt-kind { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-accent); }
+.zt-when { font-weight: 400; color: var(--lupe-muted); font-variant-numeric: tabular-nums; }
+.zt-more {
+  display: -webkit-box; margin-top: 4px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  font-size: var(--fb-text-sm, .8125rem); line-height: 1.4; color: var(--lupe-muted);
+}
+.zt-shot { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--lupe-line); }
 /* (a picture of a time tells the big history, not the family's: set apart quietly) */
 .lupe-time .zt-era-story { background: color-mix(in srgb, var(--lupe-accent) 7%, var(--lupe-surface)); }
 
 /* the year the traveller stands in, and the times that year belongs to */
-.zt-hud { position: absolute; top: calc(var(--lupe-bar-top) + 54px); left: 0; right: 0; z-index: 2000; text-align: center; pointer-events: none; }
+.zt-hud { position: absolute; top: calc(var(--lupe-bar-top) + 54px); left: 0; right: 0; z-index: 6000; text-align: center; pointer-events: none; }
 .zt-year { margin: 0; font-size: var(--fb-text-2xl, 1.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--lupe-text); }
 .zt-eras { min-height: 1.3em; margin: 2px 0 0; font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); }
 
-/* the whole journey as a line: from the oldest year to the newest */
-.zt-foot { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2000; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+/* whose people stand on which side of the way */
+.zt-side { position: absolute; bottom: 20px; z-index: 6000; margin: 0; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); pointer-events: none; }
+.zt-side-left { left: 16px; }
+.zt-side-right { right: 16px; }
+
+/* the whole journey as a line: from the oldest year to the newest; under it what a hand can do here */
+.zt-foot { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 6000; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 .zt-scrubber {
   display: flex; align-items: center; gap: 10px; width: min(560px, calc(100% - 32px)); padding: 0 16px;
   background: var(--lupe-surface); border: 1px solid var(--lupe-line); border-radius: 999px; box-shadow: var(--lupe-shadow);
@@ -613,11 +636,23 @@
 }
 .zt-scrub { flex: 1; min-width: 0; height: 36px; margin: 0; accent-color: var(--lupe-accent); cursor: pointer; }
 .zt-end { font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); font-variant-numeric: tabular-nums; }
-.zt-note { margin: 0; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
+.zt-note, .zt-hint { margin: 0; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); text-align: center; }
 .zt-note[hidden], .zt-empty[hidden] { display: none; }
 .zt-empty {
-  position: absolute; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px;
+  position: absolute; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; margin: 0; padding: 24px;
   font-size: var(--fb-text-base, 1rem); color: var(--lupe-muted); text-align: center;
+}
+/* a narrow picture: slim cards, and no room for words beside the line of the journey */
+@container (max-width: 960px) { .zt-side, .zt-hint { display: none; } }
+@container (max-width: 720px) {
+  .lupe-time .zt-card { gap: 8px; padding: 8px 10px; }
+  .lupe-time .zt-story { padding: 0; }
+  .zt-story .zt-text { padding: 8px 10px; }
+  .zt-name { font-size: var(--fb-text-md, .875rem); }
+  .zt-sub { font-size: var(--fb-text-sm, .8125rem); }
+  .zt-face { width: 32px; height: 32px; }
+  .zt-line span { font-size: var(--fb-text-sm, .8125rem); }
+  .zt-line-era span { display: none; }
 }
 @media (pointer: coarse) { .zt-scrub { height: 44px; } }
 @media print { .lupe-time { display: none; } }
