@@ -33,7 +33,7 @@
   "Next picture": "Nächstes Bild",
   "No facts exist for this family.": "Es sind keine Ereignisse für diese Familie vorhanden.",
   "No family is known yet.": "Noch ist keine Familie bekannt.",
-  "Open on YouTube": "Auf YouTube öffnen",
+  "Open on %s": "Auf %s öffnen",
   "Parents": "Eltern",
   "Picture %s of %s": "Bild %s von %s",
   "Picture, enlarged": "Bild, vergrößert",
@@ -51,7 +51,7 @@
   "Start": "Start",
   "Stories": "Geschichten",
   "The picture could not be loaded.": "Das Bild konnte nicht geladen werden.",
-  "Video from YouTube": "Video von YouTube",
+  "Video from %s": "Video von %s",
   "Wife": "Ehefrau",
   "Your account": "Account"
 }

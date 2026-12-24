@@ -383,6 +383,8 @@ check('text: a video of YouTube is a link the page plays in place, and nothing o
     same($tile, $clean('<figure><a class="video" href="https://www.youtube.com/watch?v=aB3_dE-6gH9">Oma erzählt vom Umzug</a></figure>'));
     // (the address is the plain one of the video, whatever the text wrote)
     same($tile, $clean('<figure><a class="video" href="https://youtu.be/aB3_dE-6gH9?t=10" onclick="x()">Oma erzählt vom Umzug</a></figure>'));
+    same('<figure><a href="https://vimeo.com/123456789/ab12cd34ef" class="fb-video" data-video="vimeo:123456789:ab12cd34ef" data-video-inline="">Ein Gedicht</a></figure>',
+        $clean('<figure><a class="video" href="https://vimeo.com/123456789?h=ab12cd34ef">Ein Gedicht</a></figure>'));
     // an ordinary link to YouTube stays an ordinary link
     same('<p><a href="https://youtu.be/aB3_dE-6gH9">dort</a></p>', $clean('<p><a href="https://youtu.be/aB3_dE-6gH9">dort</a></p>'));
     // marked as a video without being one: a link, or only its words

@@ -14,10 +14,11 @@
  * The pictures inside one element with data-lightbox-group belong together; without such an
  * element, all pictures of the page do.
  *
- * A video from YouTube is played here too, when someone asks for it and not before: until then
- * a page loads nothing from YouTube. What starts it is an element with data-video="<id of the
- * video>" and optionally data-video-title; with data-video-inline it plays where it stands (in
- * a story's text), otherwise over the page. The player is YouTube's address without cookies
+ * A video from YouTube or Vimeo is played here too, when someone asks for it and not before:
+ * until then a page loads nothing from either. What starts it is an element with
+ * data-video="<id of the video>" (video.js says what an id is) and optionally data-video-title;
+ * with data-video-inline it plays where it stands (in a story's text), otherwise over the page.
+ * The player is YouTube's address without cookies, or Vimeo's with tracking switched off
  * (video.js, tested). Held with a modifier key, a link opens as links do.
  *
  * Text only: everything is added as text nodes and elements, never HTML. The arithmetic is in
@@ -392,11 +393,11 @@
   let player = null;       // the viewer for a video over the page, made when the first one is played
   let playedFrom = null;
 
-  // YouTube's player for one video. It may play, go full screen and open YouTube in a new tab; it
-  // may not move this page elsewhere. It is told the site's address only, not the page's.
+  // The player of YouTube or Vimeo for one video. It may play, go full screen and open its own site
+  // in a new tab; it may not move this page elsewhere. It is told the site's address only, not the page's.
   function frame(video, title) {
     return h('iframe', {
-      class: 'fb-video-player', src: V.embedUrl(video), title: title || t('Video from YouTube'),
+      class: 'fb-video-player', src: V.embedUrl(video), title: title || t('Video from %s', V.host(video)),
       allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true,
       sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox',
       referrerpolicy: 'strict-origin-when-cross-origin',
@@ -406,9 +407,9 @@
   function buildPlayer() {
     const stage = h('div', { class: 'fb-vp-stage' });
     const title = h('span', { class: 'fb-lb-title' });
-    const more = h('a', { class: 'fb-lb-more', target: '_blank', rel: 'noopener' }, t('Open on YouTube'));
+    const more = h('a', { class: 'fb-lb-more', target: '_blank', rel: 'noopener' });
     const close = button('close', t('Close the video'), 'fb-lb-close', () => dialog.close());
-    const dialog = h('dialog', { class: 'fb-lb fb-vp', 'aria-label': t('Video from YouTube') },
+    const dialog = h('dialog', { class: 'fb-lb fb-vp' },
       stage, close, h('div', { class: 'fb-lb-foot' }, h('p', { class: 'fb-lb-caption' }, title, more)));
     document.body.append(dialog);
     player = { dialog, stage, title, more, close };
@@ -428,8 +429,10 @@
     if (!V || !V.embedUrl(video)) return false;
     if (!player) buildPlayer();
     playedFrom = from || null;
+    player.dialog.setAttribute('aria-label', t('Video from %s', V.host(video)));
     player.title.textContent = title || '';
     player.more.href = V.watchUrl(video);
+    player.more.textContent = t('Open on %s', V.host(video));
     player.stage.replaceChildren(frame(video, title));
     document.documentElement.classList.add('fb-lb-open');
     if (!player.dialog.open) player.dialog.showModal();

@@ -82,7 +82,7 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
 
     /**
      * Every picture the site shows opens in one viewer, where it can be enlarged, moved and
-     * saved (resources/js/lightbox.js; zoom.js has its arithmetic, tested), and a video of YouTube
+     * saved (resources/js/lightbox.js; zoom.js has its arithmetic, tested), and a video of YouTube or Vimeo
      * is played by it when a reader asks (video.js knows the addresses, tested). The viewer gets its
      * texts in the page's language: those of resources/lang/de.json it asks for with t().
      */

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Which video of YouTube an address means. Plain PHP, run by `make test`. The same cases as the
+// Which video of YouTube or Vimeo an address means. Plain PHP, run by `make test`. The same cases as the
 // theme's script knows (stammbuch/tests/video.test.js): both read an address alike.
 
 require __DIR__ . '/../Video.php';
@@ -63,6 +63,32 @@ check('nothing else is a video', function (): void {
 
 check('where the video is on YouTube itself', function (): void {
     same('https://www.youtube.com/watch?v=' . ID, Video::watchUrl(ID));
+});
+
+check('a video of Vimeo is known by vimeo: and its number, an unlisted one also by its key', function (): void {
+    foreach ([
+        'https://vimeo.com/123456789'                                         => 'vimeo:123456789',
+        'https://www.vimeo.com/123456789?share=copy'                          => 'vimeo:123456789',
+        'https://vimeo.com/channels/gedichte/123456789'                       => 'vimeo:123456789',
+        'https://player.vimeo.com/video/123456789'                            => 'vimeo:123456789',
+        'https://vimeo.com/123456789/ab12cd34ef'                              => 'vimeo:123456789:ab12cd34ef',
+        'https://vimeo.com/123456789?h=ab12cd34ef'                            => 'vimeo:123456789:ab12cd34ef',
+        'https://player.vimeo.com/video/123456789?badge=0&h=ab12cd34ef&dnt=1' => 'vimeo:123456789:ab12cd34ef',
+    ] as $url => $id) {
+        same($id, Video::id($url), $url);
+    }
+    foreach ([
+        'http://vimeo.com/123456789', 'https://vimeo.com/einname', 'https://vimeo.com/user1234567', 'https://vimeo.com/123', 'https://vimeo.com/channels/gedichte',
+        'https://vimeo.com/123456789/ab12cd34ef/more', 'https://example.org/vimeo.com/123456789', 'https://vimeo.com.example.org/123456789',
+        'https://vimeo.com/123456789/<script>', 'https://user@vimeo.com/123456789',
+    ] as $url) {
+        same('', Video::id($url), $url);
+    }
+});
+
+check('where a video of Vimeo is on Vimeo itself', function (): void {
+    same('https://vimeo.com/123456789', Video::watchUrl('vimeo:123456789'));
+    same('https://vimeo.com/123456789/ab12cd34ef', Video::watchUrl('vimeo:123456789:ab12cd34ef'));
 });
 
 echo "\n$tests tests, $failed failed\n";

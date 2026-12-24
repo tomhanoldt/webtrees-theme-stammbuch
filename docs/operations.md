@@ -268,10 +268,12 @@ The text is HTML as a markdown renderer writes it. What reaches the page is what
 `h4`, `em`, `strong`, `blockquote`, lists, tables, `a`, `img`, `figure`, `figcaption`, `sup`, `sub`,
 `code`, `pre`, `hr`, `br`, `div`, `span` and a few more), links to the web (`http(s):`, `mailto:`),
 links inside the text (`#…`), links to other stories (below), pictures and documents from
-`bilder/`, and a video of YouTube: a link marked as one,
+`bilder/`, and a video of YouTube or Vimeo: a link marked as one,
 `<figure><a class="video" href="https://www.youtube.com/watch?v=<id>">what it shows</a></figure>`
-(also `https://youtu.be/<id>`), becomes a tile the reader can play in place; nothing of YouTube is
-loaded before that click. A link marked so that is no video of YouTube stays an ordinary link.
+(also `https://youtu.be/<id>`, `https://vimeo.com/<number>` and, for a video not listed on Vimeo,
+`https://vimeo.com/<number>/<key>`), becomes a tile the reader can play in place; nothing is loaded
+from YouTube or Vimeo before that click. A link marked so that is no such video stays an ordinary
+link.
 Scripts, styles, frames and
 forms go with all they hold; unknown tags go, their words stay; no other attribute survives. The
 title is the page's: a heading at the very top of a text is dropped, later `h1` become `h2`.
@@ -460,19 +462,19 @@ test instance, never on a server in use). `data/geschichten/` is part of `make b
 
 ### A video at a person
 
-A video of YouTube belongs to a person as any picture does: a media object whose file is the
-video's address, linked from the person (or one of their events).
+A video of YouTube or Vimeo belongs to a person as any picture does: a media object whose file is
+the video's address, linked from the person (or one of their events).
 
 ```
 0 @M12@ OBJE
-1 FILE https://www.youtube.com/watch?v=<id>     or https://youtu.be/<id>
+1 FILE https://www.youtube.com/watch?v=<id>     or https://youtu.be/<id>, https://vimeo.com/<number>[/<key>]
 2 FORM
 3 TYPE video
 2 TITL What the video shows
 ```
 
 It appears among the person's pictures (Stammbaum details, Personen "Bilder") as a tile with a
-play button and is played over the page when clicked; until then nothing is loaded from YouTube.
+play button and is played over the page when clicked; until then nothing is loaded from its host.
 There is no file to copy to `data/media/`. Any other web address as a file stays a link.
 
 ## Aufgaben: research tasks for the family

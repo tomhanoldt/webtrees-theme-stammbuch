@@ -138,7 +138,7 @@
       s.after ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Afterwards')), rich(s.after)) : null,
       files.length ? h('section', { class: 'au-card' }, h('h2', { class: 'au-h' }, t('Documents')),
         h('ul', { class: 'au-files' }, ...files.map(f => h('li', {},
-          // (a video of YouTube is played by the theme's lightbox.js, nothing to save)
+          // (a video of YouTube or Vimeo is played by the theme's lightbox.js, nothing to save)
           f.video ? h('a', { href: f.full, 'data-video': f.video, 'data-video-title': f.title }, f.title) : h('a', { href: f.full, download: '' }, f.title))))) : null,
     ].filter(Boolean));
   }

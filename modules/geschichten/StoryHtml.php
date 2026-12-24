@@ -31,8 +31,8 @@ use const PREG_SPLIT_DELIM_CAPTURE;
  * (texte/<schluessel>.html); what reaches the browser is only what this class lets through:
  * the tags of running prose, links to the web, to other stories (G:<schluessel>) and to words of
  * the lexicon (L:<schluessel>, marked so the page can explain them), pictures from the story's
- * own bilder/ folder, a video of YouTube (a link marked class="video": the page gets the video's
- * id and plays it only when the reader asks, so nothing of YouTube is loaded with the page), and
+ * own bilder/ folder, a video of YouTube or Vimeo (a link marked class="video": the page gets the
+ * video's id and plays it only when the reader asks, so nothing of theirs is loaded with the page), and
  * @I21@ turned into the person's name and link. It parses as a browser does (PHP's HTML5
  * parser), so nothing is read differently here and there. Plain PHP without webtrees, so it
  * can be tested (tests/StoriesTest.php): where a picture, a record or another story lives comes in
