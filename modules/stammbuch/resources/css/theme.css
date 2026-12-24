@@ -2112,7 +2112,7 @@ html.fb-lb-open {
     }
 }
 
-/* ---------- a video from YouTube: a tile that says what it is; a click plays it (lightbox.js) ---------- */
+/* ---------- a video from YouTube or Vimeo: a tile that says what it is; a click plays it (lightbox.js) ---------- */
 
 /* in a story's text: as wide as the text, with what it shows written on it */
 .fb-video {
@@ -2155,6 +2155,11 @@ html.fb-lb-open {
     background: var(--fb-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 7.5v9l7-4.5z' fill='%23fff'/%3E%3C/svg%3E") center / 100% no-repeat;
     border-radius: 50%;
     box-shadow: var(--fb-shadow-1);
+}
+
+[data-video^="vimeo:"].fb-video::after,
+[data-video^="vimeo:"] > .fb-play::after {
+    content: "Vimeo";
 }
 
 .fb-video:hover::before,
@@ -2240,7 +2245,7 @@ html.fb-lb-open {
         content: none;
     }
 
-    .fb-video::after {
+    a.fb-video[data-video]::after {
         content: " (" attr(href) ")";
         position: static;
         font-weight: 400;

@@ -971,7 +971,7 @@
   const bestOf = items => items.reduce((m, i) => Math.max(m, i.quay ?? -1), -1);
   const quayCls = q => q >= 0 && QUAY[q] ? QUAY[q].cls : 'none';
 
-  // a video of YouTube among the thumbnails: the theme's sign for one; a click plays it (the theme's lightbox.js)
+  // a video of YouTube or Vimeo among the thumbnails: the theme's sign for one; a click plays it (the theme's lightbox.js)
   const videoThumb = (f, cls) => h('button', { type: 'button', class: cls, title: f.title, 'data-video': f.video, 'data-video-title': f.title },
     h('i', { class: 'fb-play', 'aria-hidden': 'true' }), h('span', {}, f.title));
 
