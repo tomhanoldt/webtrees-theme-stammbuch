@@ -2,12 +2,14 @@
  * Stammbaum, the journey through time (the view "Zeit"; zeit.js draws it): the parts that need
  * no DOM, so they can be tested (tests/time.test.js).
  *
- * The picture is a way that leads back in time. The traveller stands in a year (`camera`, a
- * number with fractions) and looks into the past: what happened in that year stands in front
- * in its full size, what lies further back is smaller and nearer to the point the way runs
- * to. Going on, the traveller walks past the things in front, and those behind them grow.
- * People stand at the year they were born, stories at the year they begin; the father's
- * people and their stories on the left of the way, the mother's on the right.
+ * The picture is a way that leads back in time, seen by someone who walks it: the ground runs
+ * up to a point near the top of the picture. The traveller stands in a year (`camera`, a
+ * number with fractions) and looks into the past: what happened in that year stands at their
+ * feet in its full size, what lies further back stands higher up, smaller and nearer to that
+ * point. Going on, the traveller walks past the things in front, and those behind them grow.
+ * People stand at the year they were born, stories at the year they begin. The way in the
+ * middle carries the years and the stories; the father's people stand in lanes on its left,
+ * the mother's on its right.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -15,28 +17,37 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const FOCAL = 34;      // years back at which a thing is half its size
-  const NEAR = 6;        // years over which a thing the traveller has passed fades away
+  const FOCAL = 30;      // years back at which a thing is half its size
+  const NEAR = 1.5;      // years over which a thing the traveller has passed sinks away and fades
   const FAINT = 0.1;     // the size below which a thing is not drawn: too far to tell apart
   const CLEAR = 0.34;    // the size from which a thing is drawn without haze: what is far is pale, so the front stands out
+  const DETAIL = 0.3;    // the size from which a thing says who it is: smaller, its words could not be read
+  const RULER = 0.5;     // the size from which the single years are marked on the way
   const LIFE = 60;       // someone known only by the year of death stands this many years before it
   const AHEAD = 4;       // the journey starts this many years after the newest thing: it stands large in front
-  const WAY = 0.56;      // the middle of the picture stays free, from the way's middle to this share of its half width
-  // the spots on a wall: how high (-1 top, 1 bottom) and how far out (1: the edge of the picture)
-  const ROWS = [{ v: -0.66, u: 0.76 }, { v: -0.2, u: 0.92 }, { v: 0.26, u: 0.62 }, { v: 0.7, u: 0.84 }];
+  // the room of the picture, in pixels at full size
+  const CARD = 264;      // a person's card at its widest
+  const SLIM = 208;      // the width a card may shrink to before a lane is given up
+  const STORY = 296;     // a story's card on the way
+  const BARE = 136;      // the way when nothing stands on it: the years only
+  const NARROW = 720;    // a picture narrower than this has no room for stories on the way
+  const LANES = 3;       // lanes on one side at most
+  const WIDE = 0.2;      // how much of its width the ground keeps where the way ends: the far end is a line, not a point
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
   /**
-   * How a thing of `year` looks from `camera`: its size (1 at the camera's year) and how clear
-   * it is (1: fully). null when it is not to be drawn: passed long enough, or too far away.
+   * How a thing of `year` looks from `camera`: its size (1 at the camera's year), how clear it
+   * is (1: fully) and how far it has sunk away at the traveller's feet (0: it stands; towards 1:
+   * passed and going). null when it is not to be drawn: passed long enough, or too far away.
    */
   function project(year, camera) {
     const back = camera - year;
     if (back <= -NEAR) return null;
     const scale = FOCAL / (FOCAL + back);
     if (scale < FAINT) return null;
-    return { scale, opacity: back < 0 ? 1 + back / NEAR : clamp((scale - FAINT) / (CLEAR - FAINT), 0, 1) };
+    if (back < 0) return { scale, opacity: 1 + back / NEAR, sink: -back / NEAR };
+    return { scale, opacity: clamp((scale - FAINT) / (CLEAR - FAINT), 0, 1), sink: 0 };
   }
 
   /**
@@ -92,20 +103,63 @@
   }
 
   /**
-   * A spot on its wall for every entry (`entries` as entries() gives them, the newest first):
-   * `u` from the middle of the way (-1 the left edge, 1 the right), `v` the height. Each goes
-   * to the row of its wall whose last entry is furthest away in time, so that neighbours in
-   * time do not cover each other.
+   * The room of a picture `w` wide and `h` high. `top`: how far down the point lies the way
+   * runs to; `bottom`: how far above the foot of the picture a thing of the traveller's year
+   * stands; `stories`: whether there are any. All widths are those at full size:
+   * vx, vy   the point the way runs to
+   * ground   from that point down to where a thing of the traveller's year stands
+   * path     the way in the middle; onWay: the stories stand on it (a wide picture)
+   * story    a story's card on the way; card: a card in a lane; perSide: lanes on each side
+   * x(lane)  the middle of a lane, from the middle of the way (lane 0: the way itself)
+   * across(scale)  how wide the ground is where things have that size, as a share of its full
+   *          width: things shrink faster than the ground narrows, so the far ones stand apart
    */
-  function place(list) {
-    const last = { [-1]: ROWS.map(() => Infinity), 1: ROWS.map(() => Infinity) };
+  function layout(w, h, { top = 0, bottom = 0, stories = false } = {}) {
+    const wide = w >= NARROW;
+    const onWay = wide && stories;
+    const gap = wide ? 20 : 8;
+    const edge = wide ? 12 : 8;
+    const path = onWay ? STORY + 2 * gap : wide ? BARE : 52;
+    const room = w / 2 - path / 2 - edge;
+    const perSide = clamp(Math.floor(room / (SLIM + gap)), 1, LANES);
+    const card = Math.min(CARD, Math.floor(room / perSide) - gap);
+    const x = lane => (lane === 0 ? 0 : Math.sign(lane) * (path / 2 + gap + card / 2 + (Math.abs(lane) - 1) * (card + gap)));
+    const across = scale => WIDE + (1 - WIDE) * scale;
+    return { vx: w / 2, vy: top, ground: h - top - bottom, path, onWay, story: onWay ? STORY : card, card, perSide, x, across };
+  }
+
+  /**
+   * A lane for every entry (`entries` as entries() gives them, the newest first): 0 the way
+   * (a story, when the stories stand on it), -1, -2 … the lanes on the left from the way
+   * outwards, 1, 2 … those on the right. Each goes to the lane of its side whose last entry
+   * is furthest away in time, so that neighbours in time do not stand behind each other.
+   */
+  function place(list, { perSide, onWay }) {
+    const last = { [-1]: Array(perSide).fill(Infinity), 1: Array(perSide).fill(Infinity) };
     return list.map(e => {
-      const rows = last[e.side];
-      let row = 0;
-      for (let i = 1; i < rows.length; i++) if (rows[i] - e.year > rows[row] - e.year) row = i;
-      rows[row] = e.year;
-      return { ...e, u: e.side * ROWS[row].u, v: ROWS[row].v };
+      if (onWay && e.kind === 'story') return { ...e, lane: 0 };
+      const lanes = last[e.side];
+      let lane = 0;
+      for (let i = 1; i < lanes.length; i++) if (lanes[i] > lanes[lane]) lane = i;
+      lanes[lane] = e.year;
+      return { ...e, lane: e.side * (lane + 1) };
     });
+  }
+
+  /** How much a thing of that size says: 'full' who it is, 'tile' nothing yet. */
+  const detail = scale => (scale >= DETAIL ? 'full' : 'tile');
+
+  /**
+   * A time (from `von` to `bis`) as a stretch of the way: the sizes at its far and its near
+   * end. A time the traveller stands in reaches under their feet (near > 1); one that begins
+   * beyond the sight ends where the sight ends. null when it is passed or too far.
+   */
+  function band(von, bis, camera) {
+    if (camera <= von) return null;
+    const size = year => FOCAL / (FOCAL + Math.max(camera - year, -FOCAL / 2));
+    const near = size(bis);
+    if (near < FAINT) return null;
+    return { far: Math.max(size(von), FAINT), near };
   }
 
   /** The journey: from just before the newest thing (`start`) back to just beyond the oldest (`end`). null without any. */
@@ -136,9 +190,16 @@
   function marks(camera) {
     const out = [];
     for (let year = Math.floor(camera / 10) * 10; project(year, camera); year -= 10) {
-      if (camera - year > 120 && year % 50 !== 0) continue;
+      if (camera - year > 90 && year % 50 !== 0) continue;
       out.push({ year, century: year % 100 === 0 });
     }
+    return out;
+  }
+
+  /** The single years just ahead of the traveller, as on a ruler: those between the round ones marks() gives. */
+  function steps(camera) {
+    const out = [];
+    for (let year = Math.floor(camera); FOCAL / (FOCAL + camera - year) >= RULER; year--) if (year % 10 !== 0) out.push(year);
     return out;
   }
 
@@ -147,5 +208,5 @@
 
   const yearOf = camera => Math.round(camera);
 
-  return { FOCAL, NEAR, LIFE, WAY, project, sides, entries, place, range, step, wheel, ease, marks, erasAt, yearOf };
+  return { FOCAL, NEAR, LIFE, DETAIL, project, sides, entries, layout, place, detail, band, range, step, wheel, ease, marks, steps, erasAt, yearOf };
 });
