@@ -23,12 +23,15 @@
     }
   }
 
-  const bestQuay = p => (p.citations || []).reduce((m, c) => Math.max(m, c.quay ?? -1), -1);
+  // The best citation anywhere at the person: `citations` are the ones at the
+  // person as such, `quay` is the best one in the whole record (under the name,
+  // an event, a residence), where most of the evidence stands.
+  const bestQuay = p => (p.citations || []).reduce((m, c) => Math.max(m, c.quay ?? -1), p.quay ?? -1);
 
-  // Someone with a primary source behind them counts fully; someone with
-  // nothing counts a little less, because an unsourced person is an assertion.
-  function evidenceWeight(p) {
-    switch (bestQuay(p)) {
+  // A primary source counts fully; nothing at all counts a little less,
+  // because an unsourced statement is an assertion.
+  function quayWeight(quay) {
+    switch (quay) {
       case 3: return 1.0;
       case 2: return 0.9;
       case 1: return 0.7;
@@ -36,6 +39,14 @@
       default: return 0.8;
     }
   }
+
+  const evidenceWeight = p => quayWeight(bestQuay(p));
+
+  // What a step to someone rests on: their own record, or the citation on the
+  // link itself (`quay`: the record that names the parents stands at the
+  // child's link). The better of the two counts, so a weak citation on the
+  // link never lowers what the person has.
+  const stepEvidence = (p, quay) => Math.max(evidenceWeight(p), quay >= 0 ? quayWeight(quay) : 0);
 
   const SPOUSE_WEIGHT = 0.95;
 
@@ -121,14 +132,14 @@
     const fc = model.families.get(p.famc);
     if (fc) {
       const w = edgeWeight(p.status);
-      for (const parent of [fc.husband, fc.wife]) if (parent) out.push({ to: parent, weight: w, kind: 'parent' });
+      for (const parent of [fc.husband, fc.wife]) if (parent) out.push({ to: parent, weight: w, kind: 'parent', quay: p.linkQuay ?? -1 });
     }
     for (const fid of p.fams || []) {
       const f = model.families.get(fid);
       if (!f) continue;
       for (const c of f.children) {
         const child = model.people.get(c);
-        out.push({ to: c, weight: edgeWeight(child ? child.status : ''), kind: 'child' });
+        out.push({ to: c, weight: edgeWeight(child ? child.status : ''), kind: 'child', quay: child ? child.linkQuay ?? -1 : -1 });
       }
       for (const sp of [f.husband, f.wife]) if (sp && sp !== id) out.push({ to: sp, weight: SPOUSE_WEIGHT, kind: 'spouse' });
     }
@@ -151,7 +162,7 @@
       for (const s of neighbours(model, best)) {
         const p = model.people.get(s.to);
         if (!p) continue;
-        const c = bestC * s.weight * evidenceWeight(p);
+        const c = bestC * s.weight * stepEvidence(p, s.quay ?? -1);
         if (c > (conf.get(s.to) ?? 0)) conf.set(s.to, c);
       }
     }

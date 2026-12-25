@@ -25,6 +25,44 @@ test('evidenceWeight follows the best citation', () => {
   assert.equal(w([{ quay: 3 }, { quay: 0 }]), 1);
 });
 
+test('evidenceWeight counts the best citation anywhere in the record, not only the ones at the person as such', () => {
+  // `quay` is the best citation of the whole record (under the name, an event, a residence)
+  assert.equal(G.evidenceWeight({ citations: [], quay: 3 }), 1, 'the only primary source stands under the name');
+  assert.equal(G.evidenceWeight({ citations: [{ quay: 2 }], quay: 3 }), 1);
+  assert.equal(G.evidenceWeight({ citations: [{ quay: 3 }], quay: 2 }), 1);
+  assert.equal(G.evidenceWeight({ citations: [], quay: -1 }), 0.8);
+  assert.equal(G.bestQuay({ citations: [{ quay: 1 }], quay: 2 }), 2);
+  assert.equal(G.sourceClass({ citations: [], quay: 3 }), 'primary');
+});
+
+test('a citation on the link to the parents is evidence for that step', () => {
+  const tree = smallTree();
+  const by = id => tree.people.find(p => p.id === id);
+  // the child's birth record names the mother: proven link, cited with a primary source
+  by('ME').linkQuay = 3;
+  let c = G.confidence(G.buildModel(tree), 'ME');
+  near(c.get('MU'), 1.0, 'the parent counts fully although her own record has only a secondary source');
+  near(c.get('VA'), 1.0);
+  near(c.get('MV'), 1.0 * 1.0 * 0.8, 'the next link up is not cited: that step counts as before');
+
+  // the same link seen from the parent: the citation stands at the child
+  c = G.confidence(G.buildModel(tree), 'MU');
+  near(c.get('ME'), 1.0, 'an unsourced child whose link is cited with a primary source');
+  near(c.get('SI'), 0.8, 'the sibling\'s link is not cited');
+
+  // a weak citation on the link never lowers what the person has
+  by('ME').linkQuay = 0;
+  c = G.confidence(G.buildModel(tree), 'ME');
+  near(c.get('MU'), 0.9);
+  near(c.get('VA'), 1.0);
+
+  // and the status still counts: a challenged link stays challenged
+  by('ME').linkQuay = -1;
+  by('VA').linkQuay = 3;
+  c = G.confidence(G.buildModel(tree), 'ME');
+  near(c.get('GV'), 1.0 * 0.5 * 1.0);
+});
+
 /* ---------- confidence & generations ---------- */
 
 test('confidence multiplies weights along the strongest chain', () => {

@@ -23,7 +23,9 @@ use function array_unique;
 use function array_values;
 use function ctype_digit;
 use function html_entity_decode;
+use function in_array;
 use function is_array;
+use function max;
 use function preg_match;
 use function preg_match_all;
 use function sprintf;
@@ -330,21 +332,42 @@ final class GraphExtractor
      * How a person is tied into the family: the family they are a child of (the first one, the
      * one the chart follows, with how sure that is) and the families they are a partner in.
      *
-     * @return array{famc:string,status:string,fams:list<string>}
+     * `linkQuay` is the best citation on that link itself (-1 without one): the record that
+     * names the parents is cited there, and it is evidence for the step to them whatever
+     * their own records hold.
+     *
+     * @return array{famc:string,status:string,linkQuay:int,fams:list<string>}
      */
     private function links(Individual $individual): array
     {
-        $links = ['famc' => '', 'status' => '', 'fams' => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all()];
+        $links = ['famc' => '', 'status' => '', 'linkQuay' => -1, 'fams' => $individual->spouseFamilies()->map(static fn (Family $f): string => $f->xref())->values()->all()];
         foreach ($individual->facts(['FAMC']) as $fact) {
             $family = $fact->target();
             if ($family instanceof Family) {
-                $links['famc']   = $family->xref();
-                $links['status'] = strtoupper($fact->attribute('STAT'));
+                $links['famc']     = $family->xref();
+                $links['status']   = strtoupper($fact->attribute('STAT'));
+                $links['linkQuay'] = $this->factQuay($fact);
                 break;
             }
         }
 
         return $links;
+    }
+
+    /**
+     * The best QUAY among the citations inside a fact whose source the user may see; -1
+     * without one.
+     */
+    private function factQuay(Fact $fact): int
+    {
+        $best = -1;
+        foreach (GedcomText::citations($fact->gedcom()) as $citation) {
+            if ($citation['quay'] > $best && Registry::sourceFactory()->make($citation['source'], $this->tree)?->canShow() === true) {
+                $best = $citation['quay'];
+            }
+        }
+
+        return $best;
     }
 
     /**
@@ -377,6 +400,8 @@ final class GraphExtractor
             ...($notes ? ['notes' => []] : []),
             ...($events ? ['events' => [], 'media' => []] : []),
             'citations'  => [],
+            // the best citation anywhere in the record (-1: none), see below
+            'quay'       => -1,
             ...$this->links($individual),
             'url'        => $individual->url(),
             // the research repo's markers (e.g. WIDERLEGT, HILFSPERSON: not a person of the lines)
@@ -419,6 +444,16 @@ final class GraphExtractor
                 'source' => $source->xref(),
                 'quay'   => $quay === '' ? -1 : (int) $quay,
             ];
+            $person['quay'] = max($person['quay'], $quay === '' ? -1 : (int) $quay);
+        }
+
+        // Most of the evidence does not stand at the person as such but under the name, an
+        // event or a residence: how well someone is documented is the best citation anywhere
+        // in their record. The citations on the links to families belong to those links.
+        foreach ($individual->facts() as $fact) {
+            if (!in_array($this->plainTag($fact), ['FAMC', 'FAMS'], true)) {
+                $person['quay'] = max($person['quay'], $this->factQuay($fact));
+            }
         }
 
         if (!$events) {

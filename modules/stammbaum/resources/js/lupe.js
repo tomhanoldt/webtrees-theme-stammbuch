@@ -600,7 +600,8 @@
       p.private ? h('p', { class: 'note' }, t('Protected: only the name and the relationship are shown.')) : null,
       !p.private && p.notes && p.notes[0] ? h('p', { class: 'note' }, p.notes[0].length > 170 ? p.notes[0].slice(0, 169) + '…' : p.notes[0]) : null,
       h('p', { class: 'foot' },
-        nSrc ? (nSrc === 1 ? t('1 source') : t('%s sources', nSrc)) + (quay >= 0 ? ' · ' + t('best QUAY %s', quay) : '') + ' · ' : t('no source') + ' · ',
+        // (the best citation may stand under the name or an event, with no source at the person as such)
+        [nSrc ? (nSrc === 1 ? t('1 source') : t('%s sources', nSrc)) : quay >= 0 ? '' : t('no source'), quay >= 0 ? t('best QUAY %s', quay) : ''].filter(Boolean).join(' · ') + ' · ',
         t('Click: select · double-click: explore from here')),
     ];
   }
