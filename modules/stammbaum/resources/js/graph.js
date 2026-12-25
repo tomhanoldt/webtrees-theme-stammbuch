@@ -42,11 +42,13 @@
 
   const evidenceWeight = p => quayWeight(bestQuay(p));
 
-  // What a step to someone rests on: their own record, or the citation on the
-  // link itself (`quay`: the record that names the parents stands at the
-  // child's link). The better of the two counts, so a weak citation on the
-  // link never lowers what the person has.
-  const stepEvidence = (p, quay) => Math.max(evidenceWeight(p), quay >= 0 ? quayWeight(quay) : 0);
+  // What a step to someone rests on. Where the link itself is cited (`quay`: the
+  // record that names the parents stands at the child's link), that citation is
+  // the evidence and decides: a primary record gives full weight even to a
+  // parent whose own record holds none, and a link known only from a secondary
+  // record counts as that, however well the parent is documented otherwise.
+  // Without a citation on the link the person's own record stands in for it.
+  const stepEvidence = (p, quay) => quay >= 0 ? quayWeight(quay) : evidenceWeight(p);
 
   const SPOUSE_WEIGHT = 0.95;
 

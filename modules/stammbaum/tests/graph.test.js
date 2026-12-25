@@ -50,11 +50,15 @@ test('a citation on the link to the parents is evidence for that step', () => {
   near(c.get('ME'), 1.0, 'an unsourced child whose link is cited with a primary source');
   near(c.get('SI'), 0.8, 'the sibling\'s link is not cited');
 
-  // a weak citation on the link never lowers what the person has
-  by('ME').linkQuay = 0;
+  // where the link is cited, that citation is the evidence for the step: a link that rests on a
+  // secondary record counts as that, however well the parent is documented otherwise
+  by('ME').linkQuay = 2;
   c = G.confidence(G.buildModel(tree), 'ME');
+  near(c.get('VA'), 0.9, 'the father has a primary source of his own, the link to him only a secondary one');
   near(c.get('MU'), 0.9);
-  near(c.get('VA'), 1.0);
+  by('ME').linkQuay = 1;
+  c = G.confidence(G.buildModel(tree), 'ME');
+  near(c.get('VA'), 0.7, 'a link that rests on a family statement');
 
   // and the status still counts: a challenged link stays challenged
   by('ME').linkQuay = -1;
