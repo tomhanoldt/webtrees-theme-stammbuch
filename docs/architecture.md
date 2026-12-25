@@ -86,6 +86,12 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
 - `resources/js/graph.js` holds all maths (confidence, generations, layout, filter) without
   DOM; `make test` runs its tests (`node:test` in a throwaway container). Fixtures are
   synthetic: never commit real family data.
+- Confidence is the strongest chain from the anchor: each step multiplies the status of the link
+  to the parents (`STAT` under `FAMC`) with the evidence behind the person reached. That evidence
+  is the best `QUAY` anywhere in their record (`quay`: at the person, under the name, an event or
+  a residence), or the best `QUAY` of a citation on the link itself (`linkQuay`: the record that
+  names the parents is cited under the child's `FAMC`), whichever is better. So a proven link cited
+  with a primary source gives the parent full weight even where the parent's own record has none.
 - The map layout (`layout()` in graph.js) is built around a root person in three steps:
   1. a fixed frame: root with partners and descendants, siblings, parents and grandparents
      (each child between its parents, paternal siblings above, maternal below), packed by contours;
