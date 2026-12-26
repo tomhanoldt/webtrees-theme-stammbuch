@@ -1291,11 +1291,15 @@
       .map(([from, count]) => ({ from, to: from + 99, count }));
   }
 
+  // The years of a life in one line. A date that says "about", "before", "after" or "between"
+  // keeps saying so (`yearText`, written by the server in the reader's language): "after 1917"
+  // is someone last seen alive that year, and must not read as the year they died.
   function lifespan(p) {
-    const b = p.birth?.year, d = p.death?.year;
-    if (b && d) return `${b}–${d}`;
-    if (b) return `*${b}`;
-    if (d) return `†${d}`;
+    const said = w => (w && w.year ? w.yearText || String(w.year) : '');
+    const b = said(p.birth), d = said(p.death);
+    if (b && d) return p.birth.yearText || p.death.yearText ? `${b} – ${d}` : `${b}–${d}`;
+    if (b) return (p.birth.yearText ? '* ' : '*') + b;
+    if (d) return (p.death.yearText ? '† ' : '†') + d;
     return '';
   }
 

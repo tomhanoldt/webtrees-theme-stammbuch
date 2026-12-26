@@ -180,22 +180,12 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
                 'id'    => $person['id'],
                 'label' => $person['label'],
                 'aka'   => $person['aka'],
-                'life'  => $this->lifespan($person['birth']['year'] ?? null, $person['death']['year'] ?? null),
+                'life'  => GraphExtractor::lifespan($person['birth'], $person['death']),
                 'url'   => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => $person['id']]),
             ];
         }
 
         return response($names)->withHeader('cache-control', 'private, no-cache');
-    }
-
-    private function lifespan(int|null $birth, int|null $death): string
-    {
-        return match (true) {
-            $birth !== null && $death !== null => $birth . '–' . $death,
-            $birth !== null                    => '*' . $birth,
-            $death !== null                    => '†' . $death,
-            default                            => '',
-        };
     }
 
     /**

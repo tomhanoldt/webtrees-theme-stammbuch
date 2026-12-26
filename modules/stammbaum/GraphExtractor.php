@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Stammbaum;
 
+use Fisharebest\ExtCalendar\GregorianCalendar;
 use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\Date;
 use Fisharebest\Webtrees\Date\GregorianDate;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Family;
 use Fisharebest\Webtrees\Fact;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\Registry;
@@ -187,7 +189,10 @@ final class GraphExtractor
      */
     public static function outline(array $graph): array
     {
-        $year = static fn (mixed $when): array|null => is_array($when) && isset($when['year']) ? ['year' => $when['year']] : null;
+        // (a year that is "about" or "after" keeps saying so, see when())
+        $year = static fn (mixed $when): array|null => is_array($when) && isset($when['year'])
+            ? ['year' => $when['year'], ...(($when['yearText'] ?? '') !== '' ? ['yearText' => $when['yearText']] : [])]
+            : null;
 
         return [
             'people'   => array_map(static fn (array $p): array => [
@@ -197,6 +202,51 @@ final class GraphExtractor
             ], $graph['people']),
             'families' => array_map(static fn (array $f): array => ['id' => $f['id'], 'husband' => $f['husband'], 'wife' => $f['wife'], 'children' => $f['children']], $graph['families']),
         ];
+    }
+
+    /**
+     * What a date says about its year, from its GEDCOM qualifiers and the first and last year
+     * it allows: "about" (ABT, CAL, EST, INT), "before" (BEF, TO), "after" (AFT, FROM) or
+     * "between" two different years (BET … AND, FROM … TO); "" for a plain date, and for a
+     * span inside one year.
+     *
+     * @return array{0:string,1:int,2:int} the kind and the years it speaks of
+     */
+    public static function yearKind(string $qual1, string $qual2, int $from, int $to): array
+    {
+        if ($qual2 !== '') {
+            return $from === $to ? ['', $from, $from] : ['between', $from, $to];
+        }
+
+        return match ($qual1) {
+            'ABT', 'CAL', 'EST', 'INT' => ['about', $from, $from],
+            'BEF', 'TO'                => ['before', $to, $to],
+            'AFT', 'FROM'              => ['after', $from, $from],
+            default                    => ['', $from, $from],
+        };
+    }
+
+    /**
+     * The years of a life in one line, as graph.js writes them (lifespan): "1860–1917",
+     * "*1860", "†1917". A year that is "about" or "after" keeps saying so (`yearText`):
+     * "about 1860 – after 1917" is someone last seen alive in 1917, not someone who died then.
+     *
+     * @param array<string,mixed>|null $birth
+     * @param array<string,mixed>|null $death
+     */
+    public static function lifespan(?array $birth, ?array $death): string
+    {
+        $said  = static fn (?array $when): string => ($when['year'] ?? null) ? (($when['yearText'] ?? '') !== '' ? $when['yearText'] : (string) $when['year']) : '';
+        $wordy = static fn (?array $when): bool => ($when['yearText'] ?? '') !== '';
+        $b     = $said($birth);
+        $d     = $said($death);
+
+        return match (true) {
+            $b !== '' && $d !== '' => $b . ($wordy($birth) || $wordy($death) ? ' – ' : '–') . $d,
+            $b !== ''              => ($wordy($birth) ? '* ' : '*') . $b,
+            $d !== ''              => ($wordy($death) ? '† ' : '†') . $d,
+            default                => '',
+        };
     }
 
     /**
@@ -507,7 +557,10 @@ final class GraphExtractor
     }
 
     /**
-     * @return array{text: string, year: int|null, day: string|null, place: string}|null
+     * `yearText` is there only for a date that qualifies its year: the year as the cards show
+     * it, in the reader's language ("about 1860", "after 1917", "between 1900 and 1905").
+     *
+     * @return array{text: string, year: int|null, yearText?: string, day: string|null, place: string}|null
      */
     private function when(Date $date, string $place): ?array
     {
@@ -515,9 +568,25 @@ final class GraphExtractor
             return null;
         }
 
+        $yearText = '';
+        if ($date->isOK()) {
+            $calendar = new GregorianCalendar();
+            [$from]   = $calendar->jdToYmd($date->minimumJulianDay());
+            [$to]     = $calendar->jdToYmd($date->maximumJulianDay());
+            [$kind, $from, $to] = self::yearKind($date->qual1, $date->qual2, $from, $to);
+            $yearText = match ($kind) {
+                'about'   => I18N::translate('about %s', (string) $from),
+                'before'  => I18N::translate('before %s', (string) $from),
+                'after'   => I18N::translate('after %s', (string) $from),
+                'between' => I18N::translate('between %s and %s', (string) $from, (string) $to),
+                default   => '',
+            };
+        }
+
         return [
             'text'  => $date->isOK() ? $this->text($date->display()) : '',
             'year'  => $date->isOK() ? $date->gregorianYear() : null,
+            ...($yearText !== '' ? ['yearText' => $yearText] : []),
             'day'   => $this->day($date),
             'place' => $place,
         ];

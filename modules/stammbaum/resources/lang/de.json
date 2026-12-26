@@ -134,5 +134,9 @@
   "with %s": "mit %s",
   "Year of birth from": "Geburtsjahr von",
   "Year of birth to": "Geburtsjahr bis",
-  "Your change is being checked.": "Deine Änderung wird geprüft."
+  "Your change is being checked.": "Deine Änderung wird geprüft.",
+  "about %s": "um %s",
+  "after %s": "nach %s",
+  "before %s": "vor %s",
+  "between %s and %s": "zwischen %s und %s"
 }

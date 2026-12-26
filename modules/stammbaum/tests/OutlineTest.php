@@ -52,6 +52,41 @@ check('outline: who is who and whose child, with the years of a life; no events,
     ], GraphExtractor::outline($graph));
 });
 
+check('outline: a year keeps its qualifier (about, after …), the pages that name people show it', function () use ($graph): void {
+    $graph['people'][0]['birth'] = ['year' => 1860, 'yearText' => 'about 1860', 'day' => null, 'text' => 'about 1860', 'place' => ''];
+    $graph['people'][0]['death'] = ['year' => 1917, 'yearText' => 'after 1917', 'day' => null, 'text' => 'after 3 February 1917', 'place' => ''];
+    $person = GraphExtractor::outline($graph)['people'][0];
+    same(['year' => 1860, 'yearText' => 'about 1860'], $person['birth']);
+    same(['year' => 1917, 'yearText' => 'after 1917'], $person['death']);
+    same($person, GraphExtractor::outline(GraphExtractor::outline($graph))['people'][0]);
+});
+
+check('how a date qualifies its year: about, before, after, between two years', function (): void {
+    same(['', 1900, 1900], GraphExtractor::yearKind('', '', 1900, 1900));
+    foreach (['ABT', 'CAL', 'EST', 'INT'] as $about) {
+        same(['about', 1873, 1873], GraphExtractor::yearKind($about, '', 1873, 1873));
+    }
+    same(['before', 1917, 1917], GraphExtractor::yearKind('BEF', '', 1917, 1917));
+    same(['before', 1917, 1917], GraphExtractor::yearKind('TO', '', 1917, 1917));
+    same(['after', 1917, 1917], GraphExtractor::yearKind('AFT', '', 1917, 1917));
+    same(['after', 1917, 1917], GraphExtractor::yearKind('FROM', '', 1917, 1917));
+    same(['between', 1900, 1905], GraphExtractor::yearKind('BET', 'AND', 1900, 1905));
+    same(['between', 1900, 1905], GraphExtractor::yearKind('FROM', 'TO', 1900, 1905));
+    // two days of one year are that year
+    same(['', 1900, 1900], GraphExtractor::yearKind('BET', 'AND', 1900, 1900));
+});
+
+check('the years of a life in one line, as the search under the page head shows them', function (): void {
+    same('1860–1917', GraphExtractor::lifespan(['year' => 1860], ['year' => 1917]));
+    same('*1860', GraphExtractor::lifespan(['year' => 1860], null));
+    same('†1917', GraphExtractor::lifespan(null, ['year' => 1917]));
+    same('', GraphExtractor::lifespan(null, ['year' => null, 'yearText' => '']));
+    same('about 1860 – after 1917', GraphExtractor::lifespan(['year' => 1860, 'yearText' => 'about 1860'], ['year' => 1917, 'yearText' => 'after 1917']));
+    same('1860 – after 1917', GraphExtractor::lifespan(['year' => 1860], ['year' => 1917, 'yearText' => 'after 1917']));
+    same('* about 1860', GraphExtractor::lifespan(['year' => 1860, 'yearText' => 'about 1860'], null));
+    same('† before 1917', GraphExtractor::lifespan(null, ['year' => 1917, 'yearText' => 'before 1917']));
+});
+
 check('outline: an outline of an outline is the same', function () use ($graph): void {
     $once = GraphExtractor::outline($graph);
     same($once, GraphExtractor::outline($once));

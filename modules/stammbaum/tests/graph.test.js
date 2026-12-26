@@ -698,6 +698,19 @@ test('lifespan text', () => {
   assert.equal(G.lifespan({ birth: null, death: null }), '');
 });
 
+test('lifespan keeps what a date says about itself: about, before, after, between', () => {
+  // `yearText` is the year with its qualifier in the reader's language (the server writes it)
+  const about = { year: 1860, yearText: 'about 1860' }, after = { year: 1917, yearText: 'after 1917' };
+  assert.equal(G.lifespan({ birth: about, death: after }), 'about 1860 – after 1917', 'alive at a dated event is not "died that year"');
+  assert.equal(G.lifespan({ birth: { year: 1860 }, death: after }), '1860 – after 1917');
+  assert.equal(G.lifespan({ birth: about, death: { year: 1917 } }), 'about 1860 – 1917');
+  assert.equal(G.lifespan({ birth: about, death: null }), '* about 1860');
+  assert.equal(G.lifespan({ birth: null, death: { year: 1917, yearText: 'before 1917' } }), '† before 1917');
+  assert.equal(G.lifespan({ birth: { year: 1902, yearText: 'between 1900 and 1905' }, death: null }), '* between 1900 and 1905');
+  // a place without a date gives no year at all
+  assert.equal(G.lifespan({ birth: { year: null, yearText: '' }, death: null }), '');
+});
+
 /* ---------- relationship: path and German name ---------- */
 
 // Ich (ME) with great-grandparents, a great-uncle and his daughter, an aunt
