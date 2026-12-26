@@ -232,6 +232,7 @@
 
   // the journey through time: it asks for nothing but to be told (update()), and says whom someone picked
   const timeView = window.LupeTime ? window.LupeTime.mount(timeEl, {
+    lifespan: G.lifespan,
     h, t, lang: LANG,
     storyUrl: key => (RAW.urls.story || '').replace('__KEY__', encodeURIComponent(key)),
     hint: $('lupe-hint').dataset.time,

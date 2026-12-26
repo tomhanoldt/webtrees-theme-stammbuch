@@ -81,11 +81,6 @@
 
     /* ---------- what stands along the way ---------- */
 
-    const life = p => {
-      const born = p.birth?.year, died = p.death?.year;
-      return born != null && died != null ? `${born}–${died}` : born != null ? `*${born}` : died != null ? `†${died}` : '';
-    };
-
     function card(entry) {
       if (entry.kind === 'person') {
         const p = state.model.people.get(entry.id);
@@ -93,7 +88,7 @@
           p.pic ? h('img', { class: 'zt-face', src: p.pic, alt: '', loading: 'lazy', draggable: 'false' }) : null,
           h('span', { class: 'zt-text' },
             h('span', { class: 'zt-name' }, p.label),
-            h('span', { class: 'zt-sub' }, life(p))));
+            h('span', { class: 'zt-sub' }, api.lifespan(p))));
       }
       // a story says what it is called first: standing behind another, it still shows its name
       const s = state.stories.find(x => x.schluessel === entry.id);

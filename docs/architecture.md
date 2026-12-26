@@ -82,7 +82,10 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
 - `GraphExtractor.php` reads the tree through the webtrees API (privacy applies) and hands
   raw people/families/events/media to the browser. No graph maths in PHP. It shows the accepted
   state: records are built without pending edits, which are only flagged (`pending`; the workflow is
-  in `docs/operations.md`, "Suggestions"). Years are Gregorian (`Date::gregorianYear()`).
+  in `docs/operations.md`, "Suggestions"). Years are Gregorian (`Date::gregorianYear()`). A date
+  that qualifies its year (ABT, EST, CAL, BEF, AFT, BET …) also carries `yearText`, the year as
+  the cards show it in the reader's language ("about 1860", "after 1917"): `lifespan()` in
+  graph.js and in the extractor keep it, so "last seen alive in 1917" never reads as "died 1917".
 - `resources/js/graph.js` holds all maths (confidence, generations, layout, filter) without
   DOM; `make test` runs its tests (`node:test` in a throwaway container). Fixtures are
   synthetic: never commit real family data.
