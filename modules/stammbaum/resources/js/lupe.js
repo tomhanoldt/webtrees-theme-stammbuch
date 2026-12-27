@@ -235,11 +235,11 @@
     lifespan: G.lifespan,
     h, t, lang: LANG,
     storyUrl: key => (RAW.urls.story || '').replace('__KEY__', encodeURIComponent(key)),
+    onStory: key => openStory(key),
     hint: $('lupe-hint').dataset.time,
     onPerson: id => focusOn(id),
     onAnchor: id => setAnchor(id),
     onPoint: (id, box) => pointAt(id, box),
-    reduceMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   }) : null;
 
   // A person in the tree view. The nearer you zoom, the more it says:
@@ -261,7 +261,7 @@
       const fits = Math.max(4, Math.floor((w - 20 * k) / (size * 0.58)));
       g.append(sv('text', { class: 'n-name', x: 10 * k, y: big ? 26 * k : hh / 2 + size * 0.35, 'font-size': size.toFixed(1) }, short(n.label, big ? 23 : fits)));
       if (big) {
-        const sub = [G.lifespan(n), n.occupation ? n.occupation.split(';')[0] : ''].filter(Boolean).join(' · ');
+        const sub = [G.lifespan(n), n.job].filter(Boolean).join(' · ');
         if (sub) g.append(sv('text', { class: 'n-sub', x: 14 * k, y: 46 * k, 'font-size': (12 * k).toFixed(1) }, short(sub, 34)));
         g.append(sv('text', { class: 'n-conf', x: w - 10 * k, y: 18 * k, 'text-anchor': 'end', 'font-size': (10 * k).toFixed(1), fill: confVar(c) }, pct(c)));
       }
@@ -273,9 +273,9 @@
     return g;
   }
   // The marker for stories: a filled circle, with the number when there is room. A click on it
-  // opens the person's stories (the stage's click handler reads data-stories).
+  // opens the stories this person is at the centre of (the stage's click handler reads data-stories).
   function storyMark(x, y, k, count, numbered) {
-    const g = sv('g', { class: 'story-mark', 'data-stories': '1', transform: `translate(${x},${y})` });
+    const g = sv('g', { class: 'story-mark', 'data-stories': '', transform: `translate(${x},${y})` });
     g.append(sv('circle', { r: numbered ? 9 * k : 5 * k }));
     if (numbered) g.append(sv('text', { y: 3.6 * k, 'text-anchor': 'middle', 'font-size': (10.5 * k).toFixed(1) }, String(count)));
     return g;
@@ -414,11 +414,12 @@
     const onPath = (x, y) => pairs.has(x + '|' + y);
     const PATH = { color: 'var(--lupe-accent)', dash: '' };
 
-    // a dot on a line some story is about; a click opens the stories of `id` (data-stories)
+    // a dot on a line some story is about; a click opens the stories about that line (data-stories: the links, as the stories name them)
     const marks = sv('g');
-    const coupleTale = f => f.parents.length === 2 && (TALES.byLink.has(`${f.parents[0]}=${f.parents[1]}`) || TALES.byLink.has(`${f.parents[1]}=${f.parents[0]}`));
+    const coupleLinks = f => (f.parents.length === 2 ? [`${f.parents[0]}=${f.parents[1]}`, `${f.parents[1]}=${f.parents[0]}`].filter(link => TALES.byLink.has(link)) : []);
+    const coupleTale = f => coupleLinks(f).length > 0;
     // (`own`: the story shown is about this link)
-    const linkMark = (id, at, k, own) => marks.append(sv('circle', { class: 'story-dot' + (story && !own ? ' is-other' : ''), 'data-id': id, 'data-stories': '1', cx: at.x.toFixed(1), cy: at.y.toFixed(1), r: (4.5 * clamp(k, 0.6, 1.2)).toFixed(1) }));
+    const linkMark = (id, at, k, own, links) => marks.append(sv('circle', { class: 'story-dot' + (story && !own ? ' is-other' : ''), 'data-id': id, 'data-stories': links.join(' '), cx: at.x.toFixed(1), cy: at.y.toFixed(1), r: (4.5 * clamp(k, 0.6, 1.2)).toFixed(1) }));
 
     for (const f of FAMS) {
       const vp = f.parents.filter(visible), vk = f.kids.filter(visible);
@@ -428,7 +429,7 @@
 
       if (!f.kids.length) {
         const tone = story && vp.length === 2 ? shade.couple(vp[0], vp[1]) : '';
-        if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], { x: (outP(vp[0]).x + outP(vp[1]).x) / 2 + 14 * P.get(vp[0]).k, y: (outP(vp[0]).y + outP(vp[1]).y) / 2 }, P.get(vp[0]).k, tone === 'full');
+        if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], { x: (outP(vp[0]).x + outP(vp[1]).x) / 2 + 14 * P.get(vp[0]).k, y: (outP(vp[0]).y + outP(vp[1]).y) / 2 }, P.get(vp[0]).k, tone === 'full', coupleLinks(f));
         if (tone === 'full') link(outP(vp[0]), outP(vp[1]), TALE, true, 1.4);
         else if (tone) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, false, 0.8, undefined, tone === 'pale');
         else if (vp.length === 2 && onPath(vp[0], vp[1])) link(outP(vp[0]), outP(vp[1]), PATH, true, 1.4);
@@ -451,7 +452,7 @@
         const gap = XS.gap(col) * k;
         const { lane, lanes } = LANES.get(f.id) || { lane: 0, lanes: 1 };
         const goal = (lane + 1) / (lanes + 1);
-        let at = LANE_AT.has(f.id) && !reduceMotion() ? LANE_AT.get(f.id) : goal;
+        let at = LANE_AT.has(f.id) ? LANE_AT.get(f.id) : goal;
         at += (goal - at) * 0.25;
         if (Math.abs(goal - at) < 0.002) at = goal; else lanesMoving = true;
         LANE_AT.set(f.id, at);
@@ -483,14 +484,14 @@
         // a story about this very link: a dot on the line, just before the child
         if (f.parents.some(p => TALES.byLink.has(`${p}>${cid}`))) {
           const to = inP(cid);
-          linkMark(cid, mode === 'tree' ? { x: to.x - Math.min(18 * to.k, (to.x - hub.x) / 2), y: to.y } : { x: (hub.x + to.x) / 2, y: (hub.y + to.y) / 2 }, to.k, tone === 'full');
+          linkMark(cid, mode === 'tree' ? { x: to.x - Math.min(18 * to.k, (to.x - hub.x) / 2), y: to.y } : { x: (hub.x + to.x) / 2, y: (hub.y + to.y) / 2 }, to.k, tone === 'full', f.parents.map(p => `${p}>${cid}`).filter(link => TALES.byLink.has(link)));
         }
       }
       if (hk.length) stub(hub, towards(hk, hub, 80), k);
       if (hp.length) stub(hub, towards(hp, hub, -80), k);
       dots.append(sv('circle', { class: 'hub', cx: hub.x, cy: hub.y, r: 2.4 * k, opacity: parentActive || anyKidActive ? 0.95 : 0.5 }));
       // a story about the couple: the dot sits on their junction
-      if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], hub, k, story !== null && shade.couple(vp[0], vp[1]) === 'full');
+      if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], hub, k, story !== null && shade.couple(vp[0], vp[1]) === 'full', coupleLinks(f));
     }
 
     // nodes, least prominent first, so the focus ends up on top
@@ -519,7 +520,7 @@
       if (p.k > K_LABEL && !dim) {
         g.append(sv('text', { class: 'n-name n-halo', x: r + 9, y: 4 * p.k, 'font-size': (14 * p.k).toFixed(1), 'fill-opacity': op.toFixed(3) }, n.label));
         if (p.k > K_SUB) {
-          const sub = [G.lifespan(n), n.occupation ? n.occupation.split(';')[0] : ''].filter(Boolean).join(' · ');
+          const sub = [G.lifespan(n), n.job].filter(Boolean).join(' · ');
           if (sub) g.append(sv('text', { class: 'n-sub n-halo', x: r + 9, y: 19 * p.k, 'font-size': (10.5 * p.k).toFixed(1), 'fill-opacity': (op * 0.9).toFixed(3) }, sub.length > 42 ? sub.slice(0, 41) + '…' : sub));
           g.append(sv('text', { class: 'n-conf n-halo', x: r + 9, y: -9 * p.k, 'font-size': (9.5 * p.k).toFixed(1), fill: confVar(c), 'fill-opacity': 0.85 }, pct(c)));
         }
@@ -582,7 +583,7 @@
     if (!p.private) {
       add(t('born'), eventText(p.birth, true));
       add(t('died'), eventText(p.death, true));
-      add(t('Occupation'), p.occupation);
+      add(t('Occupation'), p.job);
     }
     add(t('Related'), lineageText(id));
     add(t('Parents'), names(rel.parents).join(' & '));
@@ -636,20 +637,25 @@
 
   let anim = 0;
   let flying = null; // whom the camera is flying to
-  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The map's own motion always runs, also when the system asks for reduced motion: where the
+  // camera travels to and how people move to their places is what the map says, not decoration.
+  // Without it a click cut to another place of the map and nobody could follow. (What is
+  // decoration, the sheet sliding in, the columns folding away, follows the system: lupe.css.)
 
   // Move the camera smoothly onto a person. The physics may still be moving
   // them (a new anchor, the siblings switch), so the camera aims at where
   // they are in each frame, not where they were when it started.
-  function animate(id, dur) {
+  // (`travel`: a way across the map starts gently and arrives gently, so the eye can follow it;
+  // a short settling only arrives gently)
+  function animate(id, dur, travel = true) {
     cancelAnimationFrame(anim);
     flying = id;
     pin(id);
     const camFrom = { ...cam };
     const t0 = performance.now();
     const tick = now => {
-      const k = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
-      const e = 1 - Math.pow(1 - k, 3);
+      const k = clamp((now - t0) / dur, 0, 1);
+      const e = !travel ? 1 - Math.pow(1 - k, 3) : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       const camTo = cur.get(id);
       if (!camTo) return;
       cam.x = camFrom.x + (camTo.x - camFrom.x) * e;
@@ -707,17 +713,48 @@
 
   // Whoever is nearest the middle of the lens pulls; a newcomer must be
   // clearly nearer than the current one, so the pull does not flicker.
+  // who is nearest to the middle of the view, and how far (in the world's units)
+  function nearest() {
+    let id = null, d = Infinity;
+    for (const [other, p] of cur) {
+      const far = Math.hypot(p.x - cam.x, p.y - cam.y);
+      if (far < d) { id = other; d = far; }
+    }
+    return { id, d };
+  }
   function pickCentre() {
     if (flying) return; // the camera is on its way to someone: they hold still
-    let best = null, bestD = Infinity;
-    for (const [id, p] of cur) {
-      const d = Math.hypot(p.x - cam.x, p.y - cam.y);
-      if (d < bestD) { best = id; bestD = d; }
-    }
+    const { id: best, d: bestD } = nearest();
     const now = sim.fixed && cur.get(sim.fixed);
     const nowD = now ? Math.hypot(now.x - cam.x, now.y - cam.y) : Infinity;
     if (!best || best === sim.fixed || bestD > nowD * 0.8) return;
     pin(best);
+    underGlass(best);
+  }
+
+  // The lens chooses: whoever comes under the glass while the map is moved is the person the
+  // card shows, without a click. The card follows once the hand rests, because a drag across
+  // the family passes many people.
+  let glassTimer = 0;
+  function underGlass(id) {
+    if (mode !== 'lens' || id === focus) return;
+    focus = id;
+    markCurrentRow(false);
+    clearTimeout(glassTimer);
+    glassTimer = setTimeout(() => { if (focus === id) renderPerson(); }, 140);
+  }
+  // Letting go of the map settles the glass on whoever it has chosen, however far they are: the
+  // glass always rests on someone. (It used to settle only on someone inside its ring; outside
+  // it, the card showed a person while the glass stood over nothing.) A longer way takes a
+  // little longer and starts gently.
+  function settle() {
+    if (mode !== 'lens' || flying) return;
+    const id = cur.has(sim.fixed) ? sim.fixed : nearest().id;
+    if (!id) return;
+    const p = cur.get(id), d = Math.hypot(p.x - cam.x, p.y - cam.y);
+    if (d < 1) return;
+    underGlass(id);
+    animate(id, clamp(200 + d * 0.8, 240, 520), d > 220);
   }
   // This person holds still and pulls their relatives in.
   function pin(id) {
@@ -733,7 +770,8 @@
     requestAnimationFrame(frame);
   }
   let frames = 0;
-  function frame() {
+  // One step of everybody towards where they belong; returns how much moved.
+  function step() {
     pickCentre();
     if (sim.fixed) sim.focusY = sim.y.get(sim.fixed);
     let motion = G.physicsStep(sim, { rowY: ROW_Y });
@@ -744,7 +782,12 @@
       motion += Math.abs(dx);
       p.y = sim.y.get(id);
     }
-    const moving = motion > 0.5 && !reduceMotion();
+    return motion;
+  }
+  function frame() {
+    // (it runs until everyone has come to rest, whatever the system says about motion: stopping
+    // after one step left people on the way to their places, to jump on at the next touch of the map)
+    const moving = step() > 0.5;
     if (++frames % 12 === 0 || !moving) computeLanes();
     render();
     if (moving) requestAnimationFrame(frame);
@@ -758,9 +801,10 @@
     // the tree view leaves out people not connected to the anchor
     if (!cur.has(id) || (mode === 'tree' && !A.gen.has(id))) { setAnchor(id); return; }
     focus = id;
+    clearTimeout(glassTimer);
     renderPerson();
     markCurrentRow(true);
-    animate(id, 420);
+    animate(id, 560);
   }
 
   // Make someone the starting point: generations, confidence and layout are all
@@ -801,7 +845,7 @@
     const from = { x: cam.x, y: cam.y, zoom, spread };
     const t0 = performance.now();
     const tick = now => {
-      const k = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
+      const k = clamp((now - t0) / dur, 0, 1);
       const e = 1 - Math.pow(1 - k, 3);
       cam.x = from.x + (to.x - from.x) * e;
       cam.y = from.y + (to.y - from.y) * e;
@@ -821,8 +865,9 @@
     const points = shade.people.filter(id => target.has(id) && (mode !== 'tree' || A.gen.has(id))).map(id => target.get(id));
     if (!points.length || !w || !hgt) return;
     if (mode === 'tree') {
-      // the story's box lies over the map's left: the people go into the room beside it
-      const taken = storyBox.offsetWidth ? storyBox.offsetWidth + 20 : 0;
+      // the story's box lies over the map's left, beside the sheet when that is open: the people go into the room beside them
+      const under = sheetEl.hidden ? 0 : Math.max(0, sheetEl.getBoundingClientRect().right - stage.getBoundingClientRect().left);
+      const taken = Math.min(w * 0.6, under + (storyBox.offsetWidth ? storyBox.offsetWidth + 20 : 0));
       const to = G.frame(points, w - taken, hgt, { cardW: CARD_W, cardH: CARD_H * 3, min: ZOOM_MIN, max: 0.95, fill: 0.7, xs: XS });
       flyTo({ ...to, x: XS.inv(XS.x(to.x) - taken / 2 / to.zoom) }, 900);
     } else {
@@ -885,8 +930,11 @@
     if (next === story) return;
     story = next;
     shade = next ? G.storyShade(next) : null;
+    // the sheet that reads a story reads the one on the map
+    if (sheet && sheet.kind === 'story') sheet = next ? { kind: 'story', key: next.schluessel } : null;
     writeUrl();
     renderStory();
+    renderSheet();
     // without the surroundings, who is on the map depends on the story
     if (!surround) rebuild(next === null); else { renderPerson(); scheduleRender(); }
     if (story) frameStory();
@@ -912,19 +960,14 @@
     return [...found.values()].sort((a, b) => byTime(a.story, b.story));
   }
   const ROLE = { haupt: t('At the centre'), neben: t('Also there'), genannt: t('Mentioned'), '': '' };
-  // A click shows the story on the map; the story that is shown opens its page.
-  function storyRows(id) {
-    return storiesOf(id).map(({ story: s, rolle }) => {
-      const where = [(s.orte || [])[0]?.name, years(s)].filter(Boolean).join(' · ');
-      const body = [
-        h('span', { class: 'tale-title' }, s.titel),
-        h('span', { class: 'tale-sub' }, [where, ROLE[rolle]].filter(Boolean).join(' · ')),
-      ];
-      return s === story
-        ? h('a', { class: 'tale is-shown', href: storyUrl(s), 'aria-current': 'true' }, ...body, h('span', { class: 'tale-read' }, t('Read the story')))
-        : h('button', { type: 'button', class: 'tale', onclick: () => showStory(s.schluessel) }, ...body);
-    });
+  // A story as a line to pick: a click opens it in the sheet and shows it on the map.
+  function storyRow(s, rolle) {
+    const where = [(s.orte || [])[0]?.name, years(s)].filter(Boolean).join(' · ');
+    return h('button', { type: 'button', class: 'tale' + (s === story ? ' is-shown' : ''), 'aria-haspopup': 'dialog', 'aria-current': s === story ? 'true' : null, onclick: e => openStory(s.schluessel, e.currentTarget) },
+      h('span', { class: 'tale-title' }, s.titel),
+      h('span', { class: 'tale-sub' }, [where, ROLE[rolle || '']].filter(Boolean).join(' · ')));
   }
+  const storyRows = id => storiesOf(id).map(({ story: s, rolle }) => storyRow(s, rolle));
 
   /* ---------- sidebar: anchor ---------- */
 
@@ -957,7 +1000,13 @@
   anchorFind.addEventListener('input', () => pickAnchor(false));
   anchorFind.addEventListener('change', () => pickAnchor(true));
 
-  /* ---------- the person panel: everything on record, no clicking through tabs ---------- */
+  /* ---------- the person card (left) and the sheet beside it ---------- */
+
+  // The card says who someone is in a few lines, so that a family can be walked through person
+  // by person: the name and the years, how they are related, how sure that is, a life in one
+  // line per event, the family, the stories. Nothing in it is long. What stands behind a person
+  // (the evidence, the notes, the pictures, what an event says, a story) opens in the sheet
+  // beside the card; the sheet stays open and follows while one walks on.
 
   // the pictures and documents known so far: they come with a person's details
   const MEDIA = {};
@@ -972,6 +1021,8 @@
     : null;
   const bestOf = items => items.reduce((m, i) => Math.max(m, i.quay ?? -1), -1);
   const quayCls = q => q >= 0 && QUAY[q] ? QUAY[q].cls : 'none';
+  const icon = d => sv('svg', { class: 'ico', viewBox: '0 0 20 20', 'aria-hidden': 'true' }, sv('path', { d }));
+  const CHEVRON = 'M8 5l5 5-5 5', CROSS = 'M5 5l10 10M15 5L5 15';
 
   // a video of YouTube or Vimeo among the thumbnails: the theme's sign for one; a click plays it (the theme's lightbox.js)
   const videoThumb = (f, cls) => h('button', { type: 'button', class: cls, title: f.title, 'data-video': f.video, 'data-video-title': f.title },
@@ -993,25 +1044,13 @@
     return out.length ? h('div', { class: 'media-strip', 'data-lightbox-group': true }, ...out) : null;
   }
 
-  const paragraphs = text => text.split(/\n+/).filter(Boolean).map(t => h('p', {}, t));
-
-  function sourceChips(list) {
-    return list.length ? h('div', { class: 'chips-src' }, ...list.map(s =>
-      h('span', { class: 'src-chip' }, h('span', {}, model.sources[s.source] || s.source), quayPill(s.quay)))) : null;
-  }
-
-  function eventEl(ev, who) {
-    const q = Math.max(bestOf(ev.notes), bestOf(ev.sources));
-    const when = [ev.date, ev.place].filter(Boolean).join(' · ');
-    return h('li', { class: 'ev q-' + quayCls(q) },
-      h('div', { class: 'ev-head' },
-        h('strong', {}, ev.label), who ? h('span', { class: 'ev-who' }, who) : null,
-        ev.value ? h('span', { class: 'ev-val' }, ev.value) : null),
-      when ? h('div', { class: 'ev-when' }, when) : null,
-      ...ev.notes.map(n => h('div', { class: 'ev-note' }, ...paragraphs(n.text), n.quay >= 0 ? quayPill(n.quay) : null)),
-      sourceChips(ev.sources),
-      mediaStrip(ev.media || []));
-  }
+  // The research's own words for the page (G.richText): the people it names become links to walk
+  // on with, paths into the research folder and bare references to sources go.
+  const richParts = text => G.richText(text, id => people.get(id)?.label || '');
+  const richNodes = parts => parts.map(part => part.person
+    ? h('button', { type: 'button', class: 'lupe-ref', onclick: () => focusOn(part.person) }, part.text)
+    : part.text);
+  const prose = text => String(text).split(/\n+/).filter(Boolean).map(line => h('p', {}, ...richNodes(richParts(line).parts)));
 
   // The life story: the person's own events plus those of each marriage, in date order.
   function timeline(id) {
@@ -1024,10 +1063,40 @@
       const who = partner && people.get(partner) ? t('with %s', people.get(partner).label) : '';
       for (const ev of f.events || []) items.push({ ev, who });
     }
+    // (a span of years stands where it begins)
     let last = -Infinity;
-    items.forEach((it, i) => { if (it.ev.year != null) last = it.ev.year; it.key = it.ev.year ?? last; it.i = i; });
+    items.forEach((it, i) => { const year = it.ev.from ?? it.ev.year; if (year != null) last = year; it.key = year ?? last; it.i = i; });
     return items.sort((a, b) => a.key - b.key || a.i - b.i);
   }
+  const hasMore = ev => (ev.notes || []).length > 0 || ev.sources.length > 0 || (ev.media || []).length > 0;
+  // what someone was stands under the name; the stations of a career, each with its date, are lines of the life
+  const inLife = ({ ev }) => !(ev.tag === 'OCCU' && !ev.date && !ev.place && !hasMore(ev));
+
+  // One line of a life: the year, what happened, where. A line with something behind it (a note,
+  // a source, a picture) opens the sheet; its dot says how well it is sourced.
+  function lifeRow(it) {
+    const { ev, who } = it, year = ev.from ?? ev.year;
+    // a date that says more than its year ("about", "from … to …") keeps its own words
+    const where = [ev.vague ? ev.date : '', shortPlace(ev.place)].filter(Boolean).join(' · ');
+    const cells = [
+      h('span', { class: 'life-year' }, year != null ? String(year) : ''),
+      // (a station of a career says what it is by its own words: "Beruf" before each would say nothing)
+      h('span', { class: 'life-what' },
+        ...(ev.tag === 'OCCU' && ev.value ? [h('strong', {}, ev.value)] : [h('strong', {}, ev.label), who ? ' ' + who : null, ev.value ? ' ' + ev.value : null]),
+        where ? h('span', { class: 'life-where' }, where) : null),
+    ];
+    if (!hasMore(ev)) return h('li', { class: 'life-row' }, ...cells);
+    const q = Math.max(bestOf(ev.notes || []), bestOf(ev.sources));
+    return h('li', {}, h('button', { type: 'button', class: 'life-row life-open', 'aria-haspopup': 'dialog', onclick: e => openSheet({ kind: 'event', ev, who }, e.currentTarget) },
+      ...cells,
+      h('span', { class: 'life-dot q-' + quayCls(q), title: q >= 0 && QUAY[q] ? QUAY[q].label : t('Without a source') }),
+      icon(CHEVRON)));
+  }
+  // how many lines of a life the card shows before it asks
+  // A long life is folded in the middle: its beginning, the link that shows all of it, and its
+  // end (how a life ended belongs to who someone was). A life only a little longer is shown whole.
+  const LIFE_LINES = 4, LIFE_END = 2;
+  let lifeAll = false;
 
   function relGroup(title, ids, edgeOf) {
     if (!ids.length) return null;
@@ -1038,7 +1107,7 @@
           h('span', { class: 'rel-dot', style: `background:${st.color}` }),
           h('span', { class: 'rel-name' }, other.label),
           h('span', { class: 'rel-yrs' }, G.lifespan(other)),
-          st.label ? h('span', { class: 'tag', style: `color:${st.color}` }, st.label) : null);
+          st.label ? h('span', { class: 'rel-status', style: `color:${st.color}` }, st.label) : null);
       }));
   }
 
@@ -1077,56 +1146,391 @@
       : h('p', { class: 'pd-more is-loading', role: 'status' }, t('Loading notes and events …'));
   }
 
-  // `stay`: the panel is drawn again for the same person (their details arrived): it keeps its place
+  // What lies behind a person, counted: the three ways into the sheet.
+  function behind(id) {
+    const p = people.get(id);
+    if (p.private || !G.detailed(p)) return { sources: [], chains: [], notes: [], pictures: [] };
+    const pictures = [...(p.media || [])];
+    for (const { ev } of timeline(id)) pictures.push(...(ev.media || []));
+    return {
+      sources: G.evidence(p, model.families),
+      chains: (p.chains || []).map(G.chainOf),
+      notes: p.notes || [],
+      pictures: [...new Set(pictures)].filter(x => MEDIA[x]),
+    };
+  }
+  const TABS = [
+    { key: 'evidence', label: t('Proof'), count: b => b.sources.length + b.chains.length },
+    { key: 'notes', label: t('Notes'), count: b => b.notes.length },
+    { key: 'pictures', label: t('Pictures'), count: b => b.pictures.length },
+  ];
+
+  // The card for whoever is chosen. For the same person again (`stay`: their details arrived, the
+  // anchor changed around them) it is drawn in place. For another person the card changes hands
+  // calmly: what it showed fades, and it waits a moment for the new person's details so that it
+  // is drawn once and not twice (first without their life, then with it), then comes in. Without
+  // this the card flashed and jumped at every step through the family.
+  const FADE = 110, WAIT = 350; // ms: how long the old card takes to go, and how long the new one waits for its details at most
+  let cardOf = null;   // whose card is drawn
+  let changing = null; // who the card is changing to
+  let changeTimer = 0;
   function renderPerson(stay = false) {
+    if (stay || focus === cardOf || cardOf === null) {
+      // (the card that is changing to this person draws them when it is their turn)
+      if (changing !== focus) drawPerson(stay || focus === cardOf);
+      return;
+    }
+    const id = focus, since = performance.now();
+    changing = id;
+    clearTimeout(changeTimer);
+    for (const el of [personEl, sheetEl]) el.classList.add('is-changing');
+    if (needsDetails(id) && !failed.has(id)) fetchDetails(id);
+    // (their picture is there when the card comes in)
+    if (people.get(id).pic) new Image().src = people.get(id).pic;
+    const turn = () => {
+      if (focus !== id) return; // someone else was chosen meanwhile: their change is under way
+      const waited = performance.now() - since;
+      if (waited < FADE || (needsDetails(id) && !failed.has(id) && waited < WAIT)) { changeTimer = setTimeout(turn, 30); return; }
+      changing = null;
+      drawPerson(false);
+      // (the new card is in the page, still unseen: now it comes in)
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (changing === null) for (const el of [personEl, sheetEl]) el.classList.remove('is-changing'); }));
+    };
+    changeTimer = setTimeout(turn, FADE);
+  }
+  let drawnWaiting = false;
+  function drawPerson(stay) {
     const p = people.get(focus), c = conf(focus), isAnchor = focus === anchor, rel = relatives(focus);
     const waiting = needsDetails(focus);
     const nothing = { color: 'var(--lupe-edge)', label: '' };
     const parentSt = statusOf(p.status);
+    // a link nobody has judged is the usual case and says nothing; one that was judged says how
+    const said = (status, st) => ({ color: st.color, label: status ? st.label : '' });
+    if (!stay) lifeAll = false;
 
     const family = section(t('Family'),
-      relGroup(t('Parents'), rel.parents, () => ({ color: parentSt.color, label: parentSt.label })),
-      relGroup(t('Partners'), rel.partners, () => ({ ...nothing, label: t('marriage') })),
-      relGroup(t('Children'), rel.kids, o => { const s = statusOf(people.get(o).status); return { color: s.color, label: s.label }; }));
+      relGroup(t('Parents'), rel.parents, () => said(p.status, parentSt)),
+      relGroup(t('Partners'), rel.partners, () => nothing),
+      relGroup(t('Children'), rel.kids, o => said(people.get(o).status, statusOf(people.get(o).status))));
 
-    const events = timeline(focus);
-    const life = !p.private && events.length
-      ? section(t('Life'), h('ol', { class: 'timeline' }, ...events.map(it => eventEl(it.ev, it.who))))
-      : null;
+    const events = p.private ? [] : timeline(focus).filter(inLife);
+    const folded = !lifeAll && events.length > LIFE_LINES + LIFE_END;
+    const life = events.length ? section(t('Life'),
+      h('ol', { class: 'life' }, ...(folded ? [
+        ...events.slice(0, LIFE_LINES).map(lifeRow),
+        h('li', { class: 'life-fold' }, h('button', { type: 'button', class: 'lupe-link', onclick: () => { lifeAll = true; renderPerson(true); } }, t('Show all %s events', events.length))),
+        ...events.slice(-LIFE_END).map(lifeRow),
+      ] : events.map(lifeRow)))) : null;
+    if (life) life.classList.add('pd-life');
 
-    const notes = !p.private && p.notes && p.notes.length ? section(t('Notes'), ...p.notes.map(t => h('div', { class: 'pd-note' }, ...paragraphs(t)))) : null;
-    const media = !p.private ? section(t('Pictures and documents'), mediaStrip(p.media || [])) : null;
-    // (the names of the sources come with the details)
-    const cites = !waiting && !p.private && p.citations && p.citations.length
-      ? section(t('Supporting sources'), sourceChips(p.citations)) : null;
+    const b = behind(focus);
+    const ways = TABS.filter(tab => tab.count(b) > 0).map(tab =>
+      h('button', { type: 'button', class: 'pd-way-in', 'aria-haspopup': 'dialog', onclick: e => openSheet({ kind: 'person', tab: tab.key }, e.currentTarget) },
+        h('span', {}, tab.label), h('span', { class: 'pd-count' }, String(tab.count(b)))));
+
     const tales = section(t('Stories'), ...storyRows(focus));
     if (tales) tales.id = 'pd-stories';
 
-    fill(personEl, 
+    fill(personEl,
+      // who this is stays in sight while the card is scrolled (it is the card's own child: what sticks, sticks within its parent)
       h('header', { class: 'pd-head' },
-        h('h2', {}, p.label),
-        p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
-        h('p', { class: 'sub' }, [G.lifespan(p), p.occupation].filter(Boolean).join(' · ')),
-        relationEl(focus),
+        h('div', { class: 'pd-who' },
+          p.pic ? h('img', { class: 'pd-pic', src: p.pic, alt: '' }) : null,
+          h('div', {},
+            h('h2', {}, p.label),
+            p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
+            h('p', { class: 'sub' }, [G.lifespan(p), p.job].filter(Boolean).join(' · ')))),
+        relationEl(focus)),
+      h('div', { class: 'pd-sure' },
         ...meter(c),
-        h('div', { class: 'lupe-actions' },
-          h('button', { type: 'button', class: 'btn primary', disabled: isAnchor, onclick: () => setAnchor(focus) }, isAnchor ? t('Is the anchor') : t('Explore from here')),
-          p.url ? h('a', { class: 'btn', href: p.url }, t('Open in webtrees')) : null)),
+        ways.length ? h('div', { class: 'pd-ways' }, ...ways) : null,
+        // (two quiet links in one line: a filled button here drew the eye at every person)
+        h('div', { class: 'pd-links' },
+          isAnchor ? null : h('button', { type: 'button', class: 'pd-link', onclick: () => setAnchor(focus) }, t('Explore from here')),
+          p.url ? h('a', { class: 'pd-link', href: p.url }, t('View details')) : null)),
       pendingEl(focus),
       p.private ? h('p', { class: 'pd-private' }, t('Protected: a living person. Only the name and the relationship are shown.')) : null,
-      family, tales, life, notes, media, cites, waiting ? detailsState(focus) : null);
+      life, family, tales, waiting ? detailsState(focus) : null);
     if (!stay) personEl.scrollTop = 0;
+    // details that took longer than the card waited: what they add comes in softly, the rest stays as it is
+    personEl.classList.toggle('pd-arrived', stay && drawnWaiting && !waiting && cardOf === focus);
+    drawnWaiting = waiting;
+    cardOf = focus;
     if (waiting && !failed.has(focus)) fetchDetails(focus);
+    followSheet(stay);
   }
 
-  // Open the details at the person's stories (a click on a story marker).
+  // (the head that stays in sight gets a line under it once something has scrolled beneath)
+  personEl.addEventListener('scroll', () => personEl.classList.toggle('is-scrolled', personEl.scrollTop > 2), { passive: true });
+
+  // Open the card at the person's stories (a click on a story marker).
   function openStories() {
     if (narrow()) setPane('person');
     else if (rootEl.classList.contains('lupe-hide-person')) $('lupe-toggle-person').click();
-    // only the details scroll, never the page
+    // only the card scrolls, never the page
     const at = $('pd-stories');
     if (at) personEl.scrollTop = at.offsetTop - personEl.offsetTop - 12;
   }
+
+  /* ---------- the sheet: what stands behind a person, an event ---------- */
+
+  const sheetEl = $('lupe-sheet');
+  let sheet = null;        // what the sheet shows: {kind: 'person', tab} for the person in the card, {kind: 'event', ev, who, of}, {kind: 'story', key}, {kind: 'stories', keys, of}
+  let sheetOpener = null;  // what opened it gets the focus back
+
+  function openSheet(next, opener) {
+    sheet = next.kind === 'event' ? { ...next, of: focus } : next;
+    if (opener) sheetOpener = opener;
+    renderSheet();
+    sheetEl.focus({ preventScroll: true });
+  }
+  // (`back`: the focus returns to what opened the sheet, as after Esc; a click elsewhere has put it where it belongs)
+  function closeSheet(back = true) {
+    if (!sheet) return false;
+    sheet = null;
+    renderSheet();
+    if (back && sheetOpener && sheetOpener.isConnected) sheetOpener.focus({ preventScroll: true });
+    sheetOpener = null;
+    return true;
+  }
+  // A click anywhere else puts the sheet away, as a popover goes. Not a click that opens or
+  // changes the sheet itself (a way in on the card, a line of a life, a story), not the end of
+  // a drag across the map, and not a click in the picture viewer that lies over everything.
+  // (Before anything else hears the click: the way through time keeps its clicks to itself.)
+  const viewing = () => document.documentElement.classList.contains('fb-lb-open');
+  document.addEventListener('click', e => {
+    if (!sheet || suppressClick || viewing() || sheetEl.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('[aria-haspopup="dialog"], [data-stories], .zt-story')) return;
+    closeSheet(false);
+  }, true);
+  // The card shows someone else, or the same person with their details: the sheet about a person
+  // goes with the card, the sheet about an event belongs to the person it was opened for.
+  function followSheet(same) {
+    if (!sheet) return;
+    if (sheet.kind === 'event' && (!same || sheet.of !== focus)) { sheet = null; sheetOpener = null; }
+    // (a story is read on while the card walks from one of its people to the next)
+    if (!sheet || sheet.kind === 'person') renderSheet();
+  }
+
+  const quayNote = q => (q >= 0 && QUAY[q] ? QUAY[q].label : t('not rated'));
+
+  // One source with where it is cited and the facsimiles that lie at it.
+  function sourceEl(source, quay, uses) {
+    // (a citation at the person as such, without a page, has nothing more to say)
+    const said = uses.map(u => [u.at, u.page].filter(Boolean).join(' · ')).filter(Boolean);
+    return h('li', { class: 'src' },
+      h('div', { class: 'src-head' }, h('span', { class: 'src-title' }, model.sources[source] || source), quayPill(quay)),
+      said.length ? h('ul', { class: 'src-uses' }, ...said.map(text => h('li', {}, text))) : null,
+      mediaStrip((model.sourceMedia || {})[source] || []));
+  }
+
+  const CHAIN = {
+    proven: { cls: 'good', label: t('sourced') },
+    indication: { cls: 'mid', label: t('indication') },
+    refuted: { cls: 'bad', label: t('disproven') },
+    open: { cls: 'muted', label: t('open') },
+    '': { cls: 'muted', label: '' },
+  };
+  // A chain of evidence, closed: its claim and how it stands. Open: its links, what connects
+  // them and what was ruled out, each link with the facsimiles of the sources it names.
+  function chainEl(chain) {
+    const st = CHAIN[chain.status.kind], word = [st.label, chain.status.more].filter(Boolean).join(' ');
+    const item = text => {
+      const r = richParts(text);
+      const lines = String(text).split(/\n+/).filter(Boolean);
+      return [...lines.map(line => h('p', {}, ...richNodes(richParts(line).parts))), mediaStrip(r.sources.flatMap(x => (model.sourceMedia || {})[x] || []))];
+    };
+    return h('details', { class: 'chain' },
+      h('summary', {},
+        h('span', { class: 'chain-claim' }, ...richNodes(richParts(chain.claim).parts.map(part => ({ text: part.text })))),
+        h('span', { class: 'chain-meta' }, word ? h('span', { class: 'tag c-' + st.cls }, word) : null, h('span', { class: 'chain-key' }, chain.key))),
+      ...chain.sections.map(sec => h('div', { class: 'chain-sec' },
+        sec.label ? h('h5', {}, sec.label) : null,
+        sec.items.length > 1
+          ? h('ol', {}, ...sec.items.map(text => h('li', {}, ...item(text))))
+          : h('div', {}, ...sec.items.flatMap(item)))),
+      chain.asOf ? h('p', { class: 'chain-asof' }, t('As of %s', chain.asOf)) : null);
+  }
+
+  function evidencePanel(id, b) {
+    const p = people.get(id), c = conf(id), parents = relatives(id).parents;
+    const best = G.bestQuay(p);
+    return [
+      h('div', { class: 'sheet-sure' },
+        ...meter(c),
+        parents.length ? h('p', {}, t('The link to the parents: %s', statusOf(p.status).label) + (p.linkQuay >= 0 ? ' · ' + quayNote(p.linkQuay) : '')) : null,
+        h('p', {}, best >= 0 ? t('The best source in the record: %s', quayNote(best)) : t('Nothing in the record names a source.'))),
+      b.chains.length ? h('section', { class: 'sheet-sec' }, h('h4', {}, t('Chains of evidence')), ...b.chains.map(chainEl)) : null,
+      b.sources.length ? h('section', { class: 'sheet-sec' }, h('h4', {}, t('Sources')),
+        h('ul', { class: 'srcs' }, ...b.sources.map(s => sourceEl(s.source, s.quay, s.uses)))) : null,
+    ];
+  }
+
+  function notesPanel(b) {
+    return b.notes.map(text => {
+      const { head, body } = G.noteHead(text);
+      return h('article', { class: 'sheet-note' }, head ? h('h4', {}, head) : null, ...prose(body));
+    });
+  }
+
+  function personSheet(tab) {
+    const p = people.get(focus), b = behind(focus);
+    const tabs = TABS.filter(x => x.count(b) > 0);
+    const now = tabs.find(x => x.key === tab) || tabs[0];
+    const pick = (key, to) => { sheet = { kind: 'person', tab: key }; renderSheet(); if (to) $('sheet-tab-' + key)?.focus(); };
+    const onKey = e => {
+      const i = tabs.indexOf(now), next = { ArrowRight: tabs[(i + 1) % tabs.length], ArrowLeft: tabs[(i - 1 + tabs.length) % tabs.length], Home: tabs[0], End: tabs[tabs.length - 1] }[e.key];
+      if (next) { e.preventDefault(); e.stopPropagation(); pick(next.key, true); }
+    };
+    const body = needsDetails(focus) ? [detailsState(focus)]
+      : !now ? [h('p', { class: 'sheet-empty' }, p.private ? t('Protected: only the name and the relationship are shown.') : t('Nothing more is on record about this person.'))]
+        : now.key === 'evidence' ? evidencePanel(focus, b)
+          : now.key === 'notes' ? notesPanel(b)
+            : [mediaStrip(b.pictures)];
+    return {
+      kicker: [G.lifespan(p), lineageText(focus)].filter(Boolean).join(' · '),
+      title: p.label,
+      tabs: tabs.length > 1 ? h('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': t('What stands behind this person'), onkeydown: onKey },
+        ...tabs.map(x => h('button', { type: 'button', role: 'tab', id: 'sheet-tab-' + x.key, 'aria-selected': String(x === now), 'aria-controls': 'lupe-sheet-body', tabindex: x === now ? '0' : '-1', onclick: () => pick(x.key, false) },
+          x.label, h('span', { class: 'pd-count' }, String(x.count(b)))))) : null,
+      labelledBy: now && tabs.length > 1 ? 'sheet-tab-' + now.key : 'lupe-sheet-title',
+      body,
+    };
+  }
+
+  function eventSheet({ ev, who, of }) {
+    const p = people.get(of);
+    return {
+      kicker: p.label,
+      title: [ev.label, who].filter(Boolean).join(' '),
+      tabs: null,
+      labelledBy: 'lupe-sheet-title',
+      body: [
+        h('p', { class: 'sheet-when' }, [ev.date, ev.place].filter(Boolean).join(' · ')),
+        ev.value ? h('p', { class: 'sheet-value' }, ev.value) : null,
+        ...(ev.notes || []).map(n => h('article', { class: 'sheet-note' }, ...prose(n.text), n.quay >= 0 ? quayPill(n.quay) : null)),
+        mediaStrip(ev.media || []),
+        ev.sources.length ? h('section', { class: 'sheet-sec' }, h('h4', {}, t('Sources')),
+          h('ul', { class: 'srcs' }, ...ev.sources.map(s => sourceEl(s.source, s.quay, s.page ? [{ at: '', page: s.page }] : [])))) : null,
+      ],
+    };
+  }
+
+  /* ---------- a story in the sheet: read it where it hangs in the tree ---------- */
+
+  // A story's text comes when someone opens it, as plain values (the Geschichten module's
+  // StoryHtml::tree()): this page builds its elements itself and takes no HTML. Per story: the
+  // text as it came, 'loading' or 'failed'.
+  const TEXTS = new Map();
+  function loadStory(key) {
+    TEXTS.set(key, 'loading');
+    fetch(RAW.urls.storyText.replace('__KEY__', encodeURIComponent(key)), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+      .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+      .then(text => TEXTS.set(key, text), () => TEXTS.set(key, 'failed'))
+      .then(() => { if (sheet && sheet.kind === 'story' && sheet.key === key) renderSheet(); });
+  }
+
+  // The tags of prose, as the server lets them through; anything else is not built.
+  const PROSE = new Set(['p', 'br', 'hr', 'h2', 'h3', 'h4', 'em', 'strong', 'i', 'b', 'u', 's', 'sub', 'sup', 'small', 'blockquote', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+    'a', 'img', 'figure', 'figcaption', 'div', 'span', 'code', 'pre', 'abbr', 'cite', 'q', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td']);
+  const sameOrigin = url => { try { return new URL(url, location.href).origin === location.origin; } catch { return false; } };
+  const picture = (src, text) => h('figure', { class: 'story-pic', 'data-lightbox-group': true },
+    h('button', { type: 'button', title: text, 'data-lightbox': src, 'data-lightbox-original': src, 'data-lightbox-title': text }, h('img', { src, alt: text, loading: 'lazy' })),
+    text ? h('figcaption', {}, text) : null);
+  // One node of a story's text: a person it names walks on to them, another story opens here,
+  // a picture enlarges, an address on the web opens beside the tree.
+  function storyNode(node) {
+    if (typeof node === 'string') return node;
+    if (!node || !PROSE.has(node.tag)) return null;
+    const kids = (node.kids || []).map(storyNode);
+    if (node.tag === 'img') return node.src && sameOrigin(node.src) ? picture(node.src, node.alt || '') : null;
+    if (node.tag !== 'a') return h(node.tag, { id: node.id, class: node.class, start: node.start, title: node.title }, ...kids);
+    if (node.person) return people.has(node.person) ? h('button', { type: 'button', class: 'lupe-ref', onclick: () => focusOn(node.person) }, ...kids) : h('span', {}, ...kids);
+    if (node.story) return h('button', { type: 'button', class: 'lupe-ref', onclick: () => openStory(node.story) }, ...kids);
+    if (!node.href) return h('span', { id: node.id }, ...kids);
+    if (node.href[0] === '#') return h('a', { href: node.href, id: node.id, class: node.class }, ...kids);
+    return /^(https?:|mailto:)/i.test(node.href) || sameOrigin(node.href)
+      ? h('a', { href: node.href, title: node.title, target: '_blank', rel: 'noopener' }, ...kids)
+      : h('span', {}, ...kids);
+  }
+
+  // Open a story: on the map (its people stand out) and in the sheet (its text).
+  function openStory(key, opener) {
+    if (!STORIES.some(s => s.schluessel === key)) return;
+    // (the sheet first: the map frames the story's people in the room it leaves)
+    openSheet({ kind: 'story', key }, opener);
+    // on the way through time a story is read where one stands; on the tree its people stand out as well
+    if (mode !== 'time') showStory(key);
+  }
+  // The stories behind a marker on the map: those a person is at the centre of, or those about
+  // a link (`links`, as the stories name them). One opens at once, several are offered.
+  function openStoriesAt(id, links) {
+    const list = links
+      ? [...new Set(links.flatMap(link => TALES.byLink.get(link) || []))]
+      : (TALES.byPerson.get(id) || []).filter(e => e.rolle === 'haupt').map(e => e.story);
+    if (list.length === 1) openStory(list[0].schluessel);
+    else if (list.length > 1) openSheet({ kind: 'stories', keys: list.sort(byTime).map(s => s.schluessel), of: id, links: Boolean(links) });
+    else openStories();
+  }
+
+  function storiesSheet({ keys, of, links }) {
+    const who = people.get(of);
+    return {
+      kicker: links ? t('Stories about this link') : who.label,
+      title: t('Stories'),
+      tabs: null,
+      body: [h('div', { class: 'sheet-tales' }, ...keys.map(key => storyRow(STORIES.find(s => s.schluessel === key))))],
+    };
+  }
+
+  function storySheet({ key }) {
+    const s = STORIES.find(x => x.schluessel === key);
+    if (!TEXTS.has(key)) loadStory(key);
+    const text = TEXTS.get(key);
+    const more = G.storyRelated(STORIES, s, 3);
+    const body = text === 'loading' ? [h('p', { class: 'pd-more is-loading', role: 'status' }, t('Loading the story …'))]
+      : text === 'failed' ? [h('p', { class: 'pd-more', role: 'alert' }, t('The story could not be loaded.'), ' ',
+        h('button', { type: 'button', class: 'lupe-link', onclick: () => { TEXTS.delete(key); renderSheet(); } }, t('Try again')))]
+        : [
+          s.untertitel ? h('p', { class: 'story-sub' }, s.untertitel) : null,
+          text.herkunft ? h('p', { class: 'story-origin' }, text.herkunft) : null,
+          text.bild && sameOrigin(text.bild.src) ? picture(text.bild.src, text.bild.text || '') : null,
+          h('div', { class: 'story-text', lang: text.sprache || null }, ...text.text.map(storyNode)),
+          h('div', { class: 'story-foot' },
+            h('a', { class: 'btn', href: storyUrl(s) }, t('Open the page of this story')),
+            more.length ? h('div', { class: 'story-more' }, h('h4', { id: 'story-more-title' }, t('Read on')),
+              h('div', { class: 'sheet-tales' }, ...more.map(x => storyRow(x)))) : null),
+        ];
+    return {
+      kicker: [t('Story'), years(s), (s.orte || [])[0]?.name].filter(Boolean).join(' · '),
+      title: s.titel,
+      tabs: null,
+      body,
+    };
+  }
+
+  function renderSheet() {
+    rootEl.classList.toggle('lupe-has-sheet', sheet !== null);
+    rootEl.classList.toggle('lupe-reads-story', sheet !== null && sheet.kind === 'story');
+    sheetEl.hidden = sheet === null;
+    if (!sheet) { sheetEl.replaceChildren(); return; }
+    const at = sheetEl.querySelector('.sheet-body')?.scrollTop || 0, was = sheetEl.dataset.shows;
+    const view = sheet.kind === 'event' ? eventSheet(sheet) : sheet.kind === 'story' ? storySheet(sheet) : sheet.kind === 'stories' ? storiesSheet(sheet) : personSheet(sheet.tab);
+    const shows = sheet.kind === 'person' ? `${focus}/${sheet.tab}` : sheet.kind === 'story' ? `story/${sheet.key}/${typeof TEXTS.get(sheet.key)}` : sheet.kind;
+    sheetEl.dataset.shows = shows;
+    fill(sheetEl,
+      h('header', { class: 'sheet-head' },
+        h('div', {},
+          view.kicker ? h('p', { class: 'sheet-kicker' }, view.kicker) : null,
+          h('h3', { id: 'lupe-sheet-title' }, view.title)),
+        h('button', { type: 'button', class: 'sheet-close', title: t('Close (Esc)'), onclick: closeSheet }, icon(CROSS), h('span', { class: 'visually-hidden' }, t('Close (Esc)')))),
+      view.tabs,
+      h('div', { class: 'sheet-body', id: 'lupe-sheet-body', role: view.tabs ? 'tabpanel' : null, 'aria-labelledby': view.tabs ? view.labelledBy : null }, ...view.body.filter(Boolean)));
+    // the same page drawn again (the details arrived) keeps its place
+    if (was === shows) sheetEl.querySelector('.sheet-body').scrollTop = at;
+  }
+  // what happens in the sheet is not meant for the tree underneath
+  for (const type of ['pointerdown', 'pointermove', 'click', 'dblclick', 'wheel']) sheetEl.addEventListener(type, e => e.stopPropagation());
 
   /* ---------- sidebar: filters and list ---------- */
 
@@ -1230,7 +1634,7 @@
 
   /* ---------- pointer: pan, hover, select ---------- */
 
-  let drag = null, dragging = false, suppressClick = false;
+  let drag = null, dragging = false, suppressClick = false, wheelRest = 0;
 
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
@@ -1255,7 +1659,7 @@
     if (id !== hover) { hover = id; scheduleRender(); }
   });
   const endDrag = () => {
-    if (dragging) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+    if (dragging) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); settle(); }
     dragging = false; drag = null;
     stage.classList.remove('dragging');
   };
@@ -1269,7 +1673,8 @@
     if (node) {
       focusOn(node.dataset.id);
       if (e.pointerType === 'touch' || e.detail === 0) hover = node.dataset.id;
-      if (e.target.closest('[data-stories]')) openStories();
+      const mark = e.target.closest('[data-stories]');
+      if (mark) openStoriesAt(node.dataset.id, mark.dataset.stories ? mark.dataset.stories.split(' ') : null);
     } else if (hover) { hover = null; scheduleRender(); }
   });
   stage.addEventListener('dblclick', e => {
@@ -1289,6 +1694,9 @@
     kick();
     cam.x = panX(cam.x, e.deltaX); cam.y += toWorldY(e.deltaY);
     scheduleRender();
+    // (the wheel has no letting go: it has stopped when nothing came for a moment)
+    clearTimeout(wheelRest);
+    wheelRest = setTimeout(settle, 180);
   }, { passive: false });
 
   addEventListener('keydown', e => {
@@ -1297,10 +1705,17 @@
     if (mode === 'time' && !e.target.closest('.lupe-side') && timeView.keys(e)) return;
     const step = e.shiftKey ? 220 : 80;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (move && !e.target.closest('.lupe-side')) { e.preventDefault(); cam.x += move[0]; cam.y += move[1]; scheduleRender(); kick(); }
+    if (move && !e.target.closest('.lupe-side')) {
+      e.preventDefault(); cam.x += move[0]; cam.y += move[1]; scheduleRender(); kick();
+      // (the keys have no letting go either: the glass settles when they rest)
+      clearTimeout(wheelRest);
+      wheelRest = setTimeout(settle, 420);
+    }
     if (e.key === 'Home') focusOn(anchor);
     if (e.key === '/') { e.preventDefault(); $('f-text').focus(); }
     if (e.key === 'Escape') {
+      // one step back at a time: a picture that is being looked at (the viewer closes it), the sheet, then the story on the map
+      if (viewing() || closeSheet()) return;
       hover = null;
       scheduleRender();
       showStory('');
@@ -1315,7 +1730,8 @@
     for (const b of rootEl.querySelectorAll('.lupe-tabs button')) b.setAttribute('aria-selected', String(b.dataset.pane === name));
     scheduleRender();
   }
-  for (const b of rootEl.querySelectorAll('.lupe-tabs button')) b.addEventListener('click', () => setPane(b.dataset.pane));
+  // (on a small screen the sheet lies over the pane: choosing a pane puts it away)
+  for (const b of rootEl.querySelectorAll('.lupe-tabs button')) b.addEventListener('click', () => { closeSheet(); setPane(b.dataset.pane); });
 
   // Fill the window below webtrees' own header on desktop; CSS handles phones
   // and full screen.

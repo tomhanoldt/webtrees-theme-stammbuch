@@ -87,6 +87,19 @@ check('the years of a life in one line, as the search under the page head shows 
     same('† before 1917', GraphExtractor::lifespan(null, ['year' => 1917, 'yearText' => 'before 1917']));
 });
 
+check('the occupation to name someone by: the one without a date, else the latest', function (): void {
+    $stations = [['text' => 'Assistent', 'year' => 1952], ['text' => 'Biophysiker', 'year' => null], ['text' => 'Institutsdirektor', 'year' => 1970], ['text' => 'Dozent', 'year' => 1961]];
+    // what someone was, beside the stations of a career
+    same('Biophysiker', GraphExtractor::mainOccupation($stations));
+    // only stations: the latest
+    same('Institutsdirektor', GraphExtractor::mainOccupation([$stations[0], $stations[2], $stations[3]]));
+    // several without a date: the first
+    same('Müller', GraphExtractor::mainOccupation([['text' => 'Müller', 'year' => null], ['text' => 'Bauer', 'year' => null]]));
+    // an empty one is none
+    same('Dozent', GraphExtractor::mainOccupation([['text' => '', 'year' => null], ['text' => 'Dozent', 'year' => 1961]]));
+    same('', GraphExtractor::mainOccupation([]));
+});
+
 check('outline: an outline of an outline is the same', function () use ($graph): void {
     $once = GraphExtractor::outline($graph);
     same($once, GraphExtractor::outline($once));

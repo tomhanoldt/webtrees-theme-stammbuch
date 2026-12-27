@@ -72,7 +72,7 @@
   };
 
   function card(p) {
-    const sub = [G.lifespan(p), shortPlace(p.birth?.place), (p.occupation || '').split(/[;,]/)[0].trim()].filter(Boolean);
+    const sub = [G.lifespan(p), shortPlace(p.birth?.place), p.job].filter(Boolean);
     return h('li', { class: 'pz-card' },
       h('a', { class: 'pz-card-main', href: personUrl(p.id) },
         h('span', { class: `pz-sex pz-sex-${(p.sex || 'U').toLowerCase()}`, 'aria-hidden': 'true' }),

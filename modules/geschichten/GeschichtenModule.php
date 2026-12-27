@@ -103,6 +103,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     private const string ROUTE_INDEX = '/tree/{tree}/geschichten';
     private const string ROUTE_STORY = '/tree/{tree}/geschichten/{schluessel}';
+    private const string ROUTE_TEXT  = '/tree/{tree}/geschichten/{schluessel}/text';
     private const string ROUTE_FILE  = '/tree/{tree}/geschichten-bild';
     private const string ROUTE_WORDS = '/tree/{tree}/lexikon';
 
@@ -123,7 +124,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
         Registry::elementFactory()->registerTags(['INDI:OCCU' => new OccupationWord($this)]);
 
         $map = Registry::routeFactory()->routeMap();
-        foreach ([self::ROUTE_INDEX, self::ROUTE_STORY, self::ROUTE_FILE, self::ROUTE_WORDS] as $path) {
+        foreach ([self::ROUTE_INDEX, self::ROUTE_STORY, self::ROUTE_TEXT, self::ROUTE_FILE, self::ROUTE_WORDS] as $path) {
             $map->get(static::class . $path, $path, $this)->extras(['middleware' => [AuthLoggedIn::class]]);
         }
     }
@@ -438,9 +439,10 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
      * The stories for the Stammbaum: those this member may read, with what the map and the
      * journey through time show of a story (its kind, who and which links it is about, when,
      * where, what to read on with, and its picture; not its opening or its sources), where a
-     * story opens (`__KEY__` stands for its schluessel), and the times the stories name.
+     * story opens and where its text is to be had as plain values (`__KEY__` stands for its
+     * schluessel), and the times the stories name.
      *
-     * @return array{stories: list<array<string,mixed>>, url: string, index: string, epochs: list<array<string,mixed>>}
+     * @return array{stories: list<array<string,mixed>>, url: string, text: string, index: string, epochs: list<array<string,mixed>>}
      */
     public function forTree(Tree $tree): array
     {
@@ -452,6 +454,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
                 'orte'       => array_map(static fn (array $o): array => ['name' => $o['name'], 'jahr' => $o['jahr'], 'lat' => $o['lat'], 'lon' => $o['lon']], $s['orte']),
             ], $this->heads($tree)),
             'url'     => $this->storyUrl($tree, '__KEY__'),
+            'text'    => route(static::class . self::ROUTE_TEXT, ['tree' => $tree->name(), 'schluessel' => '__KEY__']),
             'index'   => route(static::class . self::ROUTE_INDEX, ['tree' => $tree->name()]),
             'epochs'  => array_map(static fn (array $e): array => ['name' => $e['name'], 'von' => $e['von'], 'bis' => $e['bis']], $this->epochs()),
         ];
@@ -468,6 +471,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
         return match ($route instanceof Route ? $route->name : '') {
             static::class . self::ROUTE_STORY => $this->storyPage($request, $tree),
+            static::class . self::ROUTE_TEXT  => $this->storyText($request, $tree),
             static::class . self::ROUTE_FILE  => $this->file($request, $tree),
             static::class . self::ROUTE_WORDS => $this->lexiconPage($tree),
             default                           => $this->indexPage($tree),
@@ -672,6 +676,49 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             'css'      => $this->assetUrl('css/geschichten.css'),
             'js'       => [...$this->logicScripts(), $this->assetUrl('js/story.js')],
         ]);
+    }
+
+    /**
+     * A story's text for the Stammbaum, which shows it in the sheet beside the tree: as plain
+     * values (StoryHtml::tree()), because that page builds its own elements and takes no HTML.
+     * A person the text names comes as their id (the tree walks on to them), another story as
+     * its schluessel (the sheet opens it). Who may read what is decided as for the story's page.
+     */
+    private function storyText(ServerRequestInterface $request, Tree $tree): ResponseInterface
+    {
+        $key = Validator::attributes($request)->string('schluessel');
+        [$stories] = $this->visible($tree, Stories::read($this->root()));
+        $story = array_values(array_filter($stories, static fn (array $s): bool => $s['schluessel'] === $key))[0] ?? null;
+        if ($story === null) {
+            throw new HttpNotFoundException(I18N::translate('This story does not exist.'));
+        }
+
+        $byKey = array_column($stories, null, 'schluessel');
+        $words = $this->words($stories);
+        $raw   = $this->rawText(Stories::textPath($story));
+        $text  = StoryHtml::clean(
+            $raw,
+            fn (string $path): string => $this->pictureUrl($tree, $path),
+            function (string $xref) use ($tree): array|null {
+                $found = $this->record($tree, $xref);
+
+                return $found !== null && $found['href'] !== '' && Registry::individualFactory()->make($xref, $tree) !== null
+                    ? ['href' => 'person:' . $xref, 'text' => $found['text']]
+                    : $found;
+            },
+            static fn (string $other): string|null => isset($byKey[$other]) ? 'story:' . $other : null,
+            fn (string $word): string|null => isset($words[$word]) ? $this->lexiconUrl($tree, $word) : null,
+        );
+
+        return response([
+            'schluessel' => $key,
+            'sprache'    => $story['sprache'],
+            'herkunft'   => $story['herkunft'],
+            // the story's picture opens it, unless the text shows it anyway (as on its page)
+            'bild'       => $story['bild'] !== null && preg_match('/\.pdf$/i', $story['bild']['datei']) !== 1 && !str_contains($raw, $story['bild']['datei'])
+                ? ['src' => $this->pictureUrl($tree, $story['bild']['datei']), 'text' => $story['bild']['text']] : null,
+            'text'       => StoryHtml::tree($text),
+        ], 200, ['cache-control' => 'private, no-store']);
     }
 
     /**

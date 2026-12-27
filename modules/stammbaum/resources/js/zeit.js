@@ -33,7 +33,7 @@
 
   /**
    * @param el   the element the view lives in (empty)
-   * @param api  { h, t, lang, hint, storyUrl(key), onPerson(id), onAnchor(id), onPoint(id | null, box), reduceMotion() }
+   * @param api  { h, t, lang, hint, storyUrl(key), onStory(key), onPerson(id), onAnchor(id), onPoint(id | null, box) }
    */
   function mount(el, api) {
     const { h, t } = api;
@@ -214,7 +214,7 @@
       raf = 0;
       const ms = last ? Math.min(64, now - last) : 16;
       last = now;
-      camera = api.reduceMotion() ? goal : C.ease(camera, goal, ms);
+      camera = C.ease(camera, goal, ms);
       draw();
       if (camera !== goal) raf = requestAnimationFrame(frame); else last = 0;
     }
@@ -316,6 +316,15 @@
     el.addEventListener('pointercancel', lift);
     // a finger that travelled did not tap: the card under it is not chosen, the story not opened
     el.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+    // A story opens beside the way (the page's sheet), so one stays where one stands on it: leaving
+    // for the story's page and coming back would start the way anew. It is still a link: with a
+    // modifier key, or from the keyboard's menu, it opens as a page of its own.
+    el.addEventListener('click', e => {
+      const entry = placed.find(x => x.key === e.target.closest('.zt-story')?.dataset.key);
+      if (!entry || !api.onStory || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      api.onStory(entry.id);
+    });
     // (the map under this view has its own meaning for a click and a double click)
     el.addEventListener('click', stop);
     // a double click makes someone the anchor, as on the map

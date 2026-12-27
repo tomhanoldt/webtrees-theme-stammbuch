@@ -24,6 +24,8 @@ use Fisharebest\Webtrees\View;
 <svg id="lupe-ruler" class="lupe-ruler" aria-hidden="true"></svg>
 <div id="lupe" class="lupe" data-pane="map" data-view="<?= e($view) ?>">
     <aside class="lupe-person" id="lupe-person" aria-label="<?= e(I18N::translate('Person')) ?>" aria-live="polite"></aside>
+    <?php /* What stands behind the person in the card (lupe.js): the evidence, the notes, the pictures, what an event says. It lies beside the card, over the tree. */ ?>
+    <section class="lupe-sheet" id="lupe-sheet" role="dialog" aria-modal="false" aria-labelledby="lupe-sheet-title" tabindex="-1" hidden></section>
 
     <div class="lupe-stage" id="lupe-stage">
         <svg id="lupe-svg" role="img" aria-label="<?= e(I18N::translate('Family tree; the people are also listed on the right')) ?>">

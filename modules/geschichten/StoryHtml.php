@@ -20,6 +20,7 @@ use function in_array;
 use function iterator_to_array;
 use function preg_match;
 use function preg_split;
+use function str_contains;
 use function substr;
 use function trim;
 
@@ -98,6 +99,69 @@ final class StoryHtml
         self::people($body, $record);
 
         return $body->innerHTML;
+    }
+
+    /**
+     * A cleaned text as a tree of plain values, for a page that builds its elements itself and
+     * never takes HTML (the Stammbaum shows a story in the sheet beside the tree): a node is a
+     * string, or `tag` (one of the tags of prose) and `kids`, with what the element says beyond
+     * that: `href`, `title`, `src`, `alt`, `start`, `id`, `class`; `term` for a word of the
+     * lexicon, `video` for a video's id. A link whose address is `person:<xref>` or
+     * `story:<schluessel>` (the callbacks given to clean() decide what a link to a person or to a
+     * story is) comes as `person` or `story` instead of an address.
+     *
+     * @return list<string|array<string,mixed>>
+     */
+    public static function tree(string $clean): array
+    {
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><html><body>' . $clean . '</body></html>', LIBXML_NOERROR, 'UTF-8');
+
+        return $document->body === null ? [] : self::kids($document->body);
+    }
+
+    /** @return list<string|array<string,mixed>> */
+    private static function kids(Node $parent): array
+    {
+        $kids = [];
+        foreach ($parent->childNodes as $node) {
+            if ($node instanceof Text) {
+                // (the line breaks between the blocks of a text are not its words)
+                if (trim($node->data) !== '' || !str_contains($node->data, "\n")) {
+                    $kids[] = $node->data;
+                }
+                continue;
+            }
+            if (!$node instanceof Element || $node->namespaceURI !== self::HTML || in_array($node->localName, self::DROP, true)) {
+                continue;
+            }
+            if (!in_array($node->localName, self::KEEP, true)) {
+                $kids = [...$kids, ...self::kids($node)];
+                continue;
+            }
+            $entry = ['tag' => $node->localName, 'kids' => self::kids($node)];
+            $href  = (string) $node->getAttribute('href');
+            if ($node->localName === 'a' && preg_match('/^(person|story):(.+)$/', $href, $m) === 1) {
+                $entry[$m[1]] = $m[2];
+            } elseif ($node->localName === 'a' && $href !== '') {
+                $entry['href'] = $href;
+            }
+            foreach (['title', 'src', 'alt', 'start', 'id', 'class'] as $name) {
+                if ($node->hasAttribute($name) && ($name !== 'src' || $node->localName === 'img')) {
+                    $entry[$name] = (string) $node->getAttribute($name);
+                }
+            }
+            foreach (['term' => 'data-term', 'video' => 'data-video'] as $key => $name) {
+                if ($node->hasAttribute($name)) {
+                    $entry[$key] = (string) $node->getAttribute($name);
+                }
+            }
+            if (($entry['class'] ?? '') === self::TERM_CLASS || ($entry['class'] ?? '') === self::VIDEO_CLASS) {
+                unset($entry['class']); // said by `term` and `video`
+            }
+            $kids[] = $entry;
+        }
+
+        return $kids;
     }
 
     /** The text in front of an element, among its siblings. */

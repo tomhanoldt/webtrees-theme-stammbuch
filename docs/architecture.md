@@ -112,6 +112,16 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   someone on the wrong side of others glides past at most half a row per step, and the velocity is
   what actually moved, so the map settles. Panning only changes who pulls, so nothing jumps. The anchor (lineage, confidence, rest layout) changes on double
   click; the centre button returns to it.
+- **The lens chooses.** In the view 'Lupe' whoever comes under the glass while the map is moved
+  is the person the card shows, without a click (`underGlass()`; the card follows once the hand
+  rests). Letting go settles the glass on them, however far they are (`settle()`): the glass always rests on someone.
+  A click on a person brings the glass to them.
+- **The map's own motion always runs**, also when the system asks for reduced motion: where
+  the camera travels to and how people move to their places is what the map says, not
+  decoration. With the setting on, a click used to cut to another place of the map, and the
+  arrangement ran one step per touch, so that people stood half way to their places and jumped
+  on when the map was next moved. What is decoration (the sheet sliding in, the columns folding
+  away, smooth scrolling) follows the system's setting in the stylesheets.
 - Who is on the map is `scope()` in graph.js (tested), from two switches that do not depend on
   each other. Both off: the direct line alone (`directLine()`: the anchor, ancestors, descendants
   and the partners of anchor and descendants; no siblings, in-laws or step-parents). "Geschwister"
@@ -162,7 +172,7 @@ it as plain elements moved by transforms, only what is in sight; `lupe.js` tells
 the map and what is chosen (`update()`) and hears whom someone picked, pointed at or made the
 anchor. The server adds what it needs to what it sent already: a story's kind and picture and the epochs (`GeschichtenModule::forTree()`), and a
 person's own picture where the tree gives them one (`pic`, asked for only when the record has
-a picture: `GraphExtractor::person()`). With reduced motion the camera jumps instead of gliding.
+a picture: `GraphExtractor::person()`).
 
 Stories on the map (when the Geschichten module is there, `StammbaumModule` puts its stories into
 the page data as `stories`): `graph.js` has the logic, tested: `storyIndex()` (the stories of
@@ -222,7 +232,46 @@ megabytes on 2026-12-22), so no page gets them for everyone:
   on that person (after 150 ms, so the click finds it there) or opens them: `lupe.js` keeps
   each answer (`graph.js` `once()`: fetched once, a failure tried again on the next asking)
   and puts it into the model (`addDetails()`); the panel shows a line while it waits, only
-  when that takes a moment, and a way to try again when it failed.
+  when that takes a moment, and a way to try again when it failed. What it sorts apart for
+  the page: `notes` are the notes written at the person; `chains` the chains of evidence that
+  name them (shared notes of the research with a `REFN K<n>`; `GedcomText::noteKind()`, tested,
+  tells them from a story's text, `REFN G:<key>`, and from the papers of the research as a
+  whole, which are no notes at a person and are left out); `cited` every citation in the record
+  with its page and where it stands (the name, an event, the link to the parents); an event
+  carries the page of each citation, the first year its date can mean (`from`) and whether the
+  date says more than its year (`vague`). `sourceMedia` are the facsimiles that lie at the
+  sources themselves, also of the sources a chain names.
+
+**The person card and the sheet** (`lupe.js`, `lupe.css`). The card on the left says who someone
+is in a few lines, so a family can be walked through person by person: picture, name, years and
+occupation, how they are related to the anchor, how sure the chain to them is, their life with
+one line per event (a span of years stands where it begins and keeps its own words), their
+family, their stories. Of several occupations the card names one (`job`,
+`GraphExtractor::mainOccupation()`, tested: the one without a date, else the latest); the
+stations of a career, each an occupation with its date, are lines of the life. `occupation`
+stays all of them in one text, for searching and for the statistics. Nothing in it is long. What stands behind a person opens in the sheet
+beside the card (`#lupe-sheet`, a dialog that is not modal, over the left of the tree; on a
+small screen it takes the pane): **Belege** (how sure and why, the chains of evidence, the
+sources with where they are cited and their facsimiles), **Notizen** and **Bilder** as its tabs,
+or what one event says (its notes, sources and pictures). The sheet about a person follows the
+card while the map is moved; Esc closes it, and the focus goes back to what opened it; a click
+anywhere else puts it away as well, as a popover goes. From one person to the next the card
+changes hands calmly (`renderPerson()`): what it showed fades, it waits a moment for the new
+person's details so that it is drawn once and not twice, then comes in. The research
+writes for itself, so its texts are taken apart for a reader in `graph.js` (tested):
+`chainOf()` reads a chain (the claim, the status word the tools read, the people, the sections
+with the family's own labels), `richText()` turns the people a line names into links that walk
+on and drops paths into the research folder and bare references to sources, `noteHead()` takes
+the word in capitals a note opens with as its heading, `evidence()` lists the sources of a
+record, the best first. A story opens in the same sheet, from its line in the card or from its
+marker on the tree (the counter at a person: the stories they are at the centre of; the dot on a
+line: the stories about that link; one opens at once, several are offered): its people stand out
+on the map and its text is read beside it. On the way through time a story's card opens the
+sheet as well, and the way stays where it is (leaving for the story's page and coming back
+would start it anew); the card is still a link, for a new tab. The text comes from the Geschichten module as plain
+values (`/tree/<tree>/geschichten/<key>/text`, `StoryHtml::tree()`, tested), because this page
+builds its elements itself and takes no HTML: a person the text names walks on to them, another
+story opens in place.
 
 Reading everyone, webtrees would look each family, person and source up one at a time whenever
 a record refers to another: `rows()` hands it the rows that are read anyway, so those lookups
