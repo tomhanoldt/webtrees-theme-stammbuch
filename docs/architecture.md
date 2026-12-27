@@ -246,7 +246,10 @@ megabytes on 2026-12-22), so no page gets them for everyone:
 is in a few lines, so a family can be walked through person by person: picture, name, years and
 occupation, how they are related to the anchor, how sure the chain to them is, their life with
 one line per event (a span of years stands where it begins and keeps its own words), their
-family, their stories. Nothing in it is long. What stands behind a person opens in the sheet
+family, their stories. Of several occupations the card names one (`job`,
+`GraphExtractor::mainOccupation()`, tested: the one without a date, else the latest); the
+stations of a career, each an occupation with its date, are lines of the life. `occupation`
+stays all of them in one text, for searching and for the statistics. Nothing in it is long. What stands behind a person opens in the sheet
 beside the card (`#lupe-sheet`, a dialog that is not modal, over the left of the tree; on a
 small screen it takes the pane): **Belege** (how sure and why, the chains of evidence, the
 sources with where they are cited and their facsimiles), **Notizen** and **Bilder** as its tabs,

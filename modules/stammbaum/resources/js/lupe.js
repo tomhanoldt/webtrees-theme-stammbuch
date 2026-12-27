@@ -261,7 +261,7 @@
       const fits = Math.max(4, Math.floor((w - 20 * k) / (size * 0.58)));
       g.append(sv('text', { class: 'n-name', x: 10 * k, y: big ? 26 * k : hh / 2 + size * 0.35, 'font-size': size.toFixed(1) }, short(n.label, big ? 23 : fits)));
       if (big) {
-        const sub = [G.lifespan(n), n.occupation ? n.occupation.split(';')[0] : ''].filter(Boolean).join(' · ');
+        const sub = [G.lifespan(n), n.job].filter(Boolean).join(' · ');
         if (sub) g.append(sv('text', { class: 'n-sub', x: 14 * k, y: 46 * k, 'font-size': (12 * k).toFixed(1) }, short(sub, 34)));
         g.append(sv('text', { class: 'n-conf', x: w - 10 * k, y: 18 * k, 'text-anchor': 'end', 'font-size': (10 * k).toFixed(1), fill: confVar(c) }, pct(c)));
       }
@@ -520,7 +520,7 @@
       if (p.k > K_LABEL && !dim) {
         g.append(sv('text', { class: 'n-name n-halo', x: r + 9, y: 4 * p.k, 'font-size': (14 * p.k).toFixed(1), 'fill-opacity': op.toFixed(3) }, n.label));
         if (p.k > K_SUB) {
-          const sub = [G.lifespan(n), n.occupation ? n.occupation.split(';')[0] : ''].filter(Boolean).join(' · ');
+          const sub = [G.lifespan(n), n.job].filter(Boolean).join(' · ');
           if (sub) g.append(sv('text', { class: 'n-sub n-halo', x: r + 9, y: 19 * p.k, 'font-size': (10.5 * p.k).toFixed(1), 'fill-opacity': (op * 0.9).toFixed(3) }, sub.length > 42 ? sub.slice(0, 41) + '…' : sub));
           g.append(sv('text', { class: 'n-conf n-halo', x: r + 9, y: -9 * p.k, 'font-size': (9.5 * p.k).toFixed(1), fill: confVar(c), 'fill-opacity': 0.85 }, pct(c)));
         }
@@ -583,7 +583,7 @@
     if (!p.private) {
       add(t('born'), eventText(p.birth, true));
       add(t('died'), eventText(p.death, true));
-      add(t('Occupation'), p.occupation);
+      add(t('Occupation'), p.job);
     }
     add(t('Related'), lineageText(id));
     add(t('Parents'), names(rel.parents).join(' & '));
@@ -1067,7 +1067,7 @@
     return items.sort((a, b) => a.key - b.key || a.i - b.i);
   }
   const hasMore = ev => (ev.notes || []).length > 0 || ev.sources.length > 0 || (ev.media || []).length > 0;
-  // the occupation stands under the name already: as a line of the life it only counts with a date or something behind it
+  // what someone was stands under the name; the stations of a career, each with its date, are lines of the life
   const inLife = ({ ev }) => !(ev.tag === 'OCCU' && !ev.date && !ev.place && !hasMore(ev));
 
   // One line of a life: the year, what happened, where. A line with something behind it (a note,
@@ -1078,8 +1078,9 @@
     const where = [ev.vague ? ev.date : '', shortPlace(ev.place)].filter(Boolean).join(' · ');
     const cells = [
       h('span', { class: 'life-year' }, year != null ? String(year) : ''),
+      // (a station of a career says what it is by its own words: "Beruf" before each would say nothing)
       h('span', { class: 'life-what' },
-        h('strong', {}, ev.label), who ? ' ' + who : null, ev.value ? ' ' + ev.value : null,
+        ...(ev.tag === 'OCCU' && ev.value ? [h('strong', {}, ev.value)] : [h('strong', {}, ev.label), who ? ' ' + who : null, ev.value ? ' ' + ev.value : null]),
         where ? h('span', { class: 'life-where' }, where) : null),
     ];
     if (!hasMore(ev)) return h('li', { class: 'life-row' }, ...cells);
@@ -1233,7 +1234,7 @@
           h('div', {},
             h('h2', {}, p.label),
             p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
-            h('p', { class: 'sub' }, [G.lifespan(p), p.occupation].filter(Boolean).join(' · ')))),
+            h('p', { class: 'sub' }, [G.lifespan(p), p.job].filter(Boolean).join(' · ')))),
         relationEl(focus)),
       h('div', { class: 'pd-sure' },
         ...meter(c),

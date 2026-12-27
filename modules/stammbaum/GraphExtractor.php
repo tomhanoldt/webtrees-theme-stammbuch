@@ -451,7 +451,9 @@ final class GraphExtractor
             'death'   => null,
             // the person's own picture, small ('' without one): for the view "Zeit"
             'pic'     => '',
+            // every occupation on record, for searching and counting; `job` is the one to name them by
             'occupation' => '',
+            'job'        => '',
             // `notes`: what was written at the person; `chains`: the chains of evidence that name them
             // (shared notes of the research, each with its number); `cited`: every citation in the record
             ...($notes ? ['notes' => [], 'chains' => [], 'cited' => []] : []),
@@ -486,9 +488,10 @@ final class GraphExtractor
 
         $jobs = [];
         foreach ($individual->facts(['OCCU']) as $fact) {
-            $jobs[] = $this->text($fact->value());
+            $jobs[] = ['text' => $this->text($fact->value()), 'year' => $fact->date()->isOK() ? $fact->date()->gregorianYear() : null];
         }
-        $person['occupation'] = implode('; ', array_filter($jobs));
+        $person['occupation'] = implode('; ', array_filter(array_column($jobs, 'text')));
+        $person['job']        = self::mainOccupation($jobs);
 
         foreach ($individual->facts(['SOUR']) as $fact) {
             $source = $fact->target();
@@ -600,6 +603,32 @@ final class GraphExtractor
                 ->values()
                 ->all(),
         ] : []);
+    }
+
+    /**
+     * The occupation to name someone by, of all that are on record. A career is written as
+     * one occupation per station, each with its date; what someone was stands beside them
+     * without one. So: the first occupation without a date, else the latest station. (All of
+     * them in one line under the name was a wall of text for anyone with a career.)
+     *
+     * @param list<array{text:string,year:int|null}> $jobs in the order of the record
+     */
+    public static function mainOccupation(array $jobs): string
+    {
+        $latest = null;
+        foreach ($jobs as $job) {
+            if ($job['text'] === '') {
+                continue;
+            }
+            if ($job['year'] === null) {
+                return $job['text'];
+            }
+            if ($latest === null || $job['year'] >= $latest['year']) {
+                $latest = $job;
+            }
+        }
+
+        return $latest['text'] ?? '';
     }
 
     /**
