@@ -455,7 +455,7 @@
 .sheet-note h4 { margin: 0 0 4px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-muted); }
 .sheet-note p:last-of-type { margin-bottom: 0; }
 .sheet-note .tag { margin-top: 8px; }
-.lupe-ref { display: inline; padding: 0; background: none; border: 0; border-radius: 3px; font: inherit; color: var(--lupe-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lupe-ref { border-radius: 3px; color: var(--lupe-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 /* a chain of evidence: closed, its claim and how it stands; open, its links */
 .chain { border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius); }
@@ -495,8 +495,10 @@
 .story-more h4 { margin: 0 0 4px; font-size: var(--fb-text-md, .875rem); font-weight: 600; }
 /* the story's own box on the tree (its places) moves out from under the sheet */
 .lupe-has-sheet .lupe-story { left: 462px; }
-/* (the sheet names what to read on with) */
-.lupe-reads-story .lupe-story-more { display: none; }
+/* while the sheet reads the story, it says everything the box says, the map included: the box
+   comes back when the sheet is put away and the story is still shown on the tree */
+.lupe-reads-story .lupe-story { display: none; }
+.sheet-map { height: 170px; margin: 12px 0 4px; border: 1px solid var(--lupe-line); }
 
 /* a source: its title, how it is rated, where it is cited, its facsimiles */
 .lupe .srcs { list-style: none; margin: 0; padding: 0; }
@@ -649,7 +651,7 @@
 /* a small map only needs to zoom; its credits in one line */
 .lupe-story-map .leaflet-control-custom, .lupe-story-map .leaflet-control-layers { display: none; }
 /* (the stage sizes its own svg to the full stage: not the little flag in the map's credits) */
-.lupe-stage .lupe-story-map .leaflet-attribution-flag { width: 1em; height: .6669em; }
+.lupe .lupe-story-map .leaflet-attribution-flag { width: 1em; height: .6669em; }
 .lupe-story-map .leaflet-bottom.leaflet-right { left: 0; text-align: right; }
 .lupe-story-map .leaflet-control-attribution { display: inline-block; max-width: 100%; font-size: var(--fb-text-xs, .75rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* read on: the related stories, each a quiet line that puts that story on the map */

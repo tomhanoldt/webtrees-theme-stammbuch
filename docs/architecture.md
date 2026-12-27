@@ -267,7 +267,10 @@ the word in capitals a note opens with as its heading, `evidence()` lists the so
 record, the best first. A story opens in the same sheet, from its line in the card or from its
 marker on the tree (the counter at a person: the stories they are at the centre of; the dot on a
 line: the stories about that link; one opens at once, several are offered): its people stand out
-on the map and its text is read beside it. On the way through time a story's card opens the
+on the map and its text is read beside it, with the map of its places. A story picked from the
+list on the right opens the same way. While the sheet reads a story, the story's own small box
+on the tree is not shown (the sheet says all it says); it comes back when the sheet is put away
+and the story is still shown on the tree, and its title opens the sheet again. On the way through time a story's card opens the
 sheet as well, and the way stays where it is (leaving for the story's page and coming back
 would start it anew); the card is still a link, for a new tab. The text comes from the Geschichten module as plain
 values (`/tree/<tree>/geschichten/<key>/text`, `StoryHtml::tree()`, tested), because this page
