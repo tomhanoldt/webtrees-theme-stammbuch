@@ -1093,7 +1093,9 @@
       icon(CHEVRON)));
   }
   // how many lines of a life the card shows before it asks
-  const LIFE_LINES = 8;
+  // A long life is folded in the middle: its beginning, the link that shows all of it, and its
+  // end (how a life ended belongs to who someone was). A life only a little longer is shown whole.
+  const LIFE_LINES = 8, LIFE_END = 2;
   let lifeAll = false;
 
   function relGroup(title, ids, edgeOf) {
@@ -1212,12 +1214,13 @@
       relGroup(t('Children'), rel.kids, o => said(people.get(o).status, statusOf(people.get(o).status))));
 
     const events = p.private ? [] : timeline(focus).filter(inLife);
-    const shown = lifeAll ? events : events.slice(0, LIFE_LINES);
+    const folded = !lifeAll && events.length > LIFE_LINES + LIFE_END;
     const life = events.length ? section(t('Life'),
-      h('ol', { class: 'life' }, ...shown.map(lifeRow)),
-      events.length > shown.length
-        ? h('button', { type: 'button', class: 'lupe-link', onclick: () => { lifeAll = true; renderPerson(true); } }, t('Show all %s events', events.length))
-        : null) : null;
+      h('ol', { class: 'life' }, ...(folded ? [
+        ...events.slice(0, LIFE_LINES).map(lifeRow),
+        h('li', { class: 'life-fold' }, h('button', { type: 'button', class: 'lupe-link', onclick: () => { lifeAll = true; renderPerson(true); } }, t('Show all %s events', events.length))),
+        ...events.slice(-LIFE_END).map(lifeRow),
+      ] : events.map(lifeRow)))) : null;
     if (life) life.classList.add('pd-life');
 
     const b = behind(focus);
