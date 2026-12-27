@@ -33,6 +33,7 @@ use function preg_match;
 use function preg_match_all;
 use function sprintf;
 use function str_contains;
+use function str_replace;
 use function strip_tags;
 use function trim;
 
@@ -436,7 +437,7 @@ final class GraphExtractor
     {
         $names   = $individual->getAllNames();
         $primary = $names[$individual->getPrimaryName()] ?? ['full' => '', 'surname' => '', 'givn' => ''];
-        $label   = $this->text($primary['full']);
+        $label   = self::name($this->text($primary['full']));
 
         $person = [
             'id'      => $individual->xref(),
@@ -472,7 +473,7 @@ final class GraphExtractor
         }
 
         foreach ($names as $index => $name) {
-            $other = $this->text($name['full']);
+            $other = self::name($this->text($name['full']));
             if ($index !== $individual->getPrimaryName() && $other !== '' && $other !== $label && !in_array($other, $person['aka'], true)) {
                 $person['aka'][] = $other;
             }
@@ -613,6 +614,16 @@ final class GraphExtractor
                 ->values()
                 ->all(),
         ] : []);
+    }
+
+    /**
+     * A name as the pages write it. For a part of a name that is not known (no surname, no
+     * given name) webtrees writes three dots, which read as a name cut short: a dash says
+     * that there is none.
+     */
+    public static function name(string $name): string
+    {
+        return str_replace('…', '–', $name);
     }
 
     /**

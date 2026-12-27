@@ -232,6 +232,9 @@
   font-size: var(--fb-text-sm, .8125rem); line-height: 1.45;
 }
 .lupe-pop[hidden] { display: none; }
+/* it comes in softly (a fade is no motion: it also runs where the system asks for reduced motion) */
+.lupe-pop { animation: pop-in .2s ease both; }
+@keyframes pop-in { from { opacity: 0; } }
 .lupe-tool[hidden] { display: none; }
 .lupe-pop h3 { margin: 0; font-size: var(--fb-text-base, 1rem); line-height: 1.25; }
 .lupe-pop .aka { margin: 2px 0 0; color: var(--lupe-muted); font-size: var(--fb-text-xs, .75rem); }
