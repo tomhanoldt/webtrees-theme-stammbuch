@@ -294,6 +294,10 @@
 .pd-who { display: flex; align-items: flex-start; gap: 14px; }
 .pd-who > div { min-width: 0; }
 .pd-pic { flex: none; width: 64px; height: 64px; border-radius: var(--lupe-radius); object-fit: cover; background: var(--lupe-line); }
+/* the picture as a button: it opens large */
+.lupe .pd-pic-open { flex: none; display: block; padding: 0; background: none; border: 0; border-radius: var(--lupe-radius); cursor: zoom-in; }
+.lupe .pd-pic-open .pd-pic { display: block; }
+.lupe .pd-pic-open:focus-visible { outline: 2px solid var(--lupe-accent); outline-offset: 2px; }
 .pd-head h2 { margin: 0; font-size: var(--fb-text-xl, 1.25rem); font-weight: 700; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .pd-head .aka { margin: 4px 0 0; color: var(--lupe-muted); font-size: var(--fb-text-sm, .8125rem); }
 .pd-head .sub { margin: 4px 0 0; color: var(--lupe-muted); font-size: var(--fb-text-md, .875rem); font-variant-numeric: tabular-nums; }

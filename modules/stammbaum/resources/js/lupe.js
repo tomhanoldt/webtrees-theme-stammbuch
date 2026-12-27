@@ -1234,8 +1234,11 @@
     fill(personEl,
       // who this is stays in sight while the card is scrolled (it is the card's own child: what sticks, sticks within its parent)
       h('header', { class: 'pd-head' },
-        h('div', { class: 'pd-who' },
-          p.pic ? h('img', { class: 'pd-pic', src: p.pic, alt: '' }) : null,
+        // (their picture opens large once their details are there: the theme's lightbox.js; it is a picture on its own, not one of a row)
+        h('div', { class: 'pd-who', 'data-lightbox-group': true },
+          !p.pic ? null : !p.portrait ? h('img', { class: 'pd-pic', src: p.pic, alt: '' })
+            : h('button', { type: 'button', class: 'pd-pic-open', title: p.portrait.title, 'data-lightbox': p.portrait.full, 'data-lightbox-original': p.portrait.original, 'data-lightbox-title': p.portrait.title },
+              h('img', { class: 'pd-pic', src: p.pic, alt: p.portrait.title })),
           h('div', {},
             h('h2', {}, p.label),
             p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,

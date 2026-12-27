@@ -60,7 +60,7 @@ one set. A picture that is no link or button gets the place of a button. webtree
 of media (`a.gallery`) open in the same viewer instead of webtrees' colorbox. Hooked up: a
 story's and the lexicon's pictures, the pictures in the Stammbaum's person details and on the
 People page, the Documents page, and every media picture webtrees itself renders. A picture
-that leads somewhere (a story's tile, a portrait on a person's card) still leads there.
+that leads somewhere (a story's tile, a portrait on a person's card) still leads there. On a large screen the viewer is a box over the page, in the page's own colours, with the page in sight around it; a click there closes it. On a small one it fills the screen, dark, because the picture needs every pixel.
 
 ## Stammbaum (`modules/stammbaum/`)
 
@@ -243,7 +243,8 @@ megabytes on 2026-12-22), so no page gets them for everyone:
   sources themselves, also of the sources a chain names.
 
 **The person card and the sheet** (`lupe.js`, `lupe.css`). The card on the left says who someone
-is in a few lines, so a family can be walked through person by person: picture, name, years and
+is in a few lines, so a family can be walked through person by person: picture (it opens large
+in the theme's viewer once the person's details are there: `portrait`), name, years and
 occupation, how they are related to the anchor, how sure the chain to them is, their life with
 one line per event (a span of years stands where it begins and keeps its own words), their
 family, their stories. Of several occupations the card names one (`job`,

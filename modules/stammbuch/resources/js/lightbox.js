@@ -166,6 +166,8 @@
     img.addEventListener('load', () => { if (!natural) shown(img); });
     img.addEventListener('error', () => { img.hidden = true; note.hidden = false; });
     dialog.addEventListener('close', closed);
+    // (on a large screen the viewer is a box over the page: a click on the page around it closes)
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
     // the page behind must not hear the keys (its own arrows, its own Escape)
     dialog.addEventListener('keydown', e => { keys(e); e.stopPropagation(); });
     stage.addEventListener('wheel', wheel, { passive: false });
@@ -420,8 +422,9 @@
       playedFrom = null;
     });
     dialog.addEventListener('keydown', e => e.stopPropagation());
-    // a click beside the video closes
+    // a click beside the video closes, and so does one on the page around the box
     stage.addEventListener('click', e => { if (e.target === stage) dialog.close(); });
+    dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
   }
 
   /** Plays a video over the page; `from` gets the focus back. False when `video` is no id of one. */

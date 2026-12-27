@@ -2083,6 +2083,51 @@ html.fb-lb-open {
     right: 12px;
 }
 
+/* On a large screen the viewer is a box over the page, in the page's own colours, and the page
+   stays in sight around it; a click there closes it. On a small one the picture needs every pixel. */
+@media (min-width: 900px) and (min-height: 600px) {
+    .fb-lb {
+        --lb-ink: var(--fb-text);
+        --lb-muted: var(--fb-muted);
+        --lb-ground: var(--fb-surface);
+        --lb-glass: var(--fb-surface);
+        --lb-line: var(--fb-outline);
+        --lb-hover: var(--fb-surface-2);
+
+        width: min(1120px, calc(100vw - 96px));
+        height: min(860px, calc(100vh - 96px));
+        height: min(860px, calc(100dvh - 96px));
+        margin: auto;
+        border: 1px solid var(--fb-outline);
+        border-radius: var(--fb-radius-lg);
+        box-shadow: var(--fb-shadow-2);
+    }
+
+    .fb-lb::backdrop {
+        background: rgba(16, 24, 40, 0.45);
+    }
+
+    /* the room of the picture: a quiet ground, so a picture with a white edge still has one */
+    .fb-lb-stage,
+    .fb-vp-stage {
+        background: var(--fb-surface-2);
+    }
+
+    .fb-lb-foot {
+        padding: 10px 16px;
+        border-top: 1px solid var(--fb-outline);
+    }
+
+    .fb-lb .fb-lb-close,
+    .fb-lb .fb-lb-turn {
+        box-shadow: var(--fb-shadow-1);
+    }
+
+    .fb-lb .fb-lb-btn:focus-visible {
+        outline-color: var(--fb-primary);
+    }
+}
+
 @media (max-width: 600px) {
     .fb-lb-foot {
         justify-content: center;
