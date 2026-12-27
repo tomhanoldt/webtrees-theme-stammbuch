@@ -60,7 +60,7 @@ one set. A picture that is no link or button gets the place of a button. webtree
 of media (`a.gallery`) open in the same viewer instead of webtrees' colorbox. Hooked up: a
 story's and the lexicon's pictures, the pictures in the Stammbaum's person details and on the
 People page, the Documents page, and every media picture webtrees itself renders. A picture
-that leads somewhere (a story's tile, a portrait on a person's card) still leads there.
+that leads somewhere (a story's tile, a portrait on a person's card) still leads there. On a large screen the viewer is a box over the page, in the page's own colours, with the page in sight around it; a click there closes it. On a small one it fills the screen, dark, because the picture needs every pixel.
 
 ## Stammbaum (`modules/stammbaum/`)
 
@@ -168,7 +168,14 @@ traveller stays in their year), and a mouse resting on a card brings it to the f
 the popover of the map beside it; a story's card leads to the story; someone chosen in the list
 is walked to. `time.js` (no DOM, `tests/time.test.js`) has the arithmetic (`project()`,
 `sides()`, `entries()`, `layout()`, `place()`, `band()`, `marks()`, `steps()`), `zeit.js` draws
-it as plain elements moved by transforms, only what is in sight; `lupe.js` tells it who is on
+it as plain elements moved by transforms, only what is in sight. The way is cut where nothing
+stands for a long time (`warp()`): one far thing, a picture of a time that begins centuries
+before anyone of the family, would otherwise make the traveller walk through hundreds of empty
+years. A stretch of more than 40 years without anything is walked in a few steps, with ten
+years of ground left on each side; the cut shows as a gap in the way and says which years it
+leaves out. So the traveller stands at a place on the way, not in a year: what is drawn and
+walked is measured in places, what is said in words (the year above, the marks, the line under
+the picture) is a year. `lupe.js` tells it who is on
 the map and what is chosen (`update()`) and hears whom someone picked, pointed at or made the
 anchor. The server adds what it needs to what it sent already: a story's kind and picture and the epochs (`GeschichtenModule::forTree()`), and a
 person's own picture where the tree gives them one (`pic`, asked for only when the record has
@@ -243,7 +250,8 @@ megabytes on 2026-12-22), so no page gets them for everyone:
   sources themselves, also of the sources a chain names.
 
 **The person card and the sheet** (`lupe.js`, `lupe.css`). The card on the left says who someone
-is in a few lines, so a family can be walked through person by person: picture, name, years and
+is in a few lines, so a family can be walked through person by person: picture (it opens large
+in the theme's viewer once the person's details are there: `portrait`), name, years and
 occupation, how they are related to the anchor, how sure the chain to them is, their life with
 one line per event (a span of years stands where it begins and keeps its own words), their
 family, their stories. Of several occupations the card names one (`job`,
@@ -266,7 +274,10 @@ the word in capitals a note opens with as its heading, `evidence()` lists the so
 record, the best first. A story opens in the same sheet, from its line in the card or from its
 marker on the tree (the counter at a person: the stories they are at the centre of; the dot on a
 line: the stories about that link; one opens at once, several are offered): its people stand out
-on the map and its text is read beside it. On the way through time a story's card opens the
+on the map and its text is read beside it, with the map of its places. A story picked from the
+list on the right opens the same way. While the sheet reads a story, the story's own small box
+on the tree is not shown (the sheet says all it says); it comes back when the sheet is put away
+and the story is still shown on the tree, and its title opens the sheet again. On the way through time a story's card opens the
 sheet as well, and the way stays where it is (leaving for the story's page and coming back
 would start it anew); the card is still a link, for a new tab. The text comes from the Geschichten module as plain
 values (`/tree/<tree>/geschichten/<key>/text`, `StoryHtml::tree()`, tested), because this page

@@ -33,6 +33,9 @@
   const NARROW = 720;    // a picture narrower than this has no room for stories on the way
   const LANES = 3;       // lanes on one side at most
   const WIDE = 0.2;      // how much of its width the ground keeps where the way ends: the far end is a line, not a point
+  const LONG = 40;       // years in which nothing stands: a stretch longer than this is cut out of the way
+  const EDGE = 10;       // years of ground the way keeps on each side of a cut, so what stands there does not stand at an edge
+  const CUT = 6;         // the years a cut is walked in, however long the stretch it stands for
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -162,13 +165,58 @@
     return { far: Math.max(size(von), FAINT), near };
   }
 
-  /** The journey: from just before the newest thing (`start`) back to just beyond the oldest (`end`). null without any. */
-  function range(list) {
+  /**
+   * Where the way is cut. One far thing (a picture of a time that begins centuries before
+   * anyone of the family) would make the traveller walk through hundreds of empty years to
+   * reach it. So a stretch of more than LONG years in which nothing stands is cut out of the
+   * way: the way goes on for EDGE years, the stretch between is walked in CUT years, and the
+   * way resumes EDGE years before the next thing. `list`: what stands along the way ({year}).
+   * Returns the cuts ({from, to}: the years between which the way is cut, the nearest first),
+   * and where a year lies on the way (`way(year)`: a place, counted like years; without cuts
+   * it is the year) and back (`year(place)`). Everything that is drawn or walked is measured
+   * in places; what is said in words is a year.
+   */
+  function warp(list) {
+    const years = [...new Set((list || []).map(e => e.year))].sort((a, b) => b - a);
+    const cuts = [];
+    for (let i = 1; i < years.length; i++) {
+      if (years[i - 1] - years[i] > LONG) cuts.push({ from: years[i] + EDGE, to: years[i - 1] - EDGE });
+    }
+    const way = year => {
+      let nearer = 0; // how much nearer the year stands than it would without the cuts between
+      for (const c of cuts) {
+        if (year >= c.to) break;
+        const length = c.to - c.from;
+        nearer += year <= c.from ? length - CUT : (c.to - year) * (1 - CUT / length);
+      }
+      return year + nearer;
+    };
+    const year = place => {
+      let nearer = 0;
+      for (const c of cuts) {
+        const length = c.to - c.from, begins = c.to + nearer;
+        if (place >= begins) break;
+        if (place >= begins - CUT) return c.to - (begins - place) * (length / CUT);
+        nearer += length - CUT;
+      }
+      return place - nearer;
+    };
+    return { cuts, way, year };
+  }
+  // a way without cuts
+  const PLAIN = { cuts: [], way: year => year, year: place => place };
+  const inCut = (w, year) => w.cuts.some(c => year > c.from && year < c.to);
+
+  /**
+   * The journey: from just before the newest thing (`start`) back to just beyond the oldest
+   * (`end`), as places on the way; `newest` and `oldest` are their years. null without any.
+   */
+  function range(list, w = PLAIN) {
     if (!list.length) return null;
     const years = list.map(e => e.year);
     const newest = Math.max(...years);
     const oldest = Math.min(...years);
-    return { newest, oldest, start: newest + AHEAD, end: oldest - NEAR / 3 };
+    return { newest, oldest, start: w.way(newest) + AHEAD, end: w.way(oldest) - NEAR / 3 };
   }
 
   /** `years` further (negative: into the past), never beyond the ends of the journey. */
@@ -184,22 +232,32 @@
   }
 
   /**
-   * The years marked on the way ahead of the traveller, the nearest first: every tenth year
-   * nearby, far off only the centuries and their halves. `century` marks the full hundreds.
+   * The years marked on the way ahead of the traveller (`camera`: the place they stand at), the
+   * nearest first: every tenth year nearby, far off only the centuries and their halves, none
+   * inside a cut. Each with the place it lies at (`at`); `century` marks the full hundreds.
    */
-  function marks(camera) {
+  function marks(camera, w = PLAIN) {
     const out = [];
-    for (let year = Math.floor(camera / 10) * 10; project(year, camera); year -= 10) {
-      if (camera - year > 90 && year % 50 !== 0) continue;
-      out.push({ year, century: year % 100 === 0 });
+    for (let year = Math.floor(w.year(camera) / 10) * 10; ; year -= 10) {
+      const at = w.way(year);
+      if (!project(at, camera)) break;
+      if (inCut(w, year) || (camera - at > 90 && year % 50 !== 0)) continue;
+      out.push({ year, at, century: year % 100 === 0 });
     }
     return out;
   }
 
-  /** The single years just ahead of the traveller, as on a ruler: those between the round ones marks() gives. */
-  function steps(camera) {
+  /**
+   * The single years just ahead of the traveller, as on a ruler: those between the round ones
+   * marks() gives, each with its place, none inside a cut.
+   */
+  function steps(camera, w = PLAIN) {
     const out = [];
-    for (let year = Math.floor(camera); FOCAL / (FOCAL + camera - year) >= RULER; year--) if (year % 10 !== 0) out.push(year);
+    for (let year = Math.floor(w.year(camera)); ; year--) {
+      const at = w.way(year);
+      if (FOCAL / (FOCAL + camera - at) < RULER) break;
+      if (year % 10 !== 0 && !inCut(w, year)) out.push({ year, at });
+    }
     return out;
   }
 
@@ -208,5 +266,5 @@
 
   const yearOf = camera => Math.round(camera);
 
-  return { FOCAL, NEAR, LIFE, DETAIL, project, sides, entries, layout, place, detail, band, range, step, wheel, ease, marks, steps, erasAt, yearOf };
+  return { FOCAL, NEAR, LIFE, DETAIL, LONG, EDGE, CUT, project, sides, entries, layout, place, detail, band, warp, range, step, wheel, ease, marks, steps, erasAt, yearOf };
 });

@@ -87,6 +87,9 @@
     return e;
   }
   const h = (tag, attrs, ...kids) => make(null, tag, attrs, kids);
+  // A link that is followed here, on the page (a person the tree walks on to, a story that opens
+  // beside it): with a modifier key it opens as links do, in a tab of its own.
+  const inPlace = go => e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(); };
   // replaceChildren() would print the word "null" for an optional child
   const fill = (el, ...kids) => el.replaceChildren(...kids.filter(k => k != null && k !== false));
   const sv = (tag, attrs, ...kids) => make(SVGNS, tag, attrs, kids);
@@ -882,26 +885,33 @@
   const years = s => (s.zeit ? (s.zeit.von_jahr === s.zeit.bis_jahr ? String(s.zeit.von_jahr) : `${s.zeit.von_jahr}–${s.zeit.bis_jahr}`) : '');
   const byTime = (a, b) => (a.zeit?.von_jahr ?? Infinity) - (b.zeit?.von_jahr ?? Infinity) || a.titel.localeCompare(b.titel, LANG);
 
-  // The story's places as a small map in its box. Leaflet as webtrees sets it up.
-  let storyMap = null;
-  function drawStoryMap(box, places) {
-    if (storyMap) { storyMap.remove(); storyMap = null; }
+  // A story's places as a small map in `box` (hidden when it has none, or without Leaflet); returns
+  // the map, for whoever drew it to take away again. Leaflet as webtrees sets it up.
+  const placesOf = s => (s.orte || []).filter(o => o.lat != null && o.lon != null);
+  function placeMap(box, places) {
     const L = window.L;
     box.hidden = !places.length || !RAW.leaflet || !L || !window.webtrees?.buildLeafletJsMap;
-    if (box.hidden) return;
+    if (box.hidden) return null;
     const canvas = h('div', { class: 'lupe-story-map-canvas' });
     box.replaceChildren(canvas);
     const bounds = L.latLngBounds(places.map(p => [p.lat, p.lon]));
-    const fitMap = () => storyMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 9 });
-    storyMap = window.webtrees.buildLeafletJsMap(canvas, RAW.leaflet, e => { e.preventDefault(); fitMap(); });
-    storyMap.scrollWheelZoom.disable();
+    const fitMap = () => map.fitBounds(bounds, { padding: [24, 24], maxZoom: 9 });
+    const map = window.webtrees.buildLeafletJsMap(canvas, RAW.leaflet, e => { e.preventDefault(); fitMap(); });
+    map.scrollWheelZoom.disable();
     for (const p of places) {
       const label = p.jahr ? `${p.name} ${p.jahr}` : p.name;
       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'lupe-pin-icon', iconSize: [0, 0], html: h('span', { class: 'lupe-pin' }) }), title: label, alt: label })
         // (as an element: Leaflet would read a text as HTML, and a place's name comes from the stories' data)
-        .addTo(storyMap).bindTooltip(h('span', {}, label));
+        .addTo(map).bindTooltip(h('span', {}, label));
     }
     fitMap();
+    return map;
+  }
+  // the map in the story's own box on the tree
+  let storyMap = null;
+  function drawStoryMap(box, places) {
+    if (storyMap) { storyMap.remove(); storyMap = null; }
+    storyMap = placeMap(box, places);
   }
 
   function renderStory() {
@@ -918,9 +928,10 @@
     if (!story) { drawStoryMap($('lupe-story-map'), []); return; }
     fill($('lupe-story-head'),
       h('span', { class: 'lupe-story-kicker' }, [t('Story'), years(story)].filter(Boolean).join(' · ')),
-      h('a', { class: 'lupe-story-title', href: storyUrl(story) }, story.titel),
+      // (its title opens it beside the tree again; as a link it still opens the story's page in a new tab)
+      h('a', { class: 'lupe-story-title', href: storyUrl(story), onclick: inPlace(() => openStory(story.schluessel)) }, story.titel),
       story.untertitel ? h('span', { class: 'lupe-story-sub' }, story.untertitel) : null);
-    drawStoryMap($('lupe-story-map'), (story.orte || []).filter(o => o.lat != null && o.lon != null));
+    drawStoryMap($('lupe-story-map'), placesOf(story));
   }
 
   // Show a story on the map (by its key), or none ('' or an unknown key). The anchor stays; with
@@ -943,7 +954,8 @@
   if (storyPick) {
     fill(storyPick, h('option', { value: '' }, t('No story on the map')),
       ...[...STORIES].sort(byTime).map(s => h('option', { value: s.schluessel }, [s.titel, years(s)].filter(Boolean).join(' · '))));
-    storyPick.addEventListener('change', () => showStory(storyPick.value));
+    // (a story picked from the list opens as any story does: beside the tree, with its people standing out on it)
+    storyPick.addEventListener('change', () => (storyPick.value ? openStory(storyPick.value) : showStory('')));
   }
   $('lupe-story-close').addEventListener('click', () => showStory(''));
   // what happens in the story's box (its map, its link) is not meant for the tree underneath
@@ -1047,9 +1059,10 @@
   // The research's own words for the page (G.richText): the people it names become links to walk
   // on with, paths into the research folder and bare references to sources go.
   const richParts = text => G.richText(text, id => people.get(id)?.label || '');
-  const richNodes = parts => parts.map(part => part.person
-    ? h('button', { type: 'button', class: 'lupe-ref', onclick: () => focusOn(part.person) }, part.text)
-    : part.text);
+  // (links, not buttons: a button does not break with the line it stands in)
+  const personUrl = id => (RAW.urls.anchor || '').replace('__XREF__', encodeURIComponent(id));
+  const personLink = (id, ...kids) => h('a', { class: 'lupe-ref', href: personUrl(id), onclick: inPlace(() => focusOn(id)) }, ...kids);
+  const richNodes = parts => parts.map(part => (part.person ? personLink(part.person, part.text) : part.text));
   const prose = text => String(text).split(/\n+/).filter(Boolean).map(line => h('p', {}, ...richNodes(richParts(line).parts)));
 
   // The life story: the person's own events plus those of each marriage, in date order.
@@ -1234,8 +1247,11 @@
     fill(personEl,
       // who this is stays in sight while the card is scrolled (it is the card's own child: what sticks, sticks within its parent)
       h('header', { class: 'pd-head' },
-        h('div', { class: 'pd-who' },
-          p.pic ? h('img', { class: 'pd-pic', src: p.pic, alt: '' }) : null,
+        // (their picture opens large once their details are there: the theme's lightbox.js; it is a picture on its own, not one of a row)
+        h('div', { class: 'pd-who', 'data-lightbox-group': true },
+          !p.pic ? null : !p.portrait ? h('img', { class: 'pd-pic', src: p.pic, alt: '' })
+            : h('button', { type: 'button', class: 'pd-pic-open', title: p.portrait.title, 'data-lightbox': p.portrait.full, 'data-lightbox-original': p.portrait.original, 'data-lightbox-title': p.portrait.title },
+              h('img', { class: 'pd-pic', src: p.pic, alt: p.portrait.title })),
           h('div', {},
             h('h2', {}, p.label),
             p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
@@ -1445,8 +1461,8 @@
     const kids = (node.kids || []).map(storyNode);
     if (node.tag === 'img') return node.src && sameOrigin(node.src) ? picture(node.src, node.alt || '') : null;
     if (node.tag !== 'a') return h(node.tag, { id: node.id, class: node.class, start: node.start, title: node.title }, ...kids);
-    if (node.person) return people.has(node.person) ? h('button', { type: 'button', class: 'lupe-ref', onclick: () => focusOn(node.person) }, ...kids) : h('span', {}, ...kids);
-    if (node.story) return h('button', { type: 'button', class: 'lupe-ref', onclick: () => openStory(node.story) }, ...kids);
+    if (node.person) return people.has(node.person) ? personLink(node.person, ...kids) : h('span', {}, ...kids);
+    if (node.story) return h('a', { class: 'lupe-ref', href: storyUrl({ schluessel: node.story }), 'aria-haspopup': 'dialog', onclick: inPlace(() => openStory(node.story)) }, ...kids);
     if (!node.href) return h('span', { id: node.id }, ...kids);
     if (node.href[0] === '#') return h('a', { href: node.href, id: node.id, class: node.class }, ...kids);
     return /^(https?:|mailto:)/i.test(node.href) || sameOrigin(node.href)
@@ -1494,6 +1510,8 @@
         : [
           s.untertitel ? h('p', { class: 'story-sub' }, s.untertitel) : null,
           text.herkunft ? h('p', { class: 'story-origin' }, text.herkunft) : null,
+          // where it happened (drawn once the sheet is in the page: renderSheet())
+          placesOf(s).length ? h('div', { class: 'lupe-story-map sheet-map', id: 'lupe-sheet-map' }) : null,
           text.bild && sameOrigin(text.bild.src) ? picture(text.bild.src, text.bild.text || '') : null,
           h('div', { class: 'story-text', lang: text.sprache || null }, ...text.text.map(storyNode)),
           h('div', { class: 'story-foot' },
@@ -1509,7 +1527,9 @@
     };
   }
 
+  let sheetMap = null; // the map of the story the sheet reads
   function renderSheet() {
+    if (sheetMap) { sheetMap.remove(); sheetMap = null; }
     rootEl.classList.toggle('lupe-has-sheet', sheet !== null);
     rootEl.classList.toggle('lupe-reads-story', sheet !== null && sheet.kind === 'story');
     sheetEl.hidden = sheet === null;
@@ -1528,6 +1548,7 @@
       h('div', { class: 'sheet-body', id: 'lupe-sheet-body', role: view.tabs ? 'tabpanel' : null, 'aria-labelledby': view.tabs ? view.labelledBy : null }, ...view.body.filter(Boolean)));
     // the same page drawn again (the details arrived) keeps its place
     if (was === shows) sheetEl.querySelector('.sheet-body').scrollTop = at;
+    if (sheet.kind === 'story' && $('lupe-sheet-map')) sheetMap = placeMap($('lupe-sheet-map'), placesOf(STORIES.find(s => s.schluessel === sheet.key)));
   }
   // what happens in the sheet is not meant for the tree underneath
   for (const type of ['pointerdown', 'pointermove', 'click', 'dblclick', 'wheel']) sheetEl.addEventListener(type, e => e.stopPropagation());

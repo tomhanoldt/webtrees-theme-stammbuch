@@ -294,6 +294,10 @@
 .pd-who { display: flex; align-items: flex-start; gap: 14px; }
 .pd-who > div { min-width: 0; }
 .pd-pic { flex: none; width: 64px; height: 64px; border-radius: var(--lupe-radius); object-fit: cover; background: var(--lupe-line); }
+/* the picture as a button: it opens large */
+.lupe .pd-pic-open { flex: none; display: block; padding: 0; background: none; border: 0; border-radius: var(--lupe-radius); cursor: zoom-in; }
+.lupe .pd-pic-open .pd-pic { display: block; }
+.lupe .pd-pic-open:focus-visible { outline: 2px solid var(--lupe-accent); outline-offset: 2px; }
 .pd-head h2 { margin: 0; font-size: var(--fb-text-xl, 1.25rem); font-weight: 700; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .pd-head .aka { margin: 4px 0 0; color: var(--lupe-muted); font-size: var(--fb-text-sm, .8125rem); }
 .pd-head .sub { margin: 4px 0 0; color: var(--lupe-muted); font-size: var(--fb-text-md, .875rem); font-variant-numeric: tabular-nums; }
@@ -451,7 +455,7 @@
 .sheet-note h4 { margin: 0 0 4px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-muted); }
 .sheet-note p:last-of-type { margin-bottom: 0; }
 .sheet-note .tag { margin-top: 8px; }
-.lupe-ref { display: inline; padding: 0; background: none; border: 0; border-radius: 3px; font: inherit; color: var(--lupe-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.lupe-ref { border-radius: 3px; color: var(--lupe-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 
 /* a chain of evidence: closed, its claim and how it stands; open, its links */
 .chain { border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius); }
@@ -491,8 +495,10 @@
 .story-more h4 { margin: 0 0 4px; font-size: var(--fb-text-md, .875rem); font-weight: 600; }
 /* the story's own box on the tree (its places) moves out from under the sheet */
 .lupe-has-sheet .lupe-story { left: 462px; }
-/* (the sheet names what to read on with) */
-.lupe-reads-story .lupe-story-more { display: none; }
+/* while the sheet reads the story, it says everything the box says, the map included: the box
+   comes back when the sheet is put away and the story is still shown on the tree */
+.lupe-reads-story .lupe-story { display: none; }
+.sheet-map { height: 170px; margin: 12px 0 4px; border: 1px solid var(--lupe-line); }
 
 /* a source: its title, how it is rated, where it is cited, its facsimiles */
 .lupe .srcs { list-style: none; margin: 0; padding: 0; }
@@ -549,17 +555,20 @@
 .lupe-years select { flex: 1; min-width: 0; }
 
 .lupe-count { padding: 8px 14px 4px; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
-.lupe-list { flex: 1; min-height: 120px; margin: 0; padding: 0 6px 8px; list-style: none; overflow-y: auto; }
+/* (webtrees indents every list by 2rem, and its rule outweighs a single class: said with two here, or the rows start far in) */
+.lupe .lupe-list { flex: 1; min-height: 120px; margin: 0; padding: 0 6px 8px; list-style: none; overflow-y: auto; }
 .lupe-list .letter { position: sticky; top: 0; z-index: 1; padding: 6px 8px 2px; font-size: var(--fb-text-xs, .75rem); font-weight: 700; color: var(--lupe-accent); background: var(--lupe-surface); }
+/* a row of the list: the name has the whole line (the years used to share it and cut it short), the years stand under it on the right */
 .lupe-list button {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 8px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 7px; width: 100%; min-height: 44px; padding: 5px 8px;
   background: none; border: 0; border-radius: var(--lupe-radius); color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .lupe-list button:hover { background: var(--lupe-bg); }
 .lupe-list button[aria-current=true] { background: color-mix(in srgb, var(--lupe-accent) 14%, transparent); }
-.lupe-list .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.lupe-list .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lupe-list .yrs { font-size: var(--fb-text-xs, .75rem); font-variant-numeric: tabular-nums; color: var(--lupe-muted); }
+.lupe-list .dot { width: 9px; height: 9px; border-radius: 50%; }
+.lupe-list .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.lupe-list .yrs { grid-column: 2; justify-self: end; font-size: var(--fb-text-xs, .75rem); line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--lupe-muted); }
+.lupe-list .yrs:empty { display: none; }
 .lupe-list .empty { padding: 16px 10px; color: var(--lupe-muted); }
 
 /* ---------- narrower than ~1040px: one pane at a time, switched from a bar below ---------- */
@@ -645,7 +654,7 @@
 /* a small map only needs to zoom; its credits in one line */
 .lupe-story-map .leaflet-control-custom, .lupe-story-map .leaflet-control-layers { display: none; }
 /* (the stage sizes its own svg to the full stage: not the little flag in the map's credits) */
-.lupe-stage .lupe-story-map .leaflet-attribution-flag { width: 1em; height: .6669em; }
+.lupe .lupe-story-map .leaflet-attribution-flag { width: 1em; height: .6669em; }
 .lupe-story-map .leaflet-bottom.leaflet-right { left: 0; text-align: right; }
 .lupe-story-map .leaflet-control-attribution { display: inline-block; max-width: 100%; font-size: var(--fb-text-xs, .75rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* read on: the related stories, each a quiet line that puts that story on the map */
@@ -714,6 +723,8 @@
 .zt-way { fill: color-mix(in srgb, var(--lupe-surface) 72%, transparent); }
 .zt-edge { stroke: var(--lupe-line); stroke-width: 1; }
 .zt-band { fill: color-mix(in srgb, var(--lupe-accent) 7%, transparent); }
+/* where the way is cut (a long stretch in which nothing stands): the ground shows through */
+.zt-cut { fill: var(--lupe-bg); }
 .zt-floor, .zt-scene { position: absolute; inset: 0; pointer-events: none; }
 /* what the traveller has passed sinks away below their feet (--zt-feet: how far above the foot of the picture they stand) */
 .zt-floor, .zt-scene, .lupe-time .zt-ground {
@@ -732,6 +743,9 @@
 .zt-line-century span { font-weight: 700; color: var(--lupe-text); }
 /* the single years just ahead, as on a ruler */
 .zt-tick { border-top-color: var(--lupe-line); }
+/* the near edge of a cut, with what it leaves out */
+.zt-line-cut { border-top: 1px dashed var(--lupe-edge); }
+.zt-line-cut span { left: 50%; top: calc(8px * var(--zt-size, 1)); transform: translateX(-50%) scale(var(--zt-size, 1)); transform-origin: 50% 0; white-space: nowrap; font-size: var(--fb-text-sm, .8125rem); font-weight: 400; color: var(--lupe-muted); }
 /* where a time of the stories begins for someone walking back: named on the other edge of the way */
 .zt-line-era { border-top: 2px solid color-mix(in srgb, var(--lupe-accent) 55%, transparent); }
 .zt-line-era span { left: auto; right: calc(12px * var(--zt-size, 1)); top: calc(8px * var(--zt-size, 1)); transform-origin: 100% 0; font-size: var(--fb-text-md, .875rem); color: var(--lupe-accent); }

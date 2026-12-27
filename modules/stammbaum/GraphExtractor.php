@@ -520,6 +520,16 @@ final class GraphExtractor
             return $person;
         }
 
+        // the person's picture, large: for whoever wants to look at it (the card's picture opens the viewer)
+        $portrait = $notes && $person['pic'] !== '' ? $individual->findHighlightedMediaFile() : null;
+        if ($portrait !== null) {
+            $person['portrait'] = [
+                'full'     => $portrait->imageUrl(1600, 1600, 'contain'),
+                'original' => $portrait->downloadUrl('inline'),
+                'title'    => $this->text($portrait->title() !== '' ? $portrait->title() : $label),
+            ];
+        }
+
         foreach ($notes ? $individual->facts(['NOTE']) : [] as $fact) {
             $note = $this->noteText($fact);
             $refn = $this->noteRefn($fact);
