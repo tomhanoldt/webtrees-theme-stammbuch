@@ -112,6 +112,16 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   someone on the wrong side of others glides past at most half a row per step, and the velocity is
   what actually moved, so the map settles. Panning only changes who pulls, so nothing jumps. The anchor (lineage, confidence, rest layout) changes on double
   click; the centre button returns to it.
+- **The lens chooses.** In the view 'Lupe' whoever comes under the glass while the map is moved
+  is the person the card shows, without a click (`underGlass()`; the card follows once the hand
+  rests). Letting go with someone inside the glass's ring settles the glass on them (`settle()`).
+  A click on a person brings the glass to them.
+- **With motion reduced** (the system's setting) nothing travels and nothing drifts, and nothing
+  is left half done either: everyone is put where they come to rest at once (`frame()` runs the
+  steps to the end instead of one a frame; one step alone left people on the way, to jump on at
+  the next touch of the map), a click on someone in view chooses them where they stand (the map
+  would have to cut to its new place, which is worse than not moving), someone out of view
+  still brings the map to them, and the glass does not settle by itself.
 - Who is on the map is `scope()` in graph.js (tested), from two switches that do not depend on
   each other. Both off: the direct line alone (`directLine()`: the anchor, ancestors, descendants
   and the partners of anchor and descendants; no siblings, in-laws or step-parents). "Geschwister"

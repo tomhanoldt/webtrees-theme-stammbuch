@@ -709,17 +709,47 @@
 
   // Whoever is nearest the middle of the lens pulls; a newcomer must be
   // clearly nearer than the current one, so the pull does not flicker.
+  // who is nearest to the middle of the view, and how far (in the world's units)
+  function nearest() {
+    let id = null, d = Infinity;
+    for (const [other, p] of cur) {
+      const far = Math.hypot(p.x - cam.x, p.y - cam.y);
+      if (far < d) { id = other; d = far; }
+    }
+    return { id, d };
+  }
   function pickCentre() {
     if (flying) return; // the camera is on its way to someone: they hold still
-    let best = null, bestD = Infinity;
-    for (const [id, p] of cur) {
-      const d = Math.hypot(p.x - cam.x, p.y - cam.y);
-      if (d < bestD) { best = id; bestD = d; }
-    }
+    const { id: best, d: bestD } = nearest();
     const now = sim.fixed && cur.get(sim.fixed);
     const nowD = now ? Math.hypot(now.x - cam.x, now.y - cam.y) : Infinity;
     if (!best || best === sim.fixed || bestD > nowD * 0.8) return;
     pin(best);
+    underGlass(best);
+  }
+
+  // The lens chooses: whoever comes under the glass while the map is moved is the person the
+  // card shows, without a click. The card follows once the hand rests, because a drag across
+  // the family passes many people.
+  let glassTimer = 0;
+  function underGlass(id) {
+    if (mode !== 'lens' || id === focus) return;
+    focus = id;
+    markCurrentRow(false);
+    clearTimeout(glassTimer);
+    glassTimer = setTimeout(() => { if (focus === id) renderPerson(); }, 140);
+  }
+  // Letting go of the map with someone inside the glass's ring settles the glass on them. With
+  // motion reduced nothing moves by itself: the card shows them all the same.
+  const GLASS = 150; // the ring's radius on the screen (views/page.phtml)
+  function settle() {
+    if (mode !== 'lens' || flying || reduceMotion()) return;
+    const { id, d } = nearest();
+    if (!id || d < 1) return;
+    const at = view(cur.get(id), svg.clientWidth, svg.clientHeight);
+    if (Math.hypot(at.x - svg.clientWidth / 2, at.y - svg.clientHeight / 2) > GLASS) return;
+    underGlass(id);
+    animate(id, 260);
   }
   // This person holds still and pulls their relatives in.
   function pin(id) {
@@ -735,7 +765,8 @@
     requestAnimationFrame(frame);
   }
   let frames = 0;
-  function frame() {
+  // One step of everybody towards where they belong; returns how much moved.
+  function step() {
     pickCentre();
     if (sim.fixed) sim.focusY = sim.y.get(sim.fixed);
     let motion = G.physicsStep(sim, { rowY: ROW_Y });
@@ -746,7 +777,16 @@
       motion += Math.abs(dx);
       p.y = sim.y.get(id);
     }
-    const moving = motion > 0.5 && !reduceMotion();
+    return motion;
+  }
+  function frame() {
+    let moving = step() > 0.5;
+    // With motion reduced nobody drifts: everyone is put where they come to rest, at once. (One
+    // step alone would leave them on the way there, to jump on at the next touch of the map.)
+    if (moving && reduceMotion()) {
+      for (let i = 0; i < 240 && step() > 0.5; i++);
+      moving = false;
+    }
     if (++frames % 12 === 0 || !moving) computeLanes();
     render();
     if (moving) requestAnimationFrame(frame);
@@ -760,9 +800,20 @@
     // the tree view leaves out people not connected to the anchor
     if (!cur.has(id) || (mode === 'tree' && !A.gen.has(id))) { setAnchor(id); return; }
     focus = id;
+    clearTimeout(glassTimer);
     renderPerson();
     markCurrentRow(true);
+    // With motion reduced the map does not travel, it would have to cut to its new place: someone
+    // in view is chosen where they stand, and only someone out of view brings the map to them.
+    if (reduceMotion() && inView(id)) { scheduleRender(); return; }
     animate(id, 420);
+  }
+  function inView(id) {
+    if (mode === 'time') return true;
+    const w = svg.clientWidth, hgt = svg.clientHeight, at = view(cur.get(id), w, hgt), edge = 48;
+    // (the sheet lies over the left of the map)
+    const left = sheetEl.hidden ? 0 : Math.max(0, sheetEl.getBoundingClientRect().right - stage.getBoundingClientRect().left);
+    return at.x > left + edge && at.x < w - edge && at.y > edge && at.y < hgt - edge;
   }
 
   // Make someone the starting point: generations, confidence and layout are all
@@ -1533,7 +1584,7 @@
 
   /* ---------- pointer: pan, hover, select ---------- */
 
-  let drag = null, dragging = false, suppressClick = false;
+  let drag = null, dragging = false, suppressClick = false, wheelRest = 0;
 
   stage.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
@@ -1558,7 +1609,7 @@
     if (id !== hover) { hover = id; scheduleRender(); }
   });
   const endDrag = () => {
-    if (dragging) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+    if (dragging) { suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); settle(); }
     dragging = false; drag = null;
     stage.classList.remove('dragging');
   };
@@ -1593,6 +1644,9 @@
     kick();
     cam.x = panX(cam.x, e.deltaX); cam.y += toWorldY(e.deltaY);
     scheduleRender();
+    // (the wheel has no letting go: it has stopped when nothing came for a moment)
+    clearTimeout(wheelRest);
+    wheelRest = setTimeout(settle, 180);
   }, { passive: false });
 
   addEventListener('keydown', e => {
