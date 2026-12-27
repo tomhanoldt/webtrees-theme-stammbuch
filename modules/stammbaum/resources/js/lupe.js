@@ -1160,8 +1160,41 @@
     { key: 'pictures', label: t('Pictures'), count: b => b.pictures.length },
   ];
 
-  // `stay`: the card is drawn again for the same person (their details arrived): it keeps its place
+  // The card for whoever is chosen. For the same person again (`stay`: their details arrived, the
+  // anchor changed around them) it is drawn in place. For another person the card changes hands
+  // calmly: what it showed fades, and it waits a moment for the new person's details so that it
+  // is drawn once and not twice (first without their life, then with it), then comes in. Without
+  // this the card flashed and jumped at every step through the family.
+  const FADE = 110, WAIT = 350; // ms: how long the old card takes to go, and how long the new one waits for its details at most
+  let cardOf = null;   // whose card is drawn
+  let changing = null; // who the card is changing to
+  let changeTimer = 0;
   function renderPerson(stay = false) {
+    if (stay || focus === cardOf || cardOf === null) {
+      // (the card that is changing to this person draws them when it is their turn)
+      if (changing !== focus) drawPerson(stay || focus === cardOf);
+      return;
+    }
+    const id = focus, since = performance.now();
+    changing = id;
+    clearTimeout(changeTimer);
+    for (const el of [personEl, sheetEl]) el.classList.add('is-changing');
+    if (needsDetails(id) && !failed.has(id)) fetchDetails(id);
+    // (their picture is there when the card comes in)
+    if (people.get(id).pic) new Image().src = people.get(id).pic;
+    const turn = () => {
+      if (focus !== id) return; // someone else was chosen meanwhile: their change is under way
+      const waited = performance.now() - since;
+      if (waited < FADE || (needsDetails(id) && !failed.has(id) && waited < WAIT)) { changeTimer = setTimeout(turn, 30); return; }
+      changing = null;
+      drawPerson(false);
+      // (the new card is in the page, still unseen: now it comes in)
+      requestAnimationFrame(() => requestAnimationFrame(() => { if (changing === null) for (const el of [personEl, sheetEl]) el.classList.remove('is-changing'); }));
+    };
+    changeTimer = setTimeout(turn, FADE);
+  }
+  let drawnWaiting = false;
+  function drawPerson(stay) {
     const p = people.get(focus), c = conf(focus), isAnchor = focus === anchor, rel = relatives(focus);
     const waiting = needsDetails(focus);
     const nothing = { color: 'var(--lupe-edge)', label: '' };
@@ -1182,6 +1215,7 @@
       events.length > shown.length
         ? h('button', { type: 'button', class: 'lupe-link', onclick: () => { lifeAll = true; renderPerson(true); } }, t('Show all %s events', events.length))
         : null) : null;
+    if (life) life.classList.add('pd-life');
 
     const b = behind(focus);
     const ways = TABS.filter(tab => tab.count(b) > 0).map(tab =>
@@ -1202,13 +1236,18 @@
         relationEl(focus),
         ...meter(c),
         ways.length ? h('div', { class: 'pd-ways' }, ...ways) : null,
-        h('div', { class: 'lupe-actions' },
-          isAnchor ? null : h('button', { type: 'button', class: 'btn primary', onclick: () => setAnchor(focus) }, t('Explore from here')),
-          p.url ? h('a', { class: 'btn', href: p.url }, t('Open in webtrees')) : null)),
+        // (two quiet links in one line: a filled button here drew the eye at every person)
+        h('div', { class: 'pd-links' },
+          isAnchor ? null : h('button', { type: 'button', class: 'pd-link', onclick: () => setAnchor(focus) }, t('Explore from here')),
+          p.url ? h('a', { class: 'pd-link', href: p.url }, t('View details')) : null)),
       pendingEl(focus),
       p.private ? h('p', { class: 'pd-private' }, t('Protected: a living person. Only the name and the relationship are shown.')) : null,
       life, family, tales, waiting ? detailsState(focus) : null);
     if (!stay) personEl.scrollTop = 0;
+    // details that took longer than the card waited: what they add comes in softly, the rest stays as it is
+    personEl.classList.toggle('pd-arrived', stay && drawnWaiting && !waiting && cardOf === focus);
+    drawnWaiting = waiting;
+    cardOf = focus;
     if (waiting && !failed.has(focus)) fetchDetails(focus);
     followSheet(stay);
   }
@@ -1234,14 +1273,25 @@
     renderSheet();
     sheetEl.focus({ preventScroll: true });
   }
-  function closeSheet() {
+  // (`back`: the focus returns to what opened the sheet, as after Esc; a click elsewhere has put it where it belongs)
+  function closeSheet(back = true) {
     if (!sheet) return false;
     sheet = null;
     renderSheet();
-    if (sheetOpener && sheetOpener.isConnected) sheetOpener.focus({ preventScroll: true });
+    if (back && sheetOpener && sheetOpener.isConnected) sheetOpener.focus({ preventScroll: true });
     sheetOpener = null;
     return true;
   }
+  // A click anywhere else puts the sheet away, as a popover goes. Not a click that opens or
+  // changes the sheet itself (a way in on the card, a line of a life, a story), not the end of
+  // a drag across the map, and not a click in the picture viewer that lies over everything.
+  // (Before anything else hears the click: the way through time keeps its clicks to itself.)
+  const viewing = () => document.documentElement.classList.contains('fb-lb-open');
+  document.addEventListener('click', e => {
+    if (!sheet || suppressClick || viewing() || sheetEl.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('[aria-haspopup="dialog"], [data-stories], .zt-story')) return;
+    closeSheet(false);
+  }, true);
   // The card shows someone else, or the same person with their details: the sheet about a person
   // goes with the card, the sheet about an event belongs to the person it was opened for.
   function followSheet(same) {
@@ -1648,8 +1698,8 @@
     if (e.key === 'Home') focusOn(anchor);
     if (e.key === '/') { e.preventDefault(); $('f-text').focus(); }
     if (e.key === 'Escape') {
-      // one step back at a time: the sheet first, then the story on the map
-      if (closeSheet()) return;
+      // one step back at a time: a picture that is being looked at (the viewer closes it), the sheet, then the story on the map
+      if (viewing() || closeSheet()) return;
       hover = null;
       scheduleRender();
       showStory('');

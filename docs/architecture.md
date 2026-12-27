@@ -251,7 +251,10 @@ beside the card (`#lupe-sheet`, a dialog that is not modal, over the left of the
 small screen it takes the pane): **Belege** (how sure and why, the chains of evidence, the
 sources with where they are cited and their facsimiles), **Notizen** and **Bilder** as its tabs,
 or what one event says (its notes, sources and pictures). The sheet about a person follows the
-card while one walks on; Esc closes it, and the focus goes back to what opened it. The research
+card while the map is moved; Esc closes it, and the focus goes back to what opened it; a click
+anywhere else puts it away as well, as a popover goes. From one person to the next the card
+changes hands calmly (`renderPerson()`): what it showed fades, it waits a moment for the new
+person's details so that it is drawn once and not twice, then comes in. The research
 writes for itself, so its texts are taken apart for a reader in `graph.js` (tested):
 `chainOf()` reads a chain (the claim, the status word the tools read, the people, the sections
 with the family's own labels), `richText()` turns the people a line names into links that walk
