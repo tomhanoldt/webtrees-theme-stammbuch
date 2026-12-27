@@ -116,12 +116,12 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   is the person the card shows, without a click (`underGlass()`; the card follows once the hand
   rests). Letting go with someone inside the glass's ring settles the glass on them (`settle()`).
   A click on a person brings the glass to them.
-- **With motion reduced** (the system's setting) nothing travels and nothing drifts, and nothing
-  is left half done either: everyone is put where they come to rest at once (`frame()` runs the
-  steps to the end instead of one a frame; one step alone left people on the way, to jump on at
-  the next touch of the map), a click on someone in view chooses them where they stand (the map
-  would have to cut to its new place, which is worse than not moving), someone out of view
-  still brings the map to them, and the glass does not settle by itself.
+- **The map's own motion always runs**, also when the system asks for reduced motion: where
+  the camera travels to and how people move to their places is what the map says, not
+  decoration. With the setting on, a click used to cut to another place of the map, and the
+  arrangement ran one step per touch, so that people stood half way to their places and jumped
+  on when the map was next moved. What is decoration (the sheet sliding in, the columns folding
+  away, smooth scrolling) follows the system's setting in the stylesheets.
 - Who is on the map is `scope()` in graph.js (tested), from two switches that do not depend on
   each other. Both off: the direct line alone (`directLine()`: the anchor, ancestors, descendants
   and the partners of anchor and descendants; no siblings, in-laws or step-parents). "Geschwister"
@@ -172,7 +172,7 @@ it as plain elements moved by transforms, only what is in sight; `lupe.js` tells
 the map and what is chosen (`update()`) and hears whom someone picked, pointed at or made the
 anchor. The server adds what it needs to what it sent already: a story's kind and picture and the epochs (`GeschichtenModule::forTree()`), and a
 person's own picture where the tree gives them one (`pic`, asked for only when the record has
-a picture: `GraphExtractor::person()`). With reduced motion the camera jumps instead of gliding.
+a picture: `GraphExtractor::person()`).
 
 Stories on the map (when the Geschichten module is there, `StammbaumModule` puts its stories into
 the page data as `stories`): `graph.js` has the logic, tested: `storyIndex()` (the stories of

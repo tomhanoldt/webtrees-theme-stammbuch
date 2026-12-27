@@ -240,7 +240,6 @@
     onPerson: id => focusOn(id),
     onAnchor: id => setAnchor(id),
     onPoint: (id, box) => pointAt(id, box),
-    reduceMotion: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   }) : null;
 
   // A person in the tree view. The nearer you zoom, the more it says:
@@ -453,7 +452,7 @@
         const gap = XS.gap(col) * k;
         const { lane, lanes } = LANES.get(f.id) || { lane: 0, lanes: 1 };
         const goal = (lane + 1) / (lanes + 1);
-        let at = LANE_AT.has(f.id) && !reduceMotion() ? LANE_AT.get(f.id) : goal;
+        let at = LANE_AT.has(f.id) ? LANE_AT.get(f.id) : goal;
         at += (goal - at) * 0.25;
         if (Math.abs(goal - at) < 0.002) at = goal; else lanesMoving = true;
         LANE_AT.set(f.id, at);
@@ -638,20 +637,25 @@
 
   let anim = 0;
   let flying = null; // whom the camera is flying to
-  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The map's own motion always runs, also when the system asks for reduced motion: where the
+  // camera travels to and how people move to their places is what the map says, not decoration.
+  // Without it a click cut to another place of the map and nobody could follow. (What is
+  // decoration, the sheet sliding in, the columns folding away, follows the system: lupe.css.)
 
   // Move the camera smoothly onto a person. The physics may still be moving
   // them (a new anchor, the siblings switch), so the camera aims at where
   // they are in each frame, not where they were when it started.
-  function animate(id, dur) {
+  // (`travel`: a way across the map starts gently and arrives gently, so the eye can follow it;
+  // a short settling only arrives gently)
+  function animate(id, dur, travel = true) {
     cancelAnimationFrame(anim);
     flying = id;
     pin(id);
     const camFrom = { ...cam };
     const t0 = performance.now();
     const tick = now => {
-      const k = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
-      const e = 1 - Math.pow(1 - k, 3);
+      const k = clamp((now - t0) / dur, 0, 1);
+      const e = !travel ? 1 - Math.pow(1 - k, 3) : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       const camTo = cur.get(id);
       if (!camTo) return;
       cam.x = camFrom.x + (camTo.x - camFrom.x) * e;
@@ -739,17 +743,16 @@
     clearTimeout(glassTimer);
     glassTimer = setTimeout(() => { if (focus === id) renderPerson(); }, 140);
   }
-  // Letting go of the map with someone inside the glass's ring settles the glass on them. With
-  // motion reduced nothing moves by itself: the card shows them all the same.
+  // Letting go of the map with someone inside the glass's ring settles the glass on them.
   const GLASS = 150; // the ring's radius on the screen (views/page.phtml)
   function settle() {
-    if (mode !== 'lens' || flying || reduceMotion()) return;
+    if (mode !== 'lens' || flying) return;
     const { id, d } = nearest();
     if (!id || d < 1) return;
     const at = view(cur.get(id), svg.clientWidth, svg.clientHeight);
     if (Math.hypot(at.x - svg.clientWidth / 2, at.y - svg.clientHeight / 2) > GLASS) return;
     underGlass(id);
-    animate(id, 260);
+    animate(id, 260, false);
   }
   // This person holds still and pulls their relatives in.
   function pin(id) {
@@ -780,13 +783,9 @@
     return motion;
   }
   function frame() {
-    let moving = step() > 0.5;
-    // With motion reduced nobody drifts: everyone is put where they come to rest, at once. (One
-    // step alone would leave them on the way there, to jump on at the next touch of the map.)
-    if (moving && reduceMotion()) {
-      for (let i = 0; i < 240 && step() > 0.5; i++);
-      moving = false;
-    }
+    // (it runs until everyone has come to rest, whatever the system says about motion: stopping
+    // after one step left people on the way to their places, to jump on at the next touch of the map)
+    const moving = step() > 0.5;
     if (++frames % 12 === 0 || !moving) computeLanes();
     render();
     if (moving) requestAnimationFrame(frame);
@@ -803,17 +802,7 @@
     clearTimeout(glassTimer);
     renderPerson();
     markCurrentRow(true);
-    // With motion reduced the map does not travel, it would have to cut to its new place: someone
-    // in view is chosen where they stand, and only someone out of view brings the map to them.
-    if (reduceMotion() && inView(id)) { scheduleRender(); return; }
-    animate(id, 420);
-  }
-  function inView(id) {
-    if (mode === 'time') return true;
-    const w = svg.clientWidth, hgt = svg.clientHeight, at = view(cur.get(id), w, hgt), edge = 48;
-    // (the sheet lies over the left of the map)
-    const left = sheetEl.hidden ? 0 : Math.max(0, sheetEl.getBoundingClientRect().right - stage.getBoundingClientRect().left);
-    return at.x > left + edge && at.x < w - edge && at.y > edge && at.y < hgt - edge;
+    animate(id, 560);
   }
 
   // Make someone the starting point: generations, confidence and layout are all
@@ -854,7 +843,7 @@
     const from = { x: cam.x, y: cam.y, zoom, spread };
     const t0 = performance.now();
     const tick = now => {
-      const k = reduceMotion() ? 1 : clamp((now - t0) / dur, 0, 1);
+      const k = clamp((now - t0) / dur, 0, 1);
       const e = 1 - Math.pow(1 - k, 3);
       cam.x = from.x + (to.x - from.x) * e;
       cam.y = from.y + (to.y - from.y) * e;

@@ -33,7 +33,7 @@
 
   /**
    * @param el   the element the view lives in (empty)
-   * @param api  { h, t, lang, hint, storyUrl(key), onStory(key), onPerson(id), onAnchor(id), onPoint(id | null, box), reduceMotion() }
+   * @param api  { h, t, lang, hint, storyUrl(key), onStory(key), onPerson(id), onAnchor(id), onPoint(id | null, box) }
    */
   function mount(el, api) {
     const { h, t } = api;
@@ -214,7 +214,7 @@
       raf = 0;
       const ms = last ? Math.min(64, now - last) : 16;
       last = now;
-      camera = api.reduceMotion() ? goal : C.ease(camera, goal, ms);
+      camera = C.ease(camera, goal, ms);
       draw();
       if (camera !== goal) raf = requestAnimationFrame(frame); else last = 0;
     }
