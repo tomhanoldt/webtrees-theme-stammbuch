@@ -87,6 +87,12 @@ check('the years of a life in one line, as the search under the page head shows 
     same('† before 1917', GraphExtractor::lifespan(null, ['year' => 1917, 'yearText' => 'before 1917']));
 });
 
+check('a name with a part that is not known says so with a dash, not with dots that read as cut short', function (): void {
+    same('Anna Maria –', GraphExtractor::name('Anna Maria …'));
+    same('– Muster', GraphExtractor::name('… Muster'));
+    same('Anna Muster', GraphExtractor::name('Anna Muster'));
+});
+
 check('the occupation to name someone by: the one without a date, else the latest', function (): void {
     $stations = [['text' => 'Assistent', 'year' => 1952], ['text' => 'Biophysiker', 'year' => null], ['text' => 'Institutsdirektor', 'year' => 1970], ['text' => 'Dozent', 'year' => 1961]];
     // what someone was, beside the stations of a career

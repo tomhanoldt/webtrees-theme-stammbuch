@@ -611,8 +611,24 @@
     ];
   }
 
+  // The popover waits until the pointer has rested on someone for a moment. Opening at once, it
+  // flickered from person to person whenever the mouse crossed the map. `again` is called when
+  // the moment is over, to show it then.
+  const REST = 350; // ms
+  let restOn = null, restSince = 0, restWake = 0;
+  function rested(id, again) {
+    if (id !== restOn) {
+      restOn = id;
+      restSince = performance.now();
+      clearTimeout(restWake);
+      if (id) restWake = setTimeout(again, REST + 10);
+    }
+    return Boolean(id) && performance.now() - restSince >= REST;
+  }
+
   function placePopover(P, w, hgt) {
-    if (!hover || !P.has(hover) || P.get(hover).k < K_SHOW || dragging) { pop.hidden = true; popFor = null; return; }
+    const on = hover && P.has(hover) && P.get(hover).k >= K_SHOW && !dragging ? hover : null;
+    if (!rested(on, scheduleRender)) { pop.hidden = true; popFor = null; if (on) prefetch(on); return; }
     if (popFor !== hover) { pop.replaceChildren(...buildPopover(hover).filter(Boolean)); popFor = hover; prefetch(hover); }
     pop.hidden = false;
     const p = P.get(hover);
@@ -624,9 +640,12 @@
 
   // The journey through time says whom the pointer rests on (nobody: null): the same words about
   // them as on the map, beside their card (`box`, in the window).
+  let pointBox = null;
   function pointAt(id, box) {
     hover = id;
-    if (!id) { pop.hidden = true; popFor = null; return; }
+    pointBox = box;
+    // (shown once the pointer has rested there, beside the card as it stands then)
+    if (!rested(id, () => { if (mode === 'time' && hover === id) pointAt(id, pointBox); })) { pop.hidden = true; popFor = null; if (id) prefetch(id); return; }
     if (popFor !== id) { pop.replaceChildren(...buildPopover(id).filter(Boolean)); popFor = id; prefetch(id); }
     pop.hidden = false;
     const room = stage.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
