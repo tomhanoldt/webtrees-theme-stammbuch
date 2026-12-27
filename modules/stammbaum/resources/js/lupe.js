@@ -235,6 +235,7 @@
     lifespan: G.lifespan,
     h, t, lang: LANG,
     storyUrl: key => (RAW.urls.story || '').replace('__KEY__', encodeURIComponent(key)),
+    onStory: key => openStory(key),
     hint: $('lupe-hint').dataset.time,
     onPerson: id => focusOn(id),
     onAnchor: id => setAnchor(id),
@@ -1357,7 +1358,8 @@
     if (!STORIES.some(s => s.schluessel === key)) return;
     // (the sheet first: the map frames the story's people in the room it leaves)
     openSheet({ kind: 'story', key }, opener);
-    showStory(key);
+    // on the way through time a story is read where one stands; on the tree its people stand out as well
+    if (mode !== 'time') showStory(key);
   }
   // The stories behind a marker on the map: those a person is at the centre of, or those about
   // a link (`links`, as the stories name them). One opens at once, several are offered.
