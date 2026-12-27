@@ -743,16 +743,18 @@
     clearTimeout(glassTimer);
     glassTimer = setTimeout(() => { if (focus === id) renderPerson(); }, 140);
   }
-  // Letting go of the map with someone inside the glass's ring settles the glass on them.
-  const GLASS = 150; // the ring's radius on the screen (views/page.phtml)
+  // Letting go of the map settles the glass on whoever it has chosen, however far they are: the
+  // glass always rests on someone. (It used to settle only on someone inside its ring; outside
+  // it, the card showed a person while the glass stood over nothing.) A longer way takes a
+  // little longer and starts gently.
   function settle() {
     if (mode !== 'lens' || flying) return;
-    const { id, d } = nearest();
-    if (!id || d < 1) return;
-    const at = view(cur.get(id), svg.clientWidth, svg.clientHeight);
-    if (Math.hypot(at.x - svg.clientWidth / 2, at.y - svg.clientHeight / 2) > GLASS) return;
+    const id = cur.has(sim.fixed) ? sim.fixed : nearest().id;
+    if (!id) return;
+    const p = cur.get(id), d = Math.hypot(p.x - cam.x, p.y - cam.y);
+    if (d < 1) return;
     underGlass(id);
-    animate(id, 260, false);
+    animate(id, clamp(200 + d * 0.8, 240, 520), d > 220);
   }
   // This person holds still and pulls their relatives in.
   function pin(id) {
@@ -1700,7 +1702,12 @@
     if (mode === 'time' && !e.target.closest('.lupe-side') && timeView.keys(e)) return;
     const step = e.shiftKey ? 220 : 80;
     const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (move && !e.target.closest('.lupe-side')) { e.preventDefault(); cam.x += move[0]; cam.y += move[1]; scheduleRender(); kick(); }
+    if (move && !e.target.closest('.lupe-side')) {
+      e.preventDefault(); cam.x += move[0]; cam.y += move[1]; scheduleRender(); kick();
+      // (the keys have no letting go either: the glass settles when they rest)
+      clearTimeout(wheelRest);
+      wheelRest = setTimeout(settle, 420);
+    }
     if (e.key === 'Home') focusOn(anchor);
     if (e.key === '/') { e.preventDefault(); $('f-text').focus(); }
     if (e.key === 'Escape') {

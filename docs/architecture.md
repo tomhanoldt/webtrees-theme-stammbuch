@@ -114,7 +114,7 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   click; the centre button returns to it.
 - **The lens chooses.** In the view 'Lupe' whoever comes under the glass while the map is moved
   is the person the card shows, without a click (`underGlass()`; the card follows once the hand
-  rests). Letting go with someone inside the glass's ring settles the glass on them (`settle()`).
+  rests). Letting go settles the glass on them, however far they are (`settle()`): the glass always rests on someone.
   A click on a person brings the glass to them.
 - **The map's own motion always runs**, also when the system asks for reduced motion: where
   the camera travels to and how people move to their places is what the map says, not
