@@ -1095,7 +1095,7 @@
   // how many lines of a life the card shows before it asks
   // A long life is folded in the middle: its beginning, the link that shows all of it, and its
   // end (how a life ended belongs to who someone was). A life only a little longer is shown whole.
-  const LIFE_LINES = 8, LIFE_END = 2;
+  const LIFE_LINES = 4, LIFE_END = 2;
   let lifeAll = false;
 
   function relGroup(title, ids, edgeOf) {
