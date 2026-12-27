@@ -614,7 +614,7 @@
   // The popover waits until the pointer has rested on someone for a moment. Opening at once, it
   // flickered from person to person whenever the mouse crossed the map. `again` is called when
   // the moment is over, to show it then.
-  const REST = 350; // ms
+  const REST = 550; // ms
   let restOn = null, restSince = 0, restWake = 0;
   function rested(id, again) {
     if (id !== restOn) {
