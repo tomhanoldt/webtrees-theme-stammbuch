@@ -158,6 +158,8 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
             $stories               = $geschichten->forTree($tree);
             $data['stories']       = $stories['stories'];
             $data['urls']['story'] = $stories['url'];
+            // a story's text as plain values, for the sheet beside the tree
+            $data['urls']['storyText'] = $stories['text'];
             // the times the stories name: called out along the way of the view "Zeit"
             $data['epochs']        = $stories['epochs'];
             // a story's places as a small map

@@ -90,6 +90,8 @@
     if (!person) return;
     Object.assign(person, details.person, { detailed: true });
     Object.assign(model.sources, details.sources || {});
+    // (an empty list arrives as [])
+    if (details.sourceMedia && !Array.isArray(details.sourceMedia)) model.sourceMedia = { ...model.sourceMedia, ...details.sourceMedia };
     for (const family of details.families || []) {
       const mine = model.families.get(family.id);
       if (mine) Object.assign(mine, family);
@@ -1303,7 +1305,110 @@
     return '';
   }
 
+  /* ---------- what stands behind a person: chains of evidence, notes, citations ---------- */
+
+  // The words the research tools read in a chain (they stay as they are in every language).
+  const CHAIN_STATUS = { BELEG: 'proven', INDIZ: 'indication', WIDERLEGT: 'refuted', OFFEN: 'open' };
+
+  /**
+   * A chain of evidence (a shared note `K<n>` at everyone it names) taken apart: its claim (the
+   * first line), its status and date (the line "Status:"), its people (the line "Personen:"),
+   * and its sections, each a label with its items. A numbered line is an item; an indented
+   * line, or one without a label, goes on with the item before it. The labels of the sections
+   * are the family's own words and are shown as written.
+   */
+  function chainOf({ key, text }) {
+    const lines = String(text || '').split('\n');
+    const chain = { key, claim: (lines.shift() || '').replace(/^K\d+\.\s*/, '').trim(), status: { kind: '', more: '' }, asOf: '', people: [], sections: [] };
+    let section = null;
+    const open = label => { section = { label, items: [] }; chain.sections.push(section); return section; };
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      const indented = /^\s/.test(raw);
+      const labelled = indented ? null : line.match(/^(\p{Lu}[^:.!?\u201e\u201c"]{0,48}):(?:\s+(.*))?$/u);
+      if (labelled && !chain.sections.length && labelled[1] === 'Status') {
+        const [first, ...rest] = (labelled[2] || '').split(' · ');
+        const word = first.split(' ')[0];
+        const kind = CHAIN_STATUS[word] || '';
+        chain.status = { kind, more: (kind ? first.slice(word.length) : first).trim() };
+        chain.asOf = (rest.find(part => part.startsWith('Stand:')) || '').slice(6).trim();
+      } else if (labelled && !chain.sections.length && labelled[1] === 'Personen') {
+        chain.people = [...(labelled[2] || '').matchAll(/@+([A-Za-z0-9_]+)@+/g)].map(m => m[1]);
+      } else if (labelled) {
+        open(labelled[1]);
+        if (labelled[2]) section.items.push(labelled[2]);
+      } else if (!indented && /^\d+\.\s+/.test(line)) {
+        (section || open('')).items.push(line.replace(/^\d+\.\s+/, ''));
+      } else {
+        const items = (section || open('')).items;
+        if (items.length) items[items.length - 1] += '\n' + line; else items.push(line);
+      }
+    }
+    return chain;
+  }
+
+  /**
+   * A line of the research's own text for the page: `parts` in order, each plain text or a
+   * person (`person`, with the name to show), and the `sources` it refers to. `labelOf(id)` is
+   * the name of someone the reader may see ('' otherwise: such a reference goes). The name that
+   * stands right before a reference becomes the link. Paths into the research folder, with the
+   * label before them ("— Faksimile: `scratchpad/…`"), say nothing to a reader and go; so do
+   * the bare references to sources, which the page shows as the sources themselves.
+   */
+  function richText(text, labelOf) {
+    const sources = [];
+    const clean = String(text || '').replace(/@@/g, '@')
+      .replace(/\s*—\s*[^:`—\n]{1,30}:\s*`[^`\n]*\/[^`\n]*`/g, '')
+      .replace(/\s*`[^`\n]*\/[^`\n]*`/g, '')
+      .replace(/`([^`\n]*)`/g, '$1')
+      .replace(/\s*\(@(S\d+)@\)|\s*@(S\d+)@/g, (_, a, b) => { if (!sources.includes(a || b)) sources.push(a || b); return ''; });
+    const parts = [];
+    const say = t => { if (!t) return; const last = parts[parts.length - 1]; if (last && !last.person) last.text += t; else parts.push({ text: t }); };
+    let at = 0;
+    for (const m of clean.matchAll(/@([A-Za-z0-9_]+)@/g)) {
+      let before = clean.slice(at, m.index);
+      at = m.index + m[0].length;
+      const label = labelOf(m[1]) || '';
+      if (label && before.trimEnd().endsWith(label)) before = before.slice(0, before.trimEnd().length - label.length);
+      say(before);
+      if (label) parts.push({ person: m[1], text: label });
+    }
+    say(clean.slice(at));
+    return { parts, sources };
+  }
+
+  // A note that opens with a word in capitals and a colon ("ERINNERUNG (…): …", "ÜBERHOLT am …: …")
+  // carries that opening as its heading: the research marks what kind of note it is this way.
+  function noteHead(text) {
+    const m = String(text || '').match(/^(\p{Lu}{4,}[^:\n]{0,70}):\s+([\s\S]+)$/u);
+    return m ? { head: m[1], body: m[2] } : { head: '', body: String(text || '') };
+  }
+
+  /**
+   * The sources of a person's record, the best first and otherwise in the order the record
+   * names them: each with its best QUAY and where it is cited (`at`: '' at the person as
+   * such, else the name of the event; `page`). The marriages are part of the record.
+   */
+  function evidence(person, families) {
+    const cited = [...(person.cited || [])];
+    for (const fid of person.fams || []) {
+      for (const ev of families.get(fid)?.events || []) {
+        for (const s of ev.sources || []) cited.push({ source: s.source, quay: s.quay ?? -1, page: s.page || '', at: ev.label });
+      }
+    }
+    const found = new Map();
+    for (const c of cited) {
+      if (!found.has(c.source)) found.set(c.source, { source: c.source, quay: -1, uses: [] });
+      const entry = found.get(c.source), use = { at: c.at || '', page: c.page || '', quay: c.quay ?? -1 };
+      entry.quay = Math.max(entry.quay, use.quay);
+      if (!entry.uses.some(u => u.at === use.at && u.page === use.page && u.quay === use.quay)) entry.uses.push(use);
+    }
+    return [...found.values()].sort((a, b) => b.quay - a.quay);
+  }
+
   return {
+    chainOf, richText, noteHead, evidence,
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
     once, detailed, addDetails,
     confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,

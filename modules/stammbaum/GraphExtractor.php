@@ -15,6 +15,7 @@ use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
 use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Source;
 use Fisharebest\Webtrees\Services\UserService;
 use Fisharebest\Webtrees\Tree;
 use Illuminate\Support\Collection;
@@ -46,11 +47,14 @@ final class GraphExtractor
     /** @var array<string,string> source xref => title */
     private array $sources = [];
 
+    /** @var array<string,list<string>> source xref => the media at the source itself (its facsimiles) */
+    private array $sourceMedia = [];
+
     /** @var array<string,array<string,mixed>> media xref => files, only those something points at */
     private array $media = [];
 
     /** Level-1 tags that are not events: they are shown elsewhere or not at all. */
-    private const NOT_EVENTS = ['NAME', 'SEX', 'FAMC', 'FAMS', 'SOUR', 'NOTE', 'OBJE', 'CHAN', 'RESN', 'FILE'];
+    private const NOT_EVENTS = ['NAME', 'SEX', 'FAMC', 'FAMS', 'SOUR', 'NOTE', 'OBJE', 'CHAN', 'RESN', 'FILE', 'REFN', 'HUSB', 'WIFE', 'CHIL'];
 
     public function __construct(private readonly Tree $tree)
     {
@@ -85,10 +89,11 @@ final class GraphExtractor
     /**
      * Everything on record about one person, notes included, their events in order of time (it
      * is read as a life story), with the families they are a partner in (their marriages are
-     * part of that story) and the names of the sources and the pictures these name. A person the
-     * member may not see comes as everywhere: name and place in the family, nothing else.
+     * part of that story), the names of the sources these name, the facsimiles that lie at
+     * those sources (`sourceMedia`) and the pictures. A person the member may not see comes as
+     * everywhere: name and place in the family, nothing else.
      *
-     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, media: array<string,mixed>}
+     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, sourceMedia: array<string,list<string>>, media: array<string,mixed>}
      */
     public function details(Individual $individual): array
     {
@@ -97,7 +102,7 @@ final class GraphExtractor
             ? $individual->spouseFamilies()->filter(static fn (Family $f): bool => $f->canShow())->map(fn (Family $f): array => $this->family($f, true, true))->values()->all()
             : [];
 
-        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'media' => $this->media];
+        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'sourceMedia' => $this->sourceMedia, 'media' => $this->media];
     }
 
     /**
@@ -447,7 +452,9 @@ final class GraphExtractor
             // the person's own picture, small ('' without one): for the view "Zeit"
             'pic'     => '',
             'occupation' => '',
-            ...($notes ? ['notes' => []] : []),
+            // `notes`: what was written at the person; `chains`: the chains of evidence that name them
+            // (shared notes of the research, each with its number); `cited`: every citation in the record
+            ...($notes ? ['notes' => [], 'chains' => [], 'cited' => []] : []),
             ...($events ? ['events' => [], 'media' => []] : []),
             'citations'  => [],
             // the best citation anywhere in the record (-1: none), see below
@@ -488,7 +495,7 @@ final class GraphExtractor
             if ($source === null || !$source->canShow()) {
                 continue;
             }
-            $this->sources[$source->xref()] = $this->text($source->fullName());
+            $this->knowSource($source, $notes);
             $quay = $fact->attribute('QUAY');
             $person['citations'][] = [
                 'source' => $source->xref(),
@@ -512,8 +519,47 @@ final class GraphExtractor
 
         foreach ($notes ? $individual->facts(['NOTE']) : [] as $fact) {
             $note = $this->noteText($fact);
-            if ($note !== '') {
-                $person['notes'][] = $note;
+            $refn = $this->noteRefn($fact);
+            // a story has pages of its own, and a paper of the research is about everyone: neither is a note at this person
+            match ($note === '' ? '' : GedcomText::noteKind($refn)) {
+                'chain' => $person['chains'][] = ['key' => $refn, 'text' => $note],
+                'note'  => $person['notes'][] = $note,
+                default => null,
+            };
+            // the sources a chain names, so the page can show their facsimiles beside its links
+            if ($note !== '' && GedcomText::noteKind($refn) === 'chain' && preg_match_all('/@+(S\d+)@+/', $note, $named) > 0) {
+                foreach (array_unique($named[1]) as $xref) {
+                    $source = Registry::sourceFactory()->make($xref, $this->tree);
+                    if ($source !== null && $source->canShow()) {
+                        $this->knowSource($source, true);
+                    }
+                }
+            }
+        }
+
+        // every citation in the record, with where it stands: the name, an event, the link to the parents
+        foreach ($notes ? $individual->facts() : [] as $fact) {
+            $tag = $this->plainTag($fact);
+            if ($tag === 'SOUR') {
+                $source = $fact->target();
+                if ($source instanceof Source && $source->canShow()) {
+                    $quay = $fact->attribute('QUAY');
+                    $person['cited'][] = ['source' => $source->xref(), 'quay' => $quay === '' ? -1 : (int) $quay, 'page' => trim($fact->attribute('PAGE')), 'at' => ''];
+                }
+                continue;
+            }
+            foreach (GedcomText::citations($fact->gedcom()) as $citation) {
+                $source = Registry::sourceFactory()->make($citation['source'], $this->tree);
+                if ($source !== null && $source->canShow()) {
+                    $this->knowSource($source, true);
+                    $type = $fact->attribute('TYPE');
+                    $person['cited'][] = $citation + ['at' => match (true) {
+                        $tag === 'FAMC' => I18N::translate('Parents'),
+                        $tag === 'FAMS' => I18N::translate('Partners'),
+                        $type !== ''    => $this->text($type),
+                        default         => $this->text($fact->label()),
+                    }];
+                }
             }
         }
 
@@ -624,6 +670,10 @@ final class GraphExtractor
             'label'   => $type !== '' ? $this->text($type) : $this->text($fact->label()),
             'date'    => $fact->date()->isOK() ? $this->text($fact->date()->display()) : '',
             'year'    => $fact->date()->isOK() ? $fact->date()->gregorianYear() : null,
+            // the first year the date can mean (`year` is the middle of a span), and whether the date
+            // says more than a day, a month or a year: "about", "before", "from … to …"
+            'from'    => $fact->date()->isOK() ? (new GregorianCalendar())->jdToYmd($fact->date()->minimumJulianDay())[0] : null,
+            'vague'   => $fact->date()->isOK() && $fact->date()->qual1 !== '',
             'place'   => $fact->place()->gedcomName(),
             'value'   => preg_match('/^@.+@$/', $value) === 1 ? '' : $this->text($value),
             ...($notes ? ['notes' => []] : []),
@@ -647,8 +697,8 @@ final class GraphExtractor
                 } elseif ($tag === 'SOUR' && preg_match('/^@(.+)@$/', $rest, $s) === 1) {
                     $source = Registry::sourceFactory()->make($s[1], $this->tree);
                     if ($source !== null && $source->canShow()) {
-                        $this->sources[$source->xref()] = $this->text($source->fullName());
-                        $event['sources'][] = ['source' => $source->xref(), 'quay' => -1];
+                        $this->knowSource($source, $notes);
+                        $event['sources'][] = ['source' => $source->xref(), 'quay' => -1, 'page' => ''];
                         $context = 'sour';
                     }
                 } elseif ($tag === 'OBJE') {
@@ -661,6 +711,8 @@ final class GraphExtractor
                 if ($tag === 'QUAY') {
                     $key = $context === 'note' ? 'notes' : 'sources';
                     $event[$key][array_key_last($event[$key])]['quay'] = (int) $rest;
+                } elseif ($context === 'sour' && $tag === 'PAGE') {
+                    $event['sources'][array_key_last($event['sources'])]['page'] = trim($rest);
                 } elseif ($context === 'note' && ($tag === 'CONT' || $tag === 'CONC')) {
                     $last = array_key_last($event['notes']);
                     $event['notes'][$last]['text'] .= ($tag === 'CONT' ? "\n" : '') . $rest;
@@ -758,6 +810,36 @@ final class GraphExtractor
             ];
         }
         $this->media[$media->xref()] = ['title' => $this->text($media->fullName()), 'url' => $media->url(), 'files' => $files];
+    }
+
+    /**
+     * Registers a source the first time something cites it: its title, and with `$media` the
+     * facsimiles that lie at the source itself.
+     */
+    private function knowSource(Source $source, bool $media): void
+    {
+        $xref = $source->xref();
+        $this->sources[$xref] ??= $this->text($source->fullName());
+        if ($media && !isset($this->sourceMedia[$xref])) {
+            $this->sourceMedia[$xref] = [];
+            foreach ($source->facts(['OBJE']) as $fact) {
+                $file = $this->mediaRef($fact->value());
+                if ($file !== null) {
+                    $this->sourceMedia[$xref][] = $file;
+                }
+            }
+        }
+    }
+
+    /** The REFN of a shared note ('' for a note written in place, or one without a REFN). */
+    private function noteRefn(Fact $fact): string
+    {
+        if (preg_match('/^@.+@$/', $fact->value()) !== 1) {
+            return '';
+        }
+        $note = $fact->target();
+
+        return $note !== null && $note->canShow() ? trim($note->facts(['REFN'])->first()?->value() ?? '') : '';
     }
 
     private function noteText(Fact $fact): string

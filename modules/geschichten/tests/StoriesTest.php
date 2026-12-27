@@ -453,5 +453,43 @@ check('text: tables keep their shape', function () use ($clean): void {
         $clean('<table border="1"><thead><tr><th colspan="2" width="x">Jahr</th></tr></thead><tbody><tr><td>1902</td><td>Kauf</td></tr></tbody></table>'));
 });
 
+check('tree: a cleaned text as plain values, for a page that builds its own elements and takes no HTML', function () use ($picture, $word): void {
+    $person = static fn (string $xref): array|null => $xref === 'I21' ? ['href' => 'person:I21', 'text' => 'Paul Becker'] : null;
+    $tale   = static fn (string $key): string|null => $key === 'das-haus' ? 'story:das-haus' : null;
+    $text   = StoryHtml::clean(
+        "<p>Dann kam @I21@ zu <a href=\"G:das-haus\">dem <em>Haus</em></a>, ein <a href=\"L:vollspaenner\">Vollspänner</a>.</p>\n"
+        . '<p><img src="bilder/a.jpg" alt="Das Haus"> <a href="https://example.org" title="Mehr">Netz</a></p><ol start="3"><li>Drei</li></ol>',
+        $picture,
+        $person,
+        $tale,
+        $word,
+    );
+    same([
+        ['tag' => 'p', 'kids' => [
+            'Dann kam ',
+            ['tag' => 'a', 'kids' => ['Paul Becker'], 'person' => 'I21'],
+            ' zu ',
+            ['tag' => 'a', 'kids' => ['dem ', ['tag' => 'em', 'kids' => ['Haus']]], 'story' => 'das-haus'],
+            ', ein ',
+            ['tag' => 'a', 'kids' => ['Vollspänner'], 'href' => '/lexikon#vollspaenner', 'term' => 'vollspaenner'],
+            '.',
+        ]],
+        ['tag' => 'p', 'kids' => [
+            ['tag' => 'img', 'kids' => [], 'src' => '/bild?pfad=bilder/a.jpg', 'alt' => 'Das Haus'],
+            ' ',
+            ['tag' => 'a', 'kids' => ['Netz'], 'href' => 'https://example.org', 'title' => 'Mehr'],
+        ]],
+        ['tag' => 'ol', 'kids' => [['tag' => 'li', 'kids' => ['Drei']]], 'start' => '3'],
+    ], StoryHtml::tree($text));
+    same([], StoryHtml::tree(''));
+});
+
+check('tree: a video is named by its id; what is not prose does not come through', function () use ($picture, $record, $tale, $word): void {
+    $text = StoryHtml::clean('<p><a class="video" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Film</a></p>', $picture, $record, $tale, $word);
+    same([['tag' => 'p', 'kids' => [['tag' => 'a', 'kids' => ['Film'], 'href' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'video' => 'dQw4w9WgXcQ']]]], StoryHtml::tree($text));
+    // the tree is made from a cleaned text; given anything else, it still passes on only the tags of prose
+    same([['tag' => 'p', 'kids' => ['a', 'b']]], StoryHtml::tree('<p onclick="x()">a<script>x()</script><font>b</font><iframe src="https://example.org">c</iframe></p>'));
+});
+
 echo "\n$tests tests, $failed failed\n";
 exit($failed > 0 ? 1 : 0);

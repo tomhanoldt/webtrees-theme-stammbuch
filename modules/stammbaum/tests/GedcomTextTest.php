@@ -53,13 +53,29 @@ check('a tag only matches whole: DATA is not DATE', function (): void {
 
 check('the citations inside a fact, each with its QUAY', function (): void {
     $name = "1 NAME Anna /Muster/\n2 GIVN Anna\n2 SOUR @S1@\n3 PAGE Blatt 4\n3 QUAY 3\n2 NOTE gelesen\n3 QUAY 1\n2 SOUR @S2@\n2 SOUR @S3@\n3 QUAY 0";
-    if (GedcomText::citations($name) !== [['source' => 'S1', 'quay' => 3], ['source' => 'S2', 'quay' => -1], ['source' => 'S3', 'quay' => 0]]) {
+    $expected = [['source' => 'S1', 'quay' => 3, 'page' => 'Blatt 4'], ['source' => 'S2', 'quay' => -1, 'page' => ''], ['source' => 'S3', 'quay' => 0, 'page' => '']];
+    if (GedcomText::citations($name) !== $expected) {
         throw new AssertionError(var_export(GedcomText::citations($name), true));
     }
 });
 
+check('a citation carries the page it names, a long one joined', function (): void {
+    $birth = "1 BIRT\n2 DATE 1 JAN 1900\n2 SOUR @S1@\n3 PAGE Taufregister 1900,\n4 CONC  S. 12 Nr. 3\n3 QUAY 3";
+    same('Taufregister 1900, S. 12 Nr. 3', GedcomText::citations($birth)[0]['page']);
+});
+
+check('what a shared note is, by its REFN: a chain, a story, a paper of the research, or a note', function (): void {
+    same('chain', GedcomText::noteKind('K23'));
+    same('story', GedcomText::noteKind('G:die-muehle'));
+    same('paper', GedcomText::noteKind('METHODIK'));
+    same('paper', GedcomText::noteKind('WIDERSPRUECHE'));
+    same('note', GedcomText::noteKind(''));
+    same('note', GedcomText::noteKind('K'));
+    same('note', GedcomText::noteKind('Kirchenbuch'));
+});
+
 check('a QUAY under a note or deeper down is not a citation\'s, a fact without citations has none', function (): void {
-    if (GedcomText::citations("1 RESI\n2 NOTE unklar\n3 QUAY 3\n2 SOUR @S1@\n3 DATA\n4 QUAY 3") !== [['source' => 'S1', 'quay' => -1]]) {
+    if (GedcomText::citations("1 RESI\n2 NOTE unklar\n3 QUAY 3\n2 SOUR @S1@\n3 DATA\n4 QUAY 3") !== [['source' => 'S1', 'quay' => -1, 'page' => '']]) {
         throw new AssertionError('a QUAY from elsewhere was taken');
     }
     if (GedcomText::citations("1 BIRT\n2 DATE 1 JAN 1900") !== [] || GedcomText::citations("1 SOUR @S1@\n2 QUAY 2") !== []) {
@@ -68,7 +84,7 @@ check('a QUAY under a note or deeper down is not a citation\'s, a fact without c
 });
 
 check('the link to the parents carries its citation', function (): void {
-    if (GedcomText::citations("1 FAMC @F1@\n2 PEDI birth\n2 STAT proven\n2 SOUR @S7@\n3 QUAY 3") !== [['source' => 'S7', 'quay' => 3]]) {
+    if (GedcomText::citations("1 FAMC @F1@\n2 PEDI birth\n2 STAT proven\n2 SOUR @S7@\n3 QUAY 3") !== [['source' => 'S7', 'quay' => 3, 'page' => '']]) {
         throw new AssertionError('the citation of the link is missing');
     }
 });

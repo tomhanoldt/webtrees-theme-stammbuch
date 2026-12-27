@@ -1119,3 +1119,100 @@ test('chartUrl keeps the story in the address while one is shown', () => {
   assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'tree', 'https://x.test/a', 'der-brief'), '/tree/t/stammbaum/I12?ansicht=baum&geschichte=der-brief');
   assert.equal(G.chartUrl('/tree/t/stammbaum/__XREF__', 'I12', 'tree', 'https://x.test/a', ''), '/tree/t/stammbaum/I12?ansicht=baum');
 });
+
+/* ---------- what stands behind a person: chains of evidence, notes, citations ---------- */
+
+const CHAIN = [
+  'K7. Anna Muster ist die Tochter des Müllers Karl Muster aus Lindenau.',
+  'Status: BELEG · Stand: 20.12.2026 · Commit(s): 0a1b2c3, 4d5e6f7',
+  'Personen: Anna Muster @I2@, Karl Muster @I3@',
+  'Glieder:',
+  '1. Taufregister Lindenau 1902, S. 14 Nr. 5 (@S4@) — Faksimile: `scratchpad/urkunden/lindenau/1902-taufe.jpg`',
+  '   Sagt wörtlich: „Anna, Tochter des Müllers Karl Muster“',
+  '2. Heiratseintrag 1925 Nr. 3 (@S5@) — Faksimile: keines',
+  'Verbindung: Vater, Beruf und Ort stimmen in beiden Einträgen überein.',
+  'Verworfen: Eine zweite Anna Muster, geboren 1903 in Rosenau,',
+  'ist die Tochter eines Schmieds.',
+  'Würde kippen, wenn: ein zweiter Müller Karl Muster in Lindenau auftaucht.',
+].join('\n');
+
+test('chainOf: the claim, the status, the people and the sections of a chain of evidence', () => {
+  const c = G.chainOf({ key: 'K7', text: CHAIN });
+  assert.equal(c.key, 'K7');
+  assert.equal(c.claim, 'Anna Muster ist die Tochter des Müllers Karl Muster aus Lindenau.');
+  assert.deepEqual(c.status, { kind: 'proven', more: '' });
+  assert.equal(c.asOf, '20.12.2026');
+  assert.deepEqual(c.people, ['I2', 'I3']);
+  assert.deepEqual(c.sections.map(s => s.label), ['Glieder', 'Verbindung', 'Verworfen', 'Würde kippen, wenn']);
+  assert.equal(c.sections[0].items.length, 2, 'the numbered links, each with the lines that continue it');
+  assert.equal(c.sections[0].items[0], 'Taufregister Lindenau 1902, S. 14 Nr. 5 (@S4@) — Faksimile: `scratchpad/urkunden/lindenau/1902-taufe.jpg`\nSagt wörtlich: „Anna, Tochter des Müllers Karl Muster“');
+  assert.deepEqual(c.sections[1].items, ['Vater, Beruf und Ort stimmen in beiden Einträgen überein.']);
+  assert.deepEqual(c.sections[2].items, ['Eine zweite Anna Muster, geboren 1903 in Rosenau,\nist die Tochter eines Schmieds.'], 'a line without a label goes on with the section');
+});
+
+test('chainOf: the four status words the research tools read, with what is added to them', () => {
+  const status = line => G.chainOf({ key: 'K1', text: `K1. X.\n${line}` }).status;
+  assert.deepEqual(status('Status: INDIZ (stark) · Stand: 1.1.2026'), { kind: 'indication', more: '(stark)' });
+  assert.deepEqual(status('Status: WIDERLEGT'), { kind: 'refuted', more: '' });
+  assert.deepEqual(status('Status: OFFEN · Stand: 1.1.2026'), { kind: 'open', more: '' });
+  assert.deepEqual(status('Status: etwas anderes'), { kind: '', more: 'etwas anderes' });
+  assert.deepEqual(G.chainOf({ key: 'K1', text: 'K1. X.' }).status, { kind: '', more: '' }, 'a chain without the line');
+});
+
+test('chainOf: a text that is no chain is one section of plain lines under its first line', () => {
+  const c = G.chainOf({ key: 'K9', text: 'Nur ein Satz.\nUnd noch einer.' });
+  assert.equal(c.claim, 'Nur ein Satz.');
+  assert.deepEqual(c.sections, [{ label: '', items: ['Und noch einer.'] }]);
+});
+
+test('richText: people become links, sources are collected, paths of the research folder go', () => {
+  const label = id => ({ I2: 'Anna Muster', I3: 'Karl Muster' })[id] || '';
+  const r = G.richText('Taufe (@S4@) — Faksimile: `scratchpad/urkunden/x/1902.jpg`; Kind: Anna Muster @I2@, Vater @I3@ und @I99@.', label);
+  assert.deepEqual(r.sources, ['S4']);
+  assert.deepEqual(r.parts, [
+    { text: 'Taufe; Kind: ' },
+    { person: 'I2', text: 'Anna Muster' },
+    { text: ', Vater ' },
+    { person: 'I3', text: 'Karl Muster' },
+    { text: ' und .' },
+  ], 'the name before a reference becomes the link; a reference to someone unknown goes');
+});
+
+test('richText: a doubled @, a word in backticks, a path without a label', () => {
+  const r = G.richText('Siehe @@S4@@ und `K12`, Bild `scratchpad/a/b.jpg`.', () => '');
+  assert.deepEqual(r.sources, ['S4']);
+  assert.equal(r.parts.map(p => p.text).join(''), 'Siehe und K12, Bild.');
+});
+
+test('noteHead: a note that opens with a word in capitals carries it as its heading', () => {
+  assert.deepEqual(G.noteHead('ERINNERUNG (Georg, 22.12.2026): Der Vater erzählte es so.'), { head: 'ERINNERUNG (Georg, 22.12.2026)', body: 'Der Vater erzählte es so.' });
+  assert.deepEqual(G.noteHead('ÜBERHOLT am 26.12.2026: Sterbeort Lindenau.\nZweite Zeile.'), { head: 'ÜBERHOLT am 26.12.2026', body: 'Sterbeort Lindenau.\nZweite Zeile.' });
+  assert.deepEqual(G.noteHead('NACHTRAG 22.12.2026 [INDIZ]: Ein Foto.'), { head: 'NACHTRAG 22.12.2026 [INDIZ]', body: 'Ein Foto.' });
+  assert.deepEqual(G.noteHead('Sohn von Karl: so die Familie.'), { head: '', body: 'Sohn von Karl: so die Familie.' }, 'an ordinary sentence has none');
+  assert.deepEqual(G.noteHead('WIDERLEGT'), { head: '', body: 'WIDERLEGT' }, 'without a colon nothing is cut');
+});
+
+test('evidence: the sources of a record, the best first and otherwise as the record names them, each with where it is cited', () => {
+  const p = { cited: [
+    { source: 'S3', quay: 2, page: '', at: 'Geburt' },
+    { source: 'S1', quay: 3, page: 'S. 41', at: '' },
+    { source: 'S3', quay: 3, page: 'Brief vom 4.10.', at: 'Tod' },
+    { source: 'S3', quay: 3, page: 'Brief vom 4.10.', at: 'Tod' },
+    { source: 'S2', quay: -1, page: '', at: 'Name' },
+  ], fams: ['F1'] };
+  const families = new Map([['F1', { events: [{ label: 'Heirat', sources: [{ source: 'S1', quay: 3, page: 'Nr. 9' }] }] }]]);
+  assert.deepEqual(G.evidence(p, families), [
+    { source: 'S3', quay: 3, uses: [{ at: 'Geburt', page: '', quay: 2 }, { at: 'Tod', page: 'Brief vom 4.10.', quay: 3 }] },
+    { source: 'S1', quay: 3, uses: [{ at: '', page: 'S. 41', quay: 3 }, { at: 'Heirat', page: 'Nr. 9', quay: 3 }] },
+    { source: 'S2', quay: -1, uses: [{ at: 'Name', page: '', quay: -1 }] },
+  ], 'a citation that stands twice counts once');
+  assert.deepEqual(G.evidence({}, new Map()), []);
+});
+
+test('addDetails: the facsimiles that lie at the sources are kept, person after person', () => {
+  const model = G.buildModel(raw([person('I1'), person('I2')], []));
+  G.addDetails(model, { person: { id: 'I1' }, families: [], sources: { S1: 'Taufregister' }, sourceMedia: { S1: ['M1'] } });
+  G.addDetails(model, { person: { id: 'I2' }, families: [], sources: {}, sourceMedia: [] });
+  G.addDetails(model, { person: { id: 'I2' }, families: [], sources: { S2: 'Brief' }, sourceMedia: { S2: ['M2', 'M3'] } });
+  assert.deepEqual(model.sourceMedia, { S1: ['M1'], S2: ['M2', 'M3'] });
+});
