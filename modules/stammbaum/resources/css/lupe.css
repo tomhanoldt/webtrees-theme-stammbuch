@@ -283,6 +283,14 @@
   padding: 18px 20px 28px; background: var(--lupe-surface); border-right: 1px solid var(--lupe-line);
   scroll-behavior: smooth;
 }
+/* Who this is stays in sight while the card is scrolled. It reaches to the card's edges, so nothing
+   shows beside or above it: what sticks is held inside the card's padding, so it sticks that far above (top). */
+.pd-head { position: sticky; top: -18px; z-index: 2; margin: -18px -20px 0; padding: 18px 20px 10px; background: var(--lupe-surface); }
+/* (it fades with the card, and its line comes softly) */
+.lupe-person > .pd-head { transition: opacity .18s ease, box-shadow .15s ease; }
+.lupe-person.is-scrolled .pd-head { box-shadow: 0 1px 0 var(--lupe-line); }
+.pd-sure { margin-top: 2px; }
+.pd-sure .meter { margin-top: 0; }
 .pd-who { display: flex; align-items: flex-start; gap: 14px; }
 .pd-who > div { min-width: 0; }
 .pd-pic { flex: none; width: 64px; height: 64px; border-radius: var(--lupe-radius); object-fit: cover; background: var(--lupe-line); }

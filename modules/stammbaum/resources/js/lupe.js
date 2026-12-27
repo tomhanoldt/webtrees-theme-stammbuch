@@ -1226,6 +1226,7 @@
     if (tales) tales.id = 'pd-stories';
 
     fill(personEl,
+      // who this is stays in sight while the card is scrolled (it is the card's own child: what sticks, sticks within its parent)
       h('header', { class: 'pd-head' },
         h('div', { class: 'pd-who' },
           p.pic ? h('img', { class: 'pd-pic', src: p.pic, alt: '' }) : null,
@@ -1233,7 +1234,8 @@
             h('h2', {}, p.label),
             p.aka && p.aka.length ? h('p', { class: 'aka' }, t('also: %s', p.aka.join(' · '))) : null,
             h('p', { class: 'sub' }, [G.lifespan(p), p.occupation].filter(Boolean).join(' · ')))),
-        relationEl(focus),
+        relationEl(focus)),
+      h('div', { class: 'pd-sure' },
         ...meter(c),
         ways.length ? h('div', { class: 'pd-ways' }, ...ways) : null,
         // (two quiet links in one line: a filled button here drew the eye at every person)
@@ -1251,6 +1253,9 @@
     if (waiting && !failed.has(focus)) fetchDetails(focus);
     followSheet(stay);
   }
+
+  // (the head that stays in sight gets a line under it once something has scrolled beneath)
+  personEl.addEventListener('scroll', () => personEl.classList.toggle('is-scrolled', personEl.scrollTop > 2), { passive: true });
 
   // Open the card at the person's stories (a click on a story marker).
   function openStories() {
