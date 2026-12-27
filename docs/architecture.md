@@ -168,7 +168,14 @@ traveller stays in their year), and a mouse resting on a card brings it to the f
 the popover of the map beside it; a story's card leads to the story; someone chosen in the list
 is walked to. `time.js` (no DOM, `tests/time.test.js`) has the arithmetic (`project()`,
 `sides()`, `entries()`, `layout()`, `place()`, `band()`, `marks()`, `steps()`), `zeit.js` draws
-it as plain elements moved by transforms, only what is in sight; `lupe.js` tells it who is on
+it as plain elements moved by transforms, only what is in sight. The way is cut where nothing
+stands for a long time (`warp()`): one far thing, a picture of a time that begins centuries
+before anyone of the family, would otherwise make the traveller walk through hundreds of empty
+years. A stretch of more than 40 years without anything is walked in a few steps, with ten
+years of ground left on each side; the cut shows as a gap in the way and says which years it
+leaves out. So the traveller stands at a place on the way, not in a year: what is drawn and
+walked is measured in places, what is said in words (the year above, the marks, the line under
+the picture) is a year. `lupe.js` tells it who is on
 the map and what is chosen (`update()`) and hears whom someone picked, pointed at or made the
 anchor. The server adds what it needs to what it sent already: a story's kind and picture and the epochs (`GeschichtenModule::forTree()`), and a
 person's own picture where the tree gives them one (`pic`, asked for only when the record has

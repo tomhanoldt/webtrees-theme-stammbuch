@@ -191,7 +191,7 @@ test('marks: the years on the way, every tenth nearby and only the round ones fa
 });
 
 test('steps: the single years just ahead, as on a ruler', () => {
-  const steps = T.steps(1955.5);
+  const steps = T.steps(1955.5).map(s => s.year);
   assert.ok(steps.includes(1955) && steps.includes(1949));
   assert.ok(!steps.includes(1956), 'passed');
   assert.ok(!steps.includes(1950) && !steps.includes(1940), 'the round years are marked already');
@@ -209,4 +209,57 @@ test('eras: the times the traveller is in right now', () => {
 test('year: the year the traveller stands in, as a whole number', () => {
   assert.equal(T.yearOf(1926.4), 1926);
   assert.equal(T.yearOf(1926.6), 1927);
+});
+
+/* ---------- where the way is cut: long stretches in which nothing stands ---------- */
+
+const at = years => years.map(year => ({ year }));
+
+test('warp: a way on which things stand close enough is not cut, and a place on it is its year', () => {
+  const w = T.warp(at([2000, 1980, 1950, 1915]));
+  assert.deepEqual(w.cuts, []);
+  assert.equal(w.way(1950), 1950);
+  assert.equal(w.year(1950), 1950);
+  assert.deepEqual(T.warp([]).cuts, []);
+});
+
+test('warp: a long stretch in which nothing stands is cut, with some ground left on both sides of it', () => {
+  // between 1700 and 1328 nothing stands: the way goes on for a while after 1700, is cut, and resumes a while before 1328
+  const w = T.warp(at([1760, 1730, 1700, 1328]));
+  assert.deepEqual(w.cuts, [{ from: 1328 + T.EDGE, to: 1700 - T.EDGE }]);
+  assert.equal(w.way(1760), 1760, 'nearer than the cut: as before');
+  assert.equal(w.way(1700), 1700);
+  assert.equal(w.way(1690), 1690, 'the way goes on to where it is cut');
+  near(w.way(1338), 1690 - T.CUT, 'the cut is walked in a few steps');
+  near(w.way(1328), 1690 - T.CUT - 10, 'beyond it the years have their length again');
+  near(w.way(1514), 1690 - T.CUT / 2, 'half way through the cut');
+});
+
+test('warp: every place on the way is a year again, and a year further back is never nearer', () => {
+  const w = T.warp(at([2000, 1900, 1700, 1328, 1200, 900]));
+  assert.equal(w.cuts.length, 5, 'every stretch between two of them is too long');
+  for (const year of [2000, 1850, 1700, 1695, 1600, 1500, 1340, 1328, 1260, 1200, 1000, 900]) near(w.year(w.way(year)), year, `year ${year}`);
+  let last = Infinity;
+  for (let year = 2000; year >= 900; year -= 7) { const place = w.way(year); assert.ok(place < last, `year ${year}`); last = place; }
+});
+
+test('warp: a stretch only a little too long is not worth a cut', () => {
+  assert.deepEqual(T.warp(at([1900, 1900 - T.LONG])).cuts, [], 'exactly as long as a stretch may be');
+  assert.equal(T.warp(at([1900, 1900 - T.LONG - 1])).cuts.length, 1);
+});
+
+test('marks and steps: the years are those of the calendar, placed where the way has them, and none in a cut', () => {
+  const w = T.warp(at([1730, 1700, 1328]));
+  const camera = w.way(1705);
+  const marks = T.marks(camera, w);
+  assert.deepEqual(marks.slice(0, 2), [{ year: 1700, at: 1700, century: true }, { year: 1690, at: 1690, century: false }], 'up to the cut');
+  assert.ok(marks.every(m => m.year >= 1690 || m.year <= 1338), 'no year inside the cut');
+  assert.ok(marks.some(m => m.year === 1330), 'the years beyond the cut are in sight sooner than their distance says');
+  near(marks.find(m => m.year === 1330).at, w.way(1330));
+  const single = T.steps(w.way(1692.5), w).map(s => s.year);
+  assert.deepEqual(single.filter(year => year > 1338), [1692, 1691], 'the single years stop where the way is cut');
+  assert.ok(single.includes(1337) && single.every(year => year >= 1690 || year <= 1338), 'and go on beyond it, where the next things stand in sight');
+  // without cuts: as before
+  assert.deepEqual(T.marks(1985).slice(0, 2), [{ year: 1980, at: 1980, century: false }, { year: 1970, at: 1970, century: false }]);
+  assert.deepEqual(T.steps(1983.5).map(s => s.year).slice(0, 3), [1983, 1982, 1981]);
 });

@@ -67,8 +67,12 @@
     let found = [];            // what stands along the way, the newest first
     let placed = [];           // the same, each with its lane
     let journey = null;
-    let camera = 0;            // the year the traveller stands in
-    let goal = 0;              // the year the traveller walks to
+    // Where the way is cut (time.js, warp()): long stretches in which nothing stands are walked
+    // in a few steps. So the traveller stands at a place on the way, not in a year: `W` turns the
+    // one into the other. What is drawn and walked is measured in places, what is said is a year.
+    let W = C.warp([]);
+    let camera = 0;            // the place on the way the traveller stands at
+    let goal = 0;              // the place the traveller walks to
     let size = { w: 1, h: 1 };
     let room = null;           // the room of the picture (time.js, layout())
     let raf = 0;
@@ -145,7 +149,7 @@
 
       const inSight = new Set();
       for (const entry of placed) {
-        const view = C.project(entry.year, camera);
+        const view = C.project(W.way(entry.year), camera);
         if (!view) continue;
         inSight.add(entry.key);
         let node = cards.get(entry.key);
@@ -168,13 +172,15 @@
       if (pointed && !inSight.has(pointed)) pointed = null;
 
       // the years across the way, the single ones just ahead, and where a time begins for someone walking back
-      const wanted = new Map(C.marks(camera).map(m => [String(m.year), { year: m.year, label: number.format(m.year), cls: m.century ? ' zt-line-century' : '', from: 0.2 }]));
-      for (const year of C.steps(camera)) wanted.set(String(year), { year, cls: ' zt-tick' });
-      for (const era of state.epochs || []) wanted.set(`e:${era.name}`, { year: era.bis, label: `${era.name} ${era.von}–${era.bis}`, cls: ' zt-line-era', from: 0.45 });
+      const wanted = new Map(C.marks(camera, W).map(m => [String(m.year), { at: m.at, label: number.format(m.year), cls: m.century ? ' zt-line-century' : '', from: 0.2 }]));
+      for (const s of C.steps(camera, W)) wanted.set(String(s.year), { at: s.at, cls: ' zt-tick' });
+      for (const era of state.epochs || []) wanted.set(`e:${era.name}`, { at: W.way(era.bis), label: `${era.name} ${era.von}–${era.bis}`, cls: ' zt-line-era', from: 0.45 });
+      // where the way is cut: said at the near edge of the cut, so the leap in the years is no riddle
+      for (const cut of W.cuts) wanted.set(`c:${cut.to}`, { at: W.way(cut.to), label: t('Nothing stands between %s and %s', number.format(cut.from), number.format(cut.to)), cls: ' zt-line-cut', from: 0.3 });
       for (const [key, mark] of wanted) {
-        const view = C.project(mark.year, camera);
+        const view = C.project(mark.at, camera);
         let node = lines.get(key);
-        if (!view || mark.year > camera) { if (node) node.hidden = true; continue; }
+        if (!view || mark.at > camera) { if (node) node.hidden = true; continue; }
         if (!node) { node = h('div', { class: `zt-line${mark.cls}` }, mark.label ? h('span', {}, mark.label) : null); lines.set(key, node); floor.append(node); }
         node.hidden = false;
         // painted on the way: as wide as the way is there, its words as small as the way is far
@@ -187,21 +193,25 @@
       }
       for (const [key, node] of lines) if (!wanted.has(key)) node.hidden = true;
 
-      // the times as stretches of the way
+      // the times as stretches of the way, and over them the cuts: there the way is not there
       const lying = new Set();
-      for (const era of state.epochs || []) {
-        const band = C.band(era.von, era.bis, camera);
+      const stretches = [
+        ...(state.epochs || []).map(era => ({ key: era.name, cls: 'zt-band', from: W.way(era.von), to: W.way(era.bis) })),
+        ...W.cuts.map(cut => ({ key: `cut:${cut.to}`, cls: 'zt-cut', from: W.way(cut.from), to: W.way(cut.to) })),
+      ];
+      for (const stretch of stretches) {
+        const band = C.band(stretch.from, stretch.to, camera);
         if (!band) continue;
-        lying.add(era.name);
-        let node = tints.get(era.name);
-        if (!node) { node = svg('polygon', { class: 'zt-band' }); tints.set(era.name, node); bands.append(node); }
+        lying.add(stretch.key);
+        let node = tints.get(stretch.key);
+        if (!node) { node = svg('polygon', { class: stretch.cls }); tints.set(stretch.key, node); bands.append(node); }
         const far = room.path / 2 * room.across(band.far), near = room.path / 2 * room.across(band.near);
         node.setAttribute('points', `${vx - far},${down(band.far)} ${vx + far},${down(band.far)} ${vx + near},${down(band.near)} ${vx - near},${down(band.near)}`);
         node.removeAttribute('display');
       }
       for (const [name, node] of tints) if (!lying.has(name)) node.setAttribute('display', 'none');
 
-      const year = C.yearOf(camera);
+      const year = C.yearOf(W.year(camera));
       yearEl.textContent = number.format(year);
       const eras = C.erasAt(state.epochs, year).map(e => e.name);
       erasEl.textContent = eras.join(' · ');
@@ -223,9 +233,11 @@
     /** Walk to a year (the traveller stops a few years before it, so that it stands in front). */
     function goTo(year) {
       if (!journey) return;
-      goal = C.step(year, 0, journey);
+      goal = C.step(W.way(year), 0, journey);
       wake();
     }
+    /** Walk to an end of the journey. */
+    const walkTo = place => { if (journey) { goal = C.step(place, 0, journey); wake(); } };
     const stepBy = years => { if (journey) { goal = C.step(goal, years, journey); wake(); } };
 
     /* ---------- what lupe.js says ---------- */
@@ -243,7 +255,10 @@
         const all = C.entries(next.model, ids, stories, next.anchor);
         found = all.entries;
         placed = [];
-        journey = C.range(found);
+        // (the traveller stays in the year they stand in, wherever the new way has it)
+        const standsIn = W.year(camera);
+        W = C.warp(found);
+        journey = C.range(found, W);
         for (const node of cards.values()) node.remove();
         cards.clear();
         pointed = null;
@@ -251,12 +266,13 @@
         noteEl.hidden = all.undated === 0;
         noteEl.textContent = all.undated === 1 ? t('One entry has no year and is not on the way.') : t('%s entries have no year and are not on the way.', all.undated);
         if (journey) {
-          scrub.min = String(Math.ceil(journey.end));
-          scrub.max = String(Math.floor(journey.start));
+          // the line under the picture counts years, as the calendar has them
+          scrub.min = String(Math.ceil(W.year(journey.end)));
+          scrub.max = String(Math.floor(W.year(journey.start)));
           oldestEl.textContent = number.format(journey.oldest);
           newestEl.textContent = number.format(journey.newest);
           // the first map: the journey starts in front; another one (a new anchor, more people): the traveller stays where they are
-          camera = goal = seen.net === undefined ? journey.start : C.step(camera, 0, journey);
+          camera = goal = seen.net === undefined ? journey.start : C.step(W.way(standsIn), 0, journey);
         }
       }
       // someone was chosen elsewhere (the list, the search): walk to them
@@ -345,8 +361,8 @@
       if (e.target === scrub || e.altKey || e.ctrlKey || e.metaKey) return false;
       const years = { ArrowUp: -2, ArrowLeft: -2, ArrowDown: 2, ArrowRight: 2, PageUp: -10, PageDown: 10 }[e.key];
       if (years) stepBy(years);
-      else if (e.key === 'Home' && journey) goTo(journey.start);
-      else if (e.key === 'End' && journey) goTo(journey.end);
+      else if (e.key === 'Home' && journey) walkTo(journey.start);
+      else if (e.key === 'End' && journey) walkTo(journey.end);
       else return false;
       e.preventDefault();
       return true;
