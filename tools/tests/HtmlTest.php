@@ -158,11 +158,21 @@ check('a dash that set apart what is taken out goes with it', function (): void 
     same('<p>a — b</p>', frozen('<p>a — b<i class="x"></i></p>', ['.x']));
 });
 
-check('the script that sets up the editor goes; another script that names the instance is an error', function (): void {
+check('the script that sets up the editor goes; any other code is left alone', function (): void {
     same('<p>x</p>', frozen('<p>x</p><script>const CKEDITOR_BASEPATH = "http:\/\/export.invalid\/public\/ckeditor\/";</script>'));
     same('<script>console.log(1)</script>', frozen('<script>console.log(1)</script>'));
+});
+
+check('code written into the page: the addresses in its texts are turned where they stand', function (): void {
+    // as JSON inside the code writes them, as they are, and inside a piece of HTML in a text
+    $code = 'const c = {"url":"http:\/\/export.invalid\/tree\/familie\/individual\/I5\/Clara-Frank","gone":"http:\/\/export.invalid\/tree\/familie\/family\/F2\/x",'
+        . '"html":"<a href=\"http:\/\/export.invalid\/tree\/familie\/media-thumbnail?xref=M4\u0026w=100\">x<\/a>"}; go("' . TREE . '/personen#statistik");';
+    same(
+        '<script>const c = {"url":"person-I5.html","gone":"#","html":"<a href=\"..\/bilder\/M4-db70b933.klein.webp\">x<\/a>"}; go("personen.html#statistik");</script>',
+        frozen('<script>' . $code . '</script>'),
+    );
     try {
-        frozen('<script>fetch("http:\/\/export.invalid\/tree\/familie\/x")</script>');
+        frozen('<script>fetch("http:\/\/export.invalid\/tree\/familie\/new-thing")</script>');
         throw new AssertionError('accepted');
     } catch (UnknownAddress) {
     }

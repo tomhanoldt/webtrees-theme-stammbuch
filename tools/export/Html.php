@@ -11,6 +11,7 @@ use stdClass;
 
 use function array_map;
 use function explode;
+use function html_entity_decode;
 use function implode;
 use function in_array;
 use function is_array;
@@ -22,6 +23,7 @@ use function preg_match;
 use function preg_quote;
 use function preg_replace_callback;
 use function preg_split;
+use function str_replace;
 use function str_contains;
 use function strtolower;
 use function substr;
@@ -206,8 +208,39 @@ final class Html
         } elseif (str_contains($text, self::EDITOR_SETUP)) {
             $script->remove();
         } elseif ($this->names($text)) {
-            throw new UnknownAddress('a script written into the page names the instance: ' . trim(substr($text, 0, 200)));
+            $script->textContent = $this->code($text);
         }
+    }
+
+    /**
+     * Code written into the page (webtrees' map of a person's places sets itself up this way):
+     * the addresses stand in its texts, as they are or with their slashes escaped, and are
+     * turned where they stand. One the export has nothing for becomes `#`, which leads nowhere.
+     */
+    private function code(string $code): string
+    {
+        $base = $this->addresses->base();
+        $turn = function (string $address, bool $escaped): string {
+            $plain = $escaped ? (string) json_decode('"' . $address . '"') : $address;
+            if ($plain === '' || !$this->addresses->ours($plain)) {
+                throw new UnknownAddress('in a script written into the page: ' . $address);
+            }
+            $path = $this->addresses->path(html_entity_decode($plain)) ?? '#';
+
+            return $escaped ? substr((string) json_encode($path, JSON_HEX_AMP | JSON_HEX_TAG), 1, -1) : $path;
+        };
+        // (as JSON writes it: slashes escaped, and some signs as \u0026)
+        $code = (string) preg_replace_callback(
+            '~' . str_replace('/', '\\\\/', preg_quote($base, '~')) . '(?:[^"\'\s<>\\\\]|\\\\/|\\\\u[0-9a-fA-F]{4})*~',
+            static fn (array $m): string => $turn($m[0], true),
+            $code,
+        );
+        $code = (string) preg_replace_callback('~' . preg_quote($base, '~') . '[^"\'\s<>\\\\]*~', static fn (array $m): string => $turn($m[0], false), $code);
+        if ($this->names($code)) {
+            throw new UnknownAddress('a script written into the page still names the instance');
+        }
+
+        return $code;
     }
 
     /** The data of a page, with every address in it turned; objects stay objects and lists stay lists. */
