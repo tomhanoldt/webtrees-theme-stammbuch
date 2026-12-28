@@ -51,6 +51,13 @@ check('of a list of ids, those inside stay, in their order', function (): void {
     same([], Export::within(['X1']));
 });
 
+check('a text that names a record outside by its id says so in its place; every other id stays', function (): void {
+    same('Brother of Hans (someone else, baptised 1792), see @I1@ and @S3@.', Export::prose('Brother of Hans (@X1@, baptised 1792), see @I1@ and @S3@.', 'someone else'));
+    same('someone else and someone else', Export::prose('@X1@ and @FX1@', 'someone else'));
+    same('mail@example.org, X1, @X12@', Export::prose('mail@example.org, X1, @X12@', 'someone else'));
+    same('', Export::prose('', 'someone else'));
+});
+
 check('an export that leaves out nobody is still an export', function (): void {
     Export::leavingOut([]);
     same(true, Export::on());

@@ -9,6 +9,7 @@ use function array_filter;
 use function array_keys;
 use function array_map;
 use function array_values;
+use function preg_replace_callback;
 
 /**
  * What the modules know about a static export being made (tools/export.php,
@@ -54,6 +55,19 @@ final class Export
     public static function outside(string $xref): bool
     {
         return isset(self::$outside[$xref]);
+    }
+
+    /**
+     * A text someone wrote (a note, what a task says), in which the research names records by
+     * their id (`@I12@`): where it names one that is outside, `$instead` stands in its place.
+     */
+    public static function prose(string $text, string $instead): string
+    {
+        return self::$outside === null || self::$outside === [] ? $text : (string) preg_replace_callback(
+            '/@([A-Za-z0-9_.-]+)@/',
+            static fn (array $m): string => self::outside($m[1]) ? $instead : $m[0],
+            $text,
+        );
     }
 
     /**

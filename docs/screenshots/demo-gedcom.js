@@ -39,7 +39,7 @@ for (const p of data.people) {
   if (task) out.push(`1 _TODO ${task[0]}`, `2 _CAT ${task[1]}`, `2 _PRTY ${task[2]}`, `2 STAT open`, `2 NOTE ${task[3]}`);
   if (strangers && p.id === 'I4') {
     out.push('1 ASSO @X1@', '2 RELA Pate',
-      '1 _TODO Nach dem alten Fotoalbum fragen', '2 _CAT ask', '2 _PRTY 2', '2 STAT open', '2 _WT_USER demo', '2 _FOR @X1@', '2 NOTE Warum: Es soll Bilder der Hochzeit enthalten.');
+      '1 _TODO Nach dem alten Fotoalbum fragen', '2 _CAT ask', '2 _PRTY 2', '2 STAT open', '2 _WT_USER demo', '2 _FOR @X1@', '2 NOTE Warum: Es soll Bilder der Hochzeit enthalten, sagt @X1@ (wie @I1@).');
   }
   if (p.famc) out.push(`1 FAMC @${p.famc}@`);
   for (const f of p.fams) out.push(`1 FAMS @${f}@`);

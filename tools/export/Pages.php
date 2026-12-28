@@ -23,19 +23,23 @@ use function is_dir;
 use function is_file;
 use function json_decode;
 use function json_encode;
+use function max;
 use function mkdir;
 use function preg_match;
 use function preg_match_all;
 use function preg_quote;
+use function preg_replace;
 use function realpath;
 use function str_contains;
 use function str_ends_with;
 use function str_starts_with;
 use function strlen;
+use function substr;
 use function trim;
 
 use const JSON_THROW_ON_ERROR;
 use const LIBXML_NOERROR;
+use const PREG_OFFSET_CAPTURE;
 
 /**
  * Writes the folder of an export: every page as the instance makes it, made into a page that
@@ -44,8 +48,13 @@ use const LIBXML_NOERROR;
  * those pages name, with what these name in turn (fonts, the images of a stylesheet).
  *
  * Whatever it writes it reads once more before it lies in the folder: a file that still names
- * the instance, or the id of a record that is outside the export, is not written and ends the
+ * the instance, or points at a record that is outside the export, is not written and ends the
  * run. That holds on the family's own data too, where no test knows who is outside.
+ *
+ * "Points at" means the id where data or an address holds it: a value that is the id and
+ * nothing else, a part of a file's name or of a query, a reference of the research (`@I12@`).
+ * An id inside a sentence someone wrote ("the same day as Maria (I12)") is that sentence's
+ * words and stays, as a name written out there does.
  */
 final class Pages
 {
@@ -73,7 +82,7 @@ final class Pages
      */
     public function __construct(private readonly string $out, private readonly Addresses $addresses, private readonly Closure $ask, array $outside)
     {
-        $this->leak = $outside === [] ? '' : '/(?<![A-Za-z0-9_])(?:' . implode('|', array_map(static fn (string $id): string => preg_quote($id, '/'), $outside)) . ')(?![A-Za-z0-9_])/';
+        $this->leak = $outside === [] ? '' : '/(?:["=\/@>-]|&quot;)(?:' . implode('|', array_map(static fn (string $id): string => preg_quote($id, '/'), $outside)) . ')(?:["&#@<-]|\.html|\.js)/';
     }
 
     /**
@@ -192,8 +201,9 @@ final class Pages
             if (str_contains($content, Instance::HOST)) {
                 throw new RuntimeException($file . ' still names the instance');
             }
-            if ($this->leak !== '' && !str_starts_with($file, 'assets/') && preg_match($this->leak, $content, $m) === 1) {
-                throw new RuntimeException($file . ' names ' . $m[0] . ', a record that is outside the export');
+            if ($this->leak !== '' && !str_starts_with($file, 'assets/') && preg_match($this->leak, $content, $m, PREG_OFFSET_CAPTURE) === 1) {
+                $around = (string) preg_replace('/\s+/', ' ', substr($content, max(0, $m[0][1] - 90), 180 + strlen($m[0][0])));
+                throw new RuntimeException($file . ' names ' . $m[0][0] . ', a record that is outside the export: … ' . $around . ' …');
             }
         }
         $path = $this->out . '/' . $file;

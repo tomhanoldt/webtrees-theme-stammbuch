@@ -342,7 +342,7 @@ final class GraphExtractor
             'people'   => Export::within($record instanceof Family
                 ? array_values(array_filter([$record->husband()?->xref(), $record->wife()?->xref()]))
                 : [$record->xref()]),
-            'title'    => trim(GedcomText::read($fact->gedcom(), '1 _TODO')),
+            'title'    => $this->prose(trim(GedcomText::read($fact->gedcom(), '1 _TODO'))),
             'cat'      => $fact->attribute('_CAT'),
             'due'      => $date->isOK() ? ['jd' => $date->minimumJulianDay(), 'text' => $this->text($date->display())] : null,
             'priority' => $priority !== '' && ctype_digit($priority) ? (int) $priority : null,
@@ -352,8 +352,8 @@ final class GraphExtractor
             'cdate'    => $this->dateText($fact->attribute('_CDATE')),
             // the day it was finished, to show what was finished last first
             'cjd'      => $fact->attribute('_CDATE') !== '' && (new Date($fact->attribute('_CDATE')))->isOK() ? (new Date($fact->attribute('_CDATE')))->minimumJulianDay() : null,
-            'data'     => trim(GedcomText::read($fact->gedcom(), '2 DATA')),
-            'fail'     => trim(GedcomText::read($fact->gedcom(), '2 _FAIL')),
+            'data'     => $this->prose(trim(GedcomText::read($fact->gedcom(), '2 DATA'))),
+            'fail'     => $this->prose(trim(GedcomText::read($fact->gedcom(), '2 _FAIL'))),
             'cost'     => $fact->attribute('_COST'),
             'way'      => ctype_digit($fact->attribute('_WAY')) ? (int) $fact->attribute('_WAY') : null,
             'note'     => $this->noteRef(trim(GedcomText::read($fact->gedcom(), '2 NOTE'))),
@@ -824,10 +824,10 @@ final class GraphExtractor
         if (preg_match('/^@(.+)@$/', $value, $m) === 1) {
             $note = Registry::noteFactory()->make($m[1], $this->tree);
 
-            return $note !== null && $note->canShow() ? trim($note->getNote()) : '';
+            return $note !== null && $note->canShow() ? $this->prose(trim($note->getNote())) : '';
         }
 
-        return $value;
+        return $this->prose($value);
     }
 
     /** Registers a media record the first time something points at it. */
@@ -924,13 +924,19 @@ final class GraphExtractor
         if (preg_match('/^@.+@$/', $value) === 1) {
             $note = $fact->target();
 
-            return $note !== null && $note->canShow() ? trim($note->getNote()) : '';
+            return $note !== null && $note->canShow() ? $this->prose(trim($note->getNote())) : '';
         }
 
-        return trim($value);
+        return $this->prose(trim($value));
     }
 
     /** webtrees returns names and dates as HTML; the browser wants plain text. */
+    /** A text someone wrote. In a static export, where it names a record outside by its id (`@I12@`), it says so instead. */
+    private function prose(string $text): string
+    {
+        return Export::on() ? Export::prose($text, I18N::translate('someone who is not part of this export')) : $text;
+    }
+
     private function text(string $html): string
     {
         return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));

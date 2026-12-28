@@ -73,6 +73,11 @@ test('nobody outside is anywhere: not by id, not by name, place, occupation or s
   assert.deepEqual(files().filter(f => /uhrmacher|X\d/.test(f)), [], 'nor in the name of a file');
 });
 
+test('a text that names someone outside by their id says so in their place', () => {
+  const task = data(read('seiten/aufgaben.html'), 'au-data').tasks.find(t => t.title === 'Nach dem alten Fotoalbum fragen');
+  assert.equal(task.note, 'Warum: Es soll Bilder der Hochzeit enthalten, sagt jemand, der nicht Teil dieses Exports ist (wie @I1@).');
+});
+
 test('someone with the name of a person outside is still who they were', () => {
   const fritz = tree().people.filter(p => p.label === 'Fritz Becker');
   assert.deepEqual(fritz.map(p => p.id), ['I4', 'I15'], 'the two of the family, not X4');
