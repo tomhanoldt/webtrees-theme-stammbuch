@@ -75,6 +75,18 @@
   }
 
   /**
+   * Where a name stands in the window: its pin where the map's own arithmetic has it (`point`,
+   * from the map's corner `origin`), the name beside it as it is drawn (`pin` and `name`: the
+   * two as the screen has them now). Not simply where the screen has the name: a map moves its
+   * pins there over a moment (webtrees' map of a person's places glides them), and a name
+   * measured on the way would be judged by a place it is only passing.
+   */
+  function boxAt(origin, point, pin, name) {
+    const left = origin.left + point.x + (name.left - pin.left), top = origin.top + point.y + (name.top - pin.top);
+    return { left, top, right: left + (name.right - name.left), bottom: top + (name.bottom - name.top) };
+  }
+
+  /**
    * What builds a map, with the outline put under every map it builds. A map whose outline
    * cannot be drawn is handed on as it was built (`failed(error)` hears of it).
    */
@@ -124,9 +136,11 @@
         n.el ??= n.marker.getElement()?.firstElementChild;
         if (n.el) n.el.hidden = false;
       }
-      const within = map.getContainer().getBoundingClientRect();
+      const frame = map.getContainer(), within = frame.getBoundingClientRect();
+      const origin = { left: within.left + frame.clientLeft, top: within.top + frame.clientTop };
       const boxes = names.map(n => {
-        const b = n.el ? n.el.getBoundingClientRect() : NOWHERE;
+        if (!n.el) return NOWHERE;
+        const b = boxAt(origin, map.latLngToContainerPoint(n.marker.getLatLng()), n.marker.getElement().getBoundingClientRect(), n.el.getBoundingClientRect());
         // (a name outside the map is not seen: it takes no room)
         return b.right < within.left || b.left > within.right || b.bottom < within.top || b.top > within.bottom ? NOWHERE : b;
       });
@@ -187,5 +201,5 @@
     }).catch(() => { /* without the data the map is as it was: pins on an empty field */ });
   }
 
-  return { nameIn, keep, countryAt, wrap, once, draw };
+  return { nameIn, keep, boxAt, countryAt, wrap, once, draw };
 });

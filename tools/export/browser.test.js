@@ -187,6 +187,29 @@ for (const engine of (process.env.ENGINES || 'chromium firefox webkit').split(' 
       await all.close();
     });
 
+    test('a person\'s places on webtrees\' own map, without a connection: the outline under it, and the names keep up while its pins gather and part', async () => {
+      const { page, wrong, close } = await open('seiten/person-I4.html');
+      const map = page.locator('#wt-map');
+      await map.scrollIntoViewIfNeeded();
+      await map.locator('path.fb-outline-land').first().waitFor({ state: 'attached' });
+      // (the made-up places lie in the middle of Germany)
+      const country = map.locator('.fb-outline-name:visible', { hasText: 'Deutschland' });
+      await country.first().waitFor();
+      const names = () => map.locator('.fb-outline-place').count();
+      const before = await names();
+      assert.ok(before > 0, 'a name beside a pin');
+      // out and in again, twice: webtrees gathers pins that lie close into one and lets them go
+      // again, gliding them to their places; a name comes and goes with its pin, none is left
+      // behind or made twice, and where this is stays said
+      for (let round = 0; round < 2; round++) {
+        for (const way of ['out', 'out', 'out', 'in', 'in', 'in']) { await map.locator(`.leaflet-control-zoom-${way}`).click(); await page.waitForTimeout(500); }
+        assert.equal(await country.count(), 1, `round ${round + 1}: the country is said once`);
+      }
+      assert.equal(await names(), before, 'as many names as before');
+      clean(wrong, 'a person with places');
+      await close();
+    });
+
     test('a task: its page is drawn, and it is handed in or asked about by e-mail', async () => {
       const { page, wrong, close } = await open('seiten/aufgaben.html');
       // (somebody has taken it: it is among the tasks of others)

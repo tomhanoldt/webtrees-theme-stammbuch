@@ -31,6 +31,16 @@ test('keep: of names that would lie on one another the earlier one stays', () =>
   assert.deepEqual(O.keep([box(0, 0, 0, 0), box(0, 0)]), [false, true]);
 });
 
+test('boxAt: where a name stands on the map, from the map\'s own arithmetic and not from where the screen has it right now', () => {
+  // the pin's point on the map, and name and pin as the screen has them: mid-way through a move, far from where they belong
+  const pin = { left: 500, top: 300 };
+  const name = { left: 514, top: 292, right: 574, bottom: 308 };
+  assert.deepEqual(O.boxAt({ left: 100, top: 50 }, { x: 40, y: 60 }, pin, name), { left: 154, top: 102, right: 214, bottom: 118 }, 'the name keeps its place beside the pin, the pin is where the map says');
+  // a name that is not drawn has no size, wherever it is
+  const none = O.boxAt({ left: 100, top: 50 }, { x: 40, y: 60 }, pin, { left: 0, top: 0, right: 0, bottom: 0 });
+  assert.equal(none.right - none.left, 0);
+});
+
 test('countryAt: the country a point lies in, for a map so close that the country\'s own name is out of sight', () => {
   const square = (x, y, size) => [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]];
   const land = { features: [
