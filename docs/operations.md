@@ -685,18 +685,25 @@ uploading, suggesting a change. The specification, with what was decided and why
 make export PERSON=I12 OUT=/abs/folder                    # the folder
 make export PERSON=I12 OUT=/abs/folder ZIP=1              # and /abs/folder.zip, to pass on as one file
 make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1   # the zip locked; its password in /abs/folder-passwort.txt
+make export PERSON=I12 OUT=/abs/folder CONTACT=name@example.org   # whom its readers write to
 make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the widths of the pictures (these are the ones without saying)
 ```
 
 - **Who is in it.** Everyone `PERSON` can reach over family links (parents, children, partners,
   and on from each of those), the living in full, as a member of the family sees them. Whoever is
-  not connected to them is nowhere in it: no page, no list, no search, no data, no GEDCOM record.
-  Where a text names such a person by their record (`@I12@`), it says "someone who is not part of
-  this export" instead. The command says how many people are in and how many are left out.
+  not connected to them has no record in it: no page, no list, no search, no data, no GEDCOM
+  record. Where a text someone wrote (a story, a note, what a task says) names such a person by
+  their record (`@I12@`), their name stands there as words, without a link. The command says how
+  many people are in and how many are left out.
 - **What it leaves alone.** The database: nothing is written, no account is made. `OUT` must be
   empty or not there, and it must not be inside a repository: an export is the family's data.
 - **Accounts are not in it.** A task that somebody has taken says that it is taken, not by whom.
   A change that waits to be checked is not shown: an export is the tree as it is accepted.
+- **Whom its readers write to** is said with `CONTACT`: then a task's page offers "Aufgabe abgeben"
+  and "Weitere Informationen", and the foot of every page "Weitere Informationen". Each opens the
+  reader's own mail program with a mail to that address, the task named in it; the page itself
+  sends nothing. The address stands in every page of the export: give one that may be passed on
+  with it. Without `CONTACT` the pages offer no way to write.
 - **Pictures** are reduced for looking at (WebP, upright, without what a camera noted): 1600
   pixels wide at most when they serve as evidence (they hang at a source or under a citation, or
   belong to a story), 1024 otherwise. The originals stay with the instance. A picture that cannot
@@ -716,7 +723,10 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
 
 `make export-test` tries the whole thing on the made-up family in a throwaway instance of its own
 (another compose project and port, a copy of the app in a temporary folder; it never touches this
-folder's `./data`): run it before every commit that touches the export.
+folder's `./data`), and opens the folder in Chromium, Firefox and WebKit as a relative would
+(`tools/export/browser.test.js`): run it before every commit that touches the export or the script
+of a page. The browsers come in one image (`BROWSER_IMAGE` in the Makefile, about 3.5 GB, fetched
+on the first run); the library that drives them is fetched once into a Docker volume of its own.
 
 ## Open points
 
@@ -726,11 +736,8 @@ About the app; what concerns one server is in its `INSTANCE.md`.
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).
 - Static export:
-  - It is tried in Chrome, from a folder and served; not in Safari, in Firefox or on a phone.
-  - No test opens a page in a browser (a decision, `docs/specs/static-export.md`): a script that
-    fails on a page of an export is found only by opening that page. After a change to a page's
-    script, export the made-up family (`tools/export/test-instance.sh <a command that keeps the
-    folder>`) and open the page.
+  - Its test opens it in Chromium, Firefox and WebKit, on the made-up family. Not tried: Safari
+    itself, a phone, and what only a large tree shows (the test's family has 141 people).
   - Without a connection a map is empty. An outline map to fall back on is specified and not built.
   - An export is larger than it has to be: every task's page carries the names of the whole family
     (as on the site), and every person's page the same head, menu and texts. For a tree of 700

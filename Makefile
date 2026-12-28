@@ -5,6 +5,10 @@ DC := docker compose
 
 # Runtime for the JS tests only; nothing from it ends up in the repo or the image.
 NODE_IMAGE ?= node:22-alpine
+# The browsers that open a static export in its test (`make export-test`): Chromium, Firefox and
+# WebKit in one image; the library that drives them has the image's version.
+PLAYWRIGHT_VERSION ?= 1.66.1
+BROWSER_IMAGE ?= mcr.microsoft.com/playwright:v$(PLAYWRIGHT_VERSION)-noble
 # The PHP tests run in the same image as the server (version from .env, as in docker-compose.yml).
 WEBTREES_IMAGE ?= ghcr.io/nathanvaughn/webtrees:$(or $(shell grep '^WEBTREES_VERSION=' .env 2>/dev/null | cut -d= -f2),2.2.6)
 
@@ -197,12 +201,15 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 # name. PASSWORD=1 locks that zip: the password is drawn at random inside the container and written
 # to OUT-passwort.txt, readable by its owner only. It is never printed and never an argument.
 # WIDTH and WIDTH_EVIDENCE: how wide a picture is at most (1024 and 1600 pixels without them).
+# CONTACT=<an e-mail address>: whom a reader of the export writes to. A task's page then offers to
+# hand the task in and to ask about it, and the foot of every page to ask: each opens the reader's
+# own mail program. Without it the pages offer no way to write.
 #
 # The stream is unpacked beside OUT first (OUT.part) and moved into place when it is whole, so a run
 # that fails leaves no half export where one is looked for.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
-	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
+	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [CONTACT=<an e-mail address>] [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
 	@# (an export is a family's data: it does not go where a commit could pick it up, ignored folder or not)
@@ -218,7 +225,7 @@ export: ## The app for one person as a folder that opens without a server: make 
 	@mkdir -p "$(OUT).part"
 	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" \
 			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
-			$(if $(ZIP),"--zip=$(notdir $(OUT))") $(if $(PASSWORD),--password) \
+			$(if $(ZIP),"--zip=$(notdir $(OUT))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
 		| tar -x -C "$(OUT).part" \
 		|| { find "$(OUT).part" -depth -delete; exit 1; }
 	@{ [ ! -d "$(OUT)" ] || rmdir "$(OUT)"; } && mv "$(OUT).part/folder" "$(OUT)"
@@ -231,13 +238,15 @@ export: ## The app for one person as a folder that opens without a server: make 
 # The static export tried as a whole (docs/specs/static-export.md): the made-up family, with people
 # that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:
 # a copy of the app in a temporary folder, its own compose project and port, never this folder's ./data),
-# exported and checked (tools/export/test.sh): what the folder holds, that the zip opens with its
-# password only and the password is not said, and that the database is to the last row what it was
-# before. Not part of `make test`: it starts an instance and takes a minute or two. Run it before
-# every commit that touches the export.
+# exported and checked (tools/export/test.sh): what the folder holds, that its pages work when they
+# are opened from it in Chromium, Firefox and WebKit, that the zip opens with its password only and
+# the password is not said, and that the database is to the last row what it was before. Not part
+# of `make test`: it starts an instance and browsers and takes a few minutes. Run it before every
+# commit that touches the export or a script of a page.
 .PHONY: export-test
 export-test: ## Export the made-up family from a throwaway instance and check the folder (docs/specs/static-export.md)
-	@NODE_IMAGE=$(NODE_IMAGE) WEBTREES_IMAGE=$(WEBTREES_IMAGE) tools/export/test-instance.sh tools/export/test.sh
+	@NODE_IMAGE=$(NODE_IMAGE) WEBTREES_IMAGE=$(WEBTREES_IMAGE) BROWSER_IMAGE=$(BROWSER_IMAGE) PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) \
+		tools/export/test-instance.sh tools/export/test.sh
 
 ##@ Inspect
 

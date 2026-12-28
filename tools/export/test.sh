@@ -5,6 +5,9 @@
 #
 #   - the database is to the last row what it was before;
 #   - the folder holds what it should and nothing else (check.js, without a browser);
+#   - its pages work when they are opened from the folder, in Chromium, Firefox and WebKit
+#     (browser.test.js; the browsers come in one image, the library that drives them is fetched
+#     once into a volume of its own and kept there);
 #   - the zip holds the same files, opens with the password from its file and not without it;
 #   - the password is nowhere in what the export said.
 set -euo pipefail
@@ -13,11 +16,16 @@ OUT=$EXPORT_TEST_OUT
 LOG=$(dirname "$OUT")/export.log
 
 before=$(sqlite3 data/webtrees.sqlite .dump | shasum)
-make --no-print-directory export PERSON=I4 OUT="$OUT" ZIP=1 PASSWORD=1 > "$LOG" 2>&1 || { cat "$LOG" >&2; exit 1; }
+make --no-print-directory export PERSON=I4 OUT="$OUT" ZIP=1 PASSWORD=1 CONTACT=kontakt@example.org > "$LOG" 2>&1 || { cat "$LOG" >&2; exit 1; }
 cat "$LOG"
 [ "$(sqlite3 data/webtrees.sqlite .dump | shasum)" = "$before" ] || { echo "export-test: the export changed the database" >&2; exit 1; }
 
 docker run --rm -v "$OUT:/export:ro" -v "$PWD/tools/export:/t:ro" "$NODE_IMAGE" node --test /t/check.js
+
+docker run --rm -v "stammbuch-export-test-playwright-$PLAYWRIGHT_VERSION:/pw" -v "$OUT:/export:ro" -v "$PWD/tools/export:/t:ro" \
+  -e NODE_PATH=/pw/node_modules -e PLAYWRIGHT_VERSION="$PLAYWRIGHT_VERSION" "$BROWSER_IMAGE" sh -c '
+    [ -d /pw/node_modules/playwright-core ] || (cd /pw && npm install --silent --no-audit --no-fund "playwright-core@$PLAYWRIGHT_VERSION") || exit 1
+    node --test --test-concurrency=1 /t/browser.test.js'
 
 [ -f "$OUT.zip" ] && [ -f "$OUT-passwort.txt" ] || { echo "export-test: the zip or its password file is missing" >&2; exit 1; }
 [ "$(stat -f %Lp "$OUT-passwort.txt" 2>/dev/null || stat -c %a "$OUT-passwort.txt")" = "600" ] || { echo "export-test: the password file can be read by others" >&2; exit 1; }

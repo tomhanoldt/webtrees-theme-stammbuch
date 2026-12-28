@@ -941,7 +941,7 @@ final class GraphExtractor
     }
 
     /** webtrees returns names and dates as HTML; the browser wants plain text. */
-    /** A text someone wrote. In a static export, where it names a record outside by its id (`@I12@`), it says so instead. */
+    /** A text someone wrote. In a static export, where it names someone outside by their record (`@I12@`), their name stands there as words. */
     private function prose(string $text): string
     {
         return Export::on() ? Export::prose($text, I18N::translate('someone who is not part of this export')) : $text;

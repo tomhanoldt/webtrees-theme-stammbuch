@@ -478,6 +478,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'myself' => $tree->getUserPreference(Auth::user(), UserInterface::PREF_TREE_ACCOUNT_XREF),
             'canAct' => Auth::isEditor($tree),
             'csrf'   => Export::on() ? '' : csrf_token(),
+            // a static export: the address its reader writes to, to hand a task in or to ask ('' without one, and on the site)
+            'contact' => Export::contact(),
             'urls'   => [
                 'person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__']),
                 'task'   => route(self::TASK, ['tree' => $tree->name(), 'xref' => '__XREF__', 'task' => '__TASK__']),

@@ -104,6 +104,21 @@ test('mailto: address, subject and text encoded, line breaks as CRLF; none witho
   assert.equal(T.mailto(alt2), '');
 });
 
+test('taskMail: what a reader of a static export writes about a task, so that its reader finds the task', () => {
+  const task = { id: '0f3a9c', record: 'I4', title: 'Ask the great-aunt & her sister', people: ['I4', 'I9', 'I77'] };
+  const names = id => ({ I4: 'Fritz Becker', I9: 'Max Becker' }[id] || '');
+  const words = { subject: 'Task handed in: %s', opening: 'This is what came of it:', task: 'Task: %s', about: 'About: %s', reference: 'Reference: %s' };
+  const url = T.taskMail(task, 'someone@example.org', names, words);
+  assert.ok(url.startsWith('mailto:someone@example.org?subject='));
+  const q = new URLSearchParams(url.split('?')[1]);
+  assert.equal(q.get('subject'), 'Task handed in: Ask the great-aunt & her sister');
+  assert.equal(q.get('body'), ['This is what came of it:', '', '', '—', 'Task: Ask the great-aunt & her sister', 'About: Fritz Becker, Max Becker', 'Reference: I4/0f3a9c'].join('\r\n'));
+  // a task about nobody the reader may see says nothing about whom
+  assert.ok(!new URLSearchParams(T.taskMail({ ...task, people: ['I77'] }, 'someone@example.org', names, words).split('?')[1]).get('body').includes('About'));
+  // without an address there is nothing to open
+  assert.equal(T.taskMail(task, '', names, words), '');
+});
+
 test('letter: sender from the account, recipient, subject and text; the clipboard text', () => {
   const [main] = T.sections(NOTE).ways;
   const l = T.letter(main, { name: 'Erika Muster', email: 'erika@example.org' });

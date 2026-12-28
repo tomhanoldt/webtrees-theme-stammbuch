@@ -55,16 +55,19 @@ test('every page ends with what this is: for whom, when, the GEDCOM, where the a
     assert.ok(foot, `${page} has a foot`);
     assert.match(foot[1], /Ein statischer Export des Stammbaums für Fritz Becker, erstellt am \d+\. \S+ \d{4}\./, page);
     assert.match(foot[1], /<a href="\.\.\/familie\.ged" download="">/, page);
+    assert.match(foot[1], /<a href="mailto:kontakt@example\.org\?subject=Familie%20Muster">Weitere Informationen<\/a>/, `${page}: whom to write to`);
     assert.match(foot[1], /https:\/\/github\.com\/[^"]+\/webtrees-theme-stammbuch"/, page);
     assert.match(foot[1], /https:\/\/github\.com\/[^"]+\/stammbuch-research-framework"/, page);
     assert.doesNotMatch(foot[1], /webtrees\.net|wt-footer-/, `${page}: none of webtrees' own foot lines`);
   }
 });
 
-test('a page does not offer what a folder cannot do: taking a task, suggesting a change', () => {
+test('a page does not offer what a folder cannot do: taking a task, suggesting a change; it says how to hand a task in', () => {
   assert.match(read('seiten/index.html'), /Aufgaben, bei denen du helfen könntest<\/h3>/);
   assert.doesNotMatch(read('seiten/index.html'), /<p class="fz-promise">[^<]*Administrator/);
-  assert.match(read('seiten/aufgaben.html'), /<p class="au-intro">[^<]*sag es dem, von dem du diesen Export hast\.<\/p>/);
+  assert.match(read('seiten/aufgaben.html'), /<p class="au-intro">[^<]*öffne sie und gib sie per E-Mail ab\.<\/p>/);
+  // the address whoever made the export gave, for a task's page to write to
+  for (const page of pages().filter(f => /aufgabe/.test(f))) assert.equal(data(read(page), 'au-data').contact, 'kontakt@example.org', page);
 });
 
 test('the pages of the app are there, and each says that it is one of an export', () => {
@@ -88,22 +91,33 @@ test('who is in: everyone the person can reach over family links, and nobody els
   assert.deepEqual(people.filter(id => id.startsWith('X')), []);
 });
 
-test('nobody outside is anywhere: not by id, not by name, place, occupation or source', () => {
+test('nobody outside has a record anywhere: no id, no place, no occupation, no source, no page', () => {
   for (const file of made()) {
     const text = read(file);
     for (const id of ['X1', 'X2', 'X3', 'X4', 'FX1', 'SX1']) {
       assert.doesNotMatch(text, word(id), `${file} names ${id}`);
     }
-    for (const said of ['Fremd', 'Fernstadt', 'Anderland', 'Uhrmacher', 'uhrmacher-von-fernstadt']) {
+    for (const said of ['Fernstadt', 'Anderland', 'Uhrmacher', 'uhrmacher-von-fernstadt', 'Egon']) {
       assert.ok(!text.includes(said), `${file} says "${said}"`);
     }
   }
   assert.deepEqual(files().filter(f => /uhrmacher|X\d/.test(f)), [], 'nor in the name of a file');
 });
 
-test('a text that names someone outside by their id says so in their place', () => {
+test('where a text names someone outside by their record, their name stands there: as words, never as a link', () => {
+  // the two whom texts of the family name (a story, a word of the lexicon, a task, a note, a source), and nobody else of theirs
+  let named = 0;
+  for (const file of made()) {
+    const text = read(file);
+    for (const m of text.matchAll(/(\S+) Fremd/g)) {
+      assert.ok(['Konrad', 'Hedwig'].includes(m[1]), `${file} says "${m[0]}"`);
+      named++;
+    }
+    assert.doesNotMatch(text, /<a\b[^>]*>[^<]*Fremd/, `${file} links a name of someone outside`);
+  }
+  assert.ok(named > 0);
   const task = data(read('seiten/aufgaben.html'), 'au-data').tasks.find(t => t.title === 'Nach dem alten Fotoalbum fragen');
-  assert.equal(task.note, 'Warum: Es soll Bilder der Hochzeit enthalten, sagt jemand, der nicht Teil dieses Exports ist (wie @I1@).');
+  assert.equal(task.note, 'Warum: Es soll Bilder der Hochzeit enthalten, sagt Konrad Fremd (wie @I1@).');
 });
 
 test('someone with the name of a person outside is still who they were', () => {
@@ -117,10 +131,10 @@ test('a story of the family that names someone outside stays, without them', () 
   assert.ok(kept, 'the story is there');
   assert.deepEqual(kept.personen.map(p => p.id).filter(id => id.startsWith('X')), []);
   assert.equal(stories.some(s => s.schluessel === 'der-uhrmacher-von-fernstadt'), false, 'a story about someone outside is not');
-  // where its text named them, it says so, on its page and in the sheet beside the tree
-  assert.match(read('seiten/geschichte-ein-lehrerhaus.html'), /Die Nachbarin jemand, der nicht Teil dieses Exports ist sah/);
-  assert.match(JSON.stringify(given('daten/geschichte-ein-lehrerhaus.js').value), /jemand, der nicht Teil dieses Exports ist/);
-  assert.match(read('seiten/lexikon.html'), /Auch jemand, der nicht Teil dieses Exports ist besaß einen/);
+  // where its text named them, their name stands, on its page and in the sheet beside the tree
+  assert.match(read('seiten/geschichte-ein-lehrerhaus.html'), /Die Nachbarin Hedwig Fremd sah/);
+  assert.match(JSON.stringify(given('daten/geschichte-ein-lehrerhaus.js').value), /Die Nachbarin Hedwig Fremd sah/);
+  assert.match(read('seiten/lexikon.html'), /Auch Konrad Fremd besaß einen/);
 });
 
 test('every story has a page, in each language it has, and its text for the tree', () => {
@@ -200,8 +214,8 @@ test('the GEDCOM: exactly the people of the export, what they name, and nothing 
   }
   const text = lines.join('\n');
   assert.doesNotMatch(text, /_WT_USER|_FOR @X1@|ASSO @X1@/);
-  assert.match(text, /0 @N3@ NOTE Kandidat für den Paten war lange jemand, der nicht Teil dieses Exports ist; siehe @I4@\./, 'a note that named someone outside says so');
-  assert.match(text, /1 TEXT Geprüft wurde auch jemand, der nicht Teil dieses Exports ist\./, 'and so does a source');
+  assert.match(text, /0 @N3@ NOTE Kandidat für den Paten war lange Konrad Fremd; siehe @I4@\./, 'a note that named someone outside by his record names him in words');
+  assert.match(text, /1 TEXT Geprüft wurde auch Konrad Fremd\./, 'and so does a source');
   assert.match(text, /0 @M1@ OBJE\n1 FILE bilder\/M1-[0-9a-f]{8}\.webp\n2 FORM webp\n2 TITL Fritz im Garten/, 'a picture is named as the export holds it');
   assert.match(text, /1 FILE bilder\/M4-[0-9a-f]{8}\.pdf\n2 FORM pdf/);
   for (const file of [...text.matchAll(/\n1 FILE (bilder\/\S+)/g)].map(m => m[1])) assert.ok(there(file), file);

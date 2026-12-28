@@ -435,8 +435,8 @@ is what the instance answers, made by the same handlers and views, changed in fo
   process: `GraphExtractor` drops those rows before it makes anything of them, and the modules ask
   it where they name records themselves. For webtrees' own code the places it gets records from
   are replaced (`Limit.php`): someone outside is not found, and a record of the export is handed
-  out without what points outside (`GedcomPart::within()`), with "someone who is not part of this
-  export" where its text names such a record. `Export::on()` is also how a module knows that a
+  out without what points outside (`GedcomPart::within()`), with the person's name as words where
+  its text names such a record. `Export::on()` is also how a module knows that a
   page is for an export: then it shows nothing about accounts and nothing that waits.
 - **Addresses become paths.** The instance is asked under an address no real page has
   (`Instance::BASE`), always with paths. `Addresses.php` says where each address leads: a page (all
@@ -452,9 +452,14 @@ is what the instance answers, made by the same handlers and views, changed in fo
 
 `Pages.php` writes the folder and reads every file once more before it lies there: one that still
 names the instance, or points at a record outside, ends the run. `Pictures.php` reduces the
-pictures, `Package.php` makes the zip and draws its password. The plain classes have tests in
-`tools/tests/`; the whole is tried by `make export-test` (`test-instance.sh`, `test.sh`,
-`check.js`) on the made-up family with people it has to leave out.
+pictures, `Package.php` makes the zip and draws its password. `Stammbaum\Export` also carries
+the two things an export knows about people it has no record of: the name of someone outside,
+for a text that names them (`named()`, `prose()`), and the address its readers write to
+(`contact()`), which a task's page and the foot turn into mail links. The plain classes have
+tests in `tools/tests/`; the whole is tried by `make export-test` on the made-up family with
+people it has to leave out: `test-instance.sh` starts the throwaway instance, `test.sh` exports
+and checks, `check.js` reads the folder, and `browser.test.js` opens it in Chromium, Firefox and
+WebKit as a relative would.
 
 ## Languages
 

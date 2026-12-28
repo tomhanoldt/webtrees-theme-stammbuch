@@ -87,6 +87,17 @@
       }
       if (status === 'done' || status === 'failed') actions.push(button(t('Open again'), () => run('reopen', {}, t('The task is open again.'))));
     }
+    // A static export cannot take a task or report on one. Where whoever made it gave an address
+    // to write to, the reader hands the task in or asks about it by e-mail: the link opens their
+    // own mail program with the task named, and they write the rest.
+    if (RAW.contact) {
+      const mail = (subject, opening) => R.taskMail(task, RAW.contact, V.names,
+        { subject, opening, task: t('Task: %s', '%s'), about: t('About: %s', '%s'), reference: t('Reference: %s', '%s') });
+      if (status !== 'done' && status !== 'failed') {
+        actions.push(h('a', { class: 'au-btn', href: mail(t('Task handed in: %s', '%s'), t('This is what came of it:')) }, t('Hand in this task')));
+      }
+      actions.push(h('a', { class: 'au-btn au-btn-quiet', href: mail(t('Question about the task: %s', '%s'), t('My question:')) }, t('Ask for more information')));
+    }
     $('au-state').replaceChildren(...parts, ...(actions.length ? [h('div', { class: 'au-actions' }, ...actions)] : []));
   }
 

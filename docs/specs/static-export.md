@@ -88,15 +88,18 @@ After `freeze` there is an export one can open; each later part adds to it.
   at one of them; a picture, source or note that one of them, their families or their stories use.
 - Whoever is outside is in no file of the export: no page, no data file, no search list, no
   picture, no GEDCOM record, and no name inside a text that the app builds from records.
-  (A name written out in the prose of a story or a note is text and stays.) Where a story or a
-  word of the lexicon names someone outside by their record, the text says "someone who is not part
-  of this export" in their place; a task meant for someone outside loses that; a person's page
-  does not list someone outside who is named there as, or who names them as, an associate.
+  (A name written out in the prose of a story or a note is text and stays.) Where a text someone
+  wrote (a story, a word of the lexicon, a note, a source, what a task says) names someone outside
+  by their record, that person's name stands there as words, without a link (Decision 7); "someone
+  who is not part of this export" only where the record has no name to give. A task meant for
+  someone outside loses that; a person's page does not list someone outside who is named there
+  as, or who names them as, an associate.
 - This holds for webtrees' own pages too, which do not read through the app's code: for the
   process that makes an export, webtrees does not find the records of whoever is outside.
 - Accounts are not part of an export: no login name, no real name of an account, no address. A
   task that somebody has taken says that it is taken, not by whom; the foot of the page does not
-  name whom to contact.
+  name the site's contact. The one address in an export is the one whoever makes it gives for its
+  readers to write to (`CONTACT`, Decision 8).
 - An export shows the tree as it is accepted: a change that waits to be checked is not in it.
 - X must be a person of the tree; otherwise the command stops and says so.
 
@@ -126,7 +129,10 @@ After `freeze` there is an export one can open; each later part adds to it.
 - The tree is one page for everyone; who is chosen and which view is shown stands in the query of
   the address (a folder allows changing the query, not the path).
 - Read-only: the list of tasks and a task's own page (Decision 5) show everything they show today
-  except what writes (take on, done, upload). The Dokumente page (uploads) is not in the export, nor is its
+  except what writes (take on, done, upload). With a contact address (Decision 8) a task's page
+  offers to hand the task in and to ask about it: each is a link that opens the reader's own mail
+  program, with the task named in the subject and at the end of the text; the foot of every page
+  offers to ask for more information the same way. Nothing is sent by the page. The Dokumente page (uploads) is not in the export, nor is its
   menu entry. The Account menu is not there.
 - The Start page, with what is new and the tasks suggested for X, is frozen as it is for the
   account at the time of the export.
@@ -187,8 +193,9 @@ After `freeze` there is an export one can open; each later part adds to it.
 - The export runs inside the webtrees container, as the other tools do (`tools/*.php`, started by
   `make`): PHP 8.4, webtrees 2.2 API, Imagick and ZipArchive from the image.
 - The pages keep their scripts and styles as they are (plain scripts, no modules, no build step).
-- No new PHP or JS dependency. A headless browser for testing would be one; it is not used
-  (Decision 3).
+- No new PHP or JS dependency in the app. The export's test opens the pages in browsers: the
+  Playwright image with Chromium, Firefox and WebKit, and the library that drives them, both pinned
+  to one version in the Makefile and used by `make export-test` only (Decision 3).
 
 ## Commands
 
@@ -196,6 +203,7 @@ After `freeze` there is an export one can open; each later part adds to it.
 make export PERSON=I12 OUT=/abs/folder                 # the folder
 make export PERSON=I12 OUT=/abs/folder ZIP=1           # and a zip beside it
 make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1  # the zip with a password, written to a file
+make export PERSON=I12 OUT=/abs/folder CONTACT=name@example.org   # whom its readers write to
 make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the two widths, as they are without saying
 
 make test          # as today, plus the export's logic (scope, addresses, GEDCOM part, data source)
@@ -273,14 +281,17 @@ const load = STATIC
   - the GEDCOM is read back and names exactly the people of the export;
   - with `PASSWORD=1`: the zip needs the password, the password file exists, and the command's
     output does not contain the password.
-- **In a browser, by hand** (Decision 3): each page opened from the folder, the tree's three views,
-  a story beside the tree, a search, a filter, the picture viewer; the console free of errors.
-  Should the hand check keep finding what the folder checks miss, a browser in the tests is
-  proposed then.
+- **In browsers, in `make export-test`** (Decision 3): the folder opened as a relative opens it
+  (`file://`) in Chromium, Firefox and WebKit: the first page leads to Start; every kind of page
+  opens without a script failing, an error in the console or a file missing; the tree shows whom
+  its address names, loads their details, opens the evidence with a facsimile and switches views;
+  the header search suggests names and leads to the People page; a story shows its picture; a
+  task's page is drawn and its links write to the contact; a person's page draws its evidence and
+  leads on to a relative. Nothing outside the folder is asked for.
 - **Nothing written:** the database is the same before and after an export, compared as a whole
   (every row of every table), not by counting.
-- `make export-test` is not part of `make test` (it needs Docker and takes a minute or two); it is
-  run before every commit that touches the export.
+- `make export-test` is not part of `make test` (it starts an instance and three browsers and
+  takes a few minutes); it is run before every commit that touches the export or a page's script.
 
 ## Boundaries
 
@@ -305,9 +316,9 @@ const load = STATIC
    not in a data file, not in the GEDCOM.
 4. The site itself is unchanged for its members, except that the person page has the evidence
    section. `make test` and `make i18n-check` pass.
-5. For the family's own tree: the export for the anchor holds everyone connected to them (720 of
-   758 when this was written), is smaller than 150 MB with the two widths, and is made in under
-   ten minutes.
+5. For the family's own tree: the export for the anchor holds everyone connected to them (721 of
+   759 when it was made) and is made in under ten minutes. (A size under 150 MB was named here
+   first; the zip has 157 MB and Tom left it at that.)
 6. An export leaves the database as it was, to the last row.
 
 ## Out of scope (deferred)
@@ -337,10 +348,17 @@ Answered by Tom on 28 December 2026.
    the export runs only with a version of webtrees it was tried with and says so otherwise. The
    fallback Tom allowed ("sonst leg halt nen fake account an, wenn das hilft und dann wieder
    löschen nach dem export") is not built.
-3. **No browser in the tests** for now; the pages are opened by hand.
+3. **Browsers in the export's test.** First decided the other way ("erst ohne"); then a task's
+   page stayed empty in an export and only opening it showed that, and Tom asked for browser
+   tests. They run in `make export-test`, in three engines, on the made-up family.
 4. **The evidence section** of the person page is on the server too.
 5. **A task's own page** is in the export, read-only.
 6. **Map data** for the outline map may be added to the repository as a new file.
+7. **Someone outside, named in a text:** their name is shown, not linked ("name anzeigen aber nicht
+   verlinken"). The first version wrote "someone who is not part of this export" in their place.
+8. **A contact address** given when the export is made (`CONTACT`): to hand a task in and to ask
+   for more information, as links that open the reader's mail program.
+9. **The size stays** as it is (a zip of 157 MB for the family's tree).
 
 ## What the review changed
 
@@ -366,5 +384,6 @@ A fresh reader went through intent, specification and plan against the code befo
 
 None at the moment. Found out: webtrees can be asked as a made-up member; the map service answers
 a page opened from a folder (Chrome); an export of the family's tree is a folder of about 280 MB
-and a zip of about 160 MB, made in three to four minutes, which misses the size named in
-criterion 5 and meets its time. Still unknown: how the pages behave in Safari and Firefox.
+and a zip of about 160 MB, made in three to four minutes; the pages work from a folder in
+Chromium, Firefox and WebKit. Not tried: Safari itself (WebKit is its engine, not the program), a
+phone, and a tree in another language than German.
