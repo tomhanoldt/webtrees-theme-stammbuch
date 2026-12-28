@@ -360,6 +360,8 @@ final class GraphExtractor
             'stat'     => $fact->attribute('STAT'),
             'sent'     => $this->dateText($fact->attribute('_SENT')),
             'cdate'    => $this->dateText($fact->attribute('_CDATE')),
+            // the day of the last action on the task, whichever it was (the Aufgaben module notes it)
+            'updated'  => $this->dateText($fact->attribute('_UPDT')),
             // the day it was finished, to show what was finished last first
             'cjd'      => $fact->attribute('_CDATE') !== '' && (new Date($fact->attribute('_CDATE')))->isOK() ? (new Date($fact->attribute('_CDATE')))->minimumJulianDay() : null,
             'data'     => $this->prose(trim(GedcomText::read($fact->gedcom(), '2 DATA'))),

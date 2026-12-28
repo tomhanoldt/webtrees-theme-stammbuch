@@ -261,8 +261,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
         $extractor = new GraphExtractor($tree);
         try {
             $gedcom = match ($action) {
-                'take'    => TaskChanges::take($fact->gedcom(), $me),
-                'release' => TaskChanges::release($fact->gedcom()),
+                'take'    => TaskChanges::take($fact->gedcom(), $me, $today),
+                'release' => TaskChanges::release($fact->gedcom(), $today),
                 'sent'    => TaskChanges::sent($fact->gedcom(), $me, $today),
                 'done'    => TaskChanges::done(
                     $fact->gedcom(),
@@ -273,7 +273,7 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
                     $this->storeUploads($request, $tree, I18N::translate('Answer: %s', trim($fact->value())), $extractor)
                 ),
                 'fail'    => TaskChanges::fail($fact->gedcom(), $me, $this->required($field('reason')), $today),
-                'reopen'  => TaskChanges::reopen($fact->gedcom()),
+                'reopen'  => TaskChanges::reopen($fact->gedcom(), $today),
             };
         } catch (InvalidArgumentException | RuntimeException $e) {
             return $this->fail($e->getMessage(), StatusCodeInterface::STATUS_UNPROCESSABLE_ENTITY);

@@ -67,21 +67,26 @@
       return rel ? window.LupeKinship.yours(rel.name, model.people.get(s.person)?.sex, RAW.lang) : '';
     }
     // the few tasks put before the member: theirs, filled up to three with free ones
-    const suggestions = () => R.personal(RAW.tasks, { model, me: RAW.myself, user: RAW.me });
+    // (`taken: false`: without what they took over, for the page that lists that by itself)
+    const suggestions = ({ taken = true } = {}) => R.personal(RAW.tasks, { model, me: RAW.myself, user: RAW.me, taken });
     const mine = { lines: R.linesOfMine(model, RAW.myself), me: RAW.myself, user: RAW.me };
     const concernOf = task => R.concern(task, mine);
 
     // the row of a task in a list: title, then importance, why it concerns the member, kind
     // (left out in a list that stands under its kind), people, deadline, who
-    function row(task, { action, why, kind = true } = {}) {
+    // `own`: the row stands among the member's own tasks: it says first where the task stands
+    function row(task, { action, why, kind = true, own = false } = {}) {
       const status = R.status(task);
       const meta = [
+        own ? h('span', { class: `au-badge au-badge-${status}` }, status === 'waiting' ? t('Waiting for an answer') : t('Taken over')) : null,
+        own && status === 'waiting' && task.sent ? h('span', {}, t('sent on %s', task.sent)) : null,
+        own && status === 'taken' && R.since(task) ? h('span', {}, t('since %s', R.since(task))) : null,
         R.importance(task) === 'high' ? h('span', { class: 'au-badge au-badge-high' }, t('Important')) : null,
         why ? h('span', { class: 'au-badge au-badge-why' }, why) : null,
         kind ? h('span', {}, kindLabel(task)) : null,
         ...task.people.filter(names).map(id => h('a', { href: personUrl(id) }, names(id))),
         task.due && status !== 'done' && status !== 'failed' ? h('span', {}, t('by %s', task.due.text)) : null,
-        status === 'free' || why === t('Taken by you') ? null : h('span', {}, status === 'done' && task.cdate ? t('Done on %s', task.cdate) : statusLabel(task)),
+        own || status === 'free' || why === t('Taken by you') ? null : h('span', {}, status === 'done' && task.cdate ? t('Done on %s', task.cdate) : statusLabel(task)),
         task.pending ? h('span', { class: 'au-badge au-badge-pending' }, t('Being checked')) : null,
       ].filter(Boolean);
       return h('li', { class: `au-row au-row-${status}` },

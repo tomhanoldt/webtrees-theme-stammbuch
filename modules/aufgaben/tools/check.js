@@ -12,10 +12,13 @@
 const T = require('../resources/js/tasks.js');
 
 // level-2 tags a task may have: ours and webtrees', GEDCOM-L's, and those the family writes
-const KNOWN = new Set(['_CAT', '_PRTY', '_FOR', 'DATE', 'NOTE', 'OBJE', '_COST', '_WT_USER', 'STAT', '_SENT', '_CDATE', 'DATA', '_FAIL', '_WAY',
+const KNOWN = new Set(['_CAT', '_PRTY', '_FOR', 'DATE', 'NOTE', 'OBJE', '_COST', '_WT_USER', 'STAT', '_SENT', '_CDATE', 'DATA', '_FAIL', '_WAY', '_UPDT',
   'TYPE', 'DESC', '_RDATE', 'REPO', '_UID']);
 const MONTH = '(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)';
 const DATE = new RegExp(`^((ABT|BEF|AFT|EST|CAL) )?((\\d{1,2} )?${MONTH} )?\\d{3,4}$`);
+
+// A letter longer than this (characters) without an empty line in it is one block: hard to read where it arrives.
+const LETTER_BLOCK = 400;
 
 const LINE = /^(\d+) (?:(@[^@]+@) )?(\S+)(?: (.*))?$/;
 
@@ -102,6 +105,9 @@ function check(text) {
       const which = i === 0 ? 'the first way' : `alternative ${i}${w.name ? ` (${w.name})` : ''}`;
       if (i > 0 && !w.name) add('error', `alternative ${i} has no name`);
       if (w.text && !w.to) add('error', `${which} has a letter (Text:) but no address (An:)`);
+      if (w.text.length > LETTER_BLOCK && !/\n[ \t]*\n/.test(w.text)) {
+        add('warning', `${which}: the letter is one block of ${w.text.length} characters; set it out in paragraphs (an empty line between them), with a list ("- ") where several things are named`);
+      }
     });
   }
   return problems;
