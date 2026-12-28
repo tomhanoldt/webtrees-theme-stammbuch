@@ -205,6 +205,10 @@ export: ## The app for one person as a folder that opens without a server: make 
 	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
+	@# (an export is a family's data: it does not go where a commit could pick it up, ignored folder or not)
+	@d="$(OUT)"; while [ ! -d "$$d" ]; do d=$$(dirname "$$d"); done; \
+		! git -C "$$d" rev-parse --is-inside-work-tree > /dev/null 2>&1 \
+		|| { echo 'ERROR: $(OUT) lies inside a git repository: an export is written to a folder outside every repository' >&2; exit 1; }
 	@[ ! -e "$(OUT)" ] || [ -z "$$(find "$(OUT)" -mindepth 1 -print -quit)" ] \
 		|| { echo 'ERROR: $(OUT) holds something already: an export is only written into a folder that is empty or not there' >&2; exit 1; }
 	@for f in "$(OUT).part" $(if $(ZIP),"$(OUT).zip" "$(OUT)-passwort.txt"); do \

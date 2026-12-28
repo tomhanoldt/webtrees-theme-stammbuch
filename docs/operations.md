@@ -725,4 +725,17 @@ About the app; what concerns one server is in its `INSTANCE.md`.
 - Geschichten, not built yet: `warum` is checked and kept but shown nowhere.
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).
+- Static export:
+  - It is tried in Chrome, from a folder and served; not in Safari, in Firefox or on a phone.
+  - No test opens a page in a browser (a decision, `docs/specs/static-export.md`): a script that
+    fails on a page of an export is found only by opening that page. After a change to a page's
+    script, export the made-up family (`tools/export/test-instance.sh <a command that keeps the
+    folder>`) and open the page.
+  - Without a connection a map is empty. An outline map to fall back on is specified and not built.
+  - An export is larger than it has to be: every task's page carries the names of the whole family
+    (as on the site), and every person's page the same head, menu and texts. For a tree of 700
+    people with 850 pictures: a folder of about 280 MB, a zip of about 160 MB, in three to four
+    minutes. The pictures are 125 MB of that; `WIDTH` and `WIDTH_EVIDENCE` make them narrower.
+  - On a server that is in use, other readers write session rows while an export runs; that the
+    export itself writes nothing is tried on the throwaway instance, which has no other reader.
 - `make configure` is not yet tried on an instance started with `make up` ("A fresh instance").

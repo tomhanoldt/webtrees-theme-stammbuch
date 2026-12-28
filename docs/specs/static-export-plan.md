@@ -73,7 +73,7 @@ that writes is drawn.
   - Files: `tools/export/Scope.php`, `tools/export/Limit.php`, `modules/stammbaum/Export.php`,
     `modules/stammbaum/GraphExtractor.php`, `modules/geschichten/GeschichtenModule.php`, tests.
 
-- [ ] **4. Addresses** (`freeze`, first part)
+- [x] **4. Addresses** (`freeze`, first part)
   - A plain class turns every kind of address the pages use (a page of a module, a person on the
     tree, a person's page, a story with its language, the lexicon, a task, an asset of a module or
     of webtrees, a picture) into a path of the folder, removes those the export does not have (a
@@ -83,7 +83,7 @@ that writes is drawn.
   - Verify: `make test`.
   - Files: `tools/export/Addresses.php`, `tools/export/Html.php`, their tests.
 
-- [ ] **5. One place the scripts ask for data, and pages that know they are an export**
+- [x] **5. One place the scripts ask for data, and pages that know they are an export**
   - The scripts ask `data.js` for what they fetched (a person's details, a story's text, the
     names of the header search); on the site it fetches as before. A page whose data says it is an
     export draws nothing that writes and changes its address only where the browser allows. The
@@ -92,7 +92,7 @@ that writes is drawn.
   - Files: `modules/stammbuch/resources/js/data.js`, the scripts that fetch or write, the modules'
     PHP where a page says that it is an export, tests.
 
-- [ ] **6. The app's own pages in the folder** (`freeze`, last part)
+- [x] **6. The app's own pages in the folder** (`freeze`, last part)
   - The export holds Start, tree, people, stories, every story in every language it has, lexicon,
     tasks and every task, with their styles and scripts (and what those name: fonts, images), and
     the data they used to fetch as files. No header form that posts, no Account menu, no Dokumente
@@ -101,12 +101,12 @@ that writes is drawn.
     file a page names exists, no form that posts, nobody outside and no account anywhere.
   - Files: `tools/export.php`, `tools/export/Pages.php`, `tools/export/check.js`.
 
-- [ ] **7. The folder in a browser** (by hand)
+- [x] **7. The folder in a browser** (by hand)
   - Opened from the folder in Chrome: every page, the three views, a story beside the tree,
     search, filter, the maps; the console clean. The same pages on the site. What only shows there
     (changing the address, map tiles, a video) is fixed or written down.
 
-- [ ] **8. Pictures** (`pictures`)
+- [x] **8. Pictures** (`pictures`)
   - Every picture a page of the export uses is written once as WebP, upright, without metadata,
     at most 1600 px wide when it hangs at a source or under a citation and 1024 px otherwise, with
     a small version beside it; documents are copied; the pages and the viewer point at these files.
@@ -115,25 +115,25 @@ that writes is drawn.
     none is wider than its limit, none carries metadata.
   - Files: `tools/export/Pictures.php`, its test, `tools/export.php`.
 
-- [ ] **9. The evidence as its own script** (`person-pages`, first part)
+- [x] **9. The evidence as its own script** (`person-pages`, first part)
   - What the tree's sheet shows of a person's evidence is drawn by a file both the tree and a
     person's page can use; the tree behaves as before.
   - Verify: `make test`; the tree by hand.
   - Files: `modules/stammbaum/resources/js/belege.js`, `lupe.js`.
 
-- [ ] **10. The evidence on the person page of the site** (`person-pages`, second part)
+- [x] **10. The evidence on the person page of the site** (`person-pages`, second part)
   - webtrees' person page has a tab with the evidence, for members.
   - Verify: `make test`, `make i18n-check`; the site by hand.
   - Files: `modules/stammbaum/StammbaumModule.php`, a view, `de.json`.
 
-- [ ] **11. The person pages in the folder** (`person-pages`, last part)
+- [x] **11. The person pages in the folder** (`person-pages`, last part)
   - Every person of the export has `seiten/person-<xref>.html`, webtrees' page as the theme shows
     it, without anything that edits and without the tab of tasks. Links to people of the export
     lead to their pages, every other link into webtrees is gone and its words stay.
   - Verify: `export-test`: a page per person, the address check, no edit control, no stranger.
   - Files: `tools/export/Pages.php`, `tools/export/check.js`.
 
-- [ ] **12. The GEDCOM** (`gedcom`)
+- [x] **12. The GEDCOM** (`gedcom`)
   - `familie.ged` holds exactly the people of the export, their families and the sources, notes
     and media records these use, as a member may see them; no pointer to a record that is not in
     it; no login name of an account; media records name the reduced pictures.
@@ -141,7 +141,7 @@ that writes is drawn.
     back names exactly the people of the export and every pointer in it leads to a record in it.
   - Files: `tools/export/GedcomPart.php`, its test, `tools/export.php`.
 
-- [ ] **13. The package** (`package`)
+- [x] **13. The package** (`package`)
   - Every page ends with for whom and when the export was made, links to the two repositories
     and the GEDCOM. `ZIP=1` writes a zip; `PASSWORD=1` gives it a password that is drawn at
     random, written to a file beside it and never printed. The command refuses a folder that holds
@@ -151,13 +151,14 @@ that writes is drawn.
   - Files: `tools/export/Package.php`, `tools/export.php`, `Makefile`, `docs/operations.md`,
     `docs/architecture.md`.
 
-- [ ] **14. The family's own export**
+- [x] **14. The family's own export**
   - An export of the real tree for the anchor, in a folder outside every repository, opened and
     looked through; its size, the time it took and the number of people written down; the
     database of the instance compared before and after.
-  - Files: none in the repository except the numbers in `docs/operations.md`.
+  - Files: none in the repository; the numbers of the run in that server's `INSTANCE.md`, what
+    they mean for any instance in `docs/operations.md` ("Open points").
 
-- [ ] **15. The framework's command**
+- [x] **15. The framework's command**
   - The research framework gets a thin command that calls the app's `make export`, and a paragraph
     on when to make one and that it never goes into a repository. The research sessions are told.
 
@@ -173,7 +174,31 @@ that writes is drawn.
 - After 13: `export-test` complete and green; the site unchanged except the evidence tab.
 - After 14: Tom looks at his tree.
 
-## Not done by a task, and said so
+## What came of it (28 December 2026)
 
-- Safari and Firefox: the pages are tried in Chrome only.
-- The time and size goal (criterion 5) is measured in task 14, not before.
+- Tasks 1 to 15 are done; 16 (the outline map without a connection) is open. The maps load from a
+  folder as on the site (tried in Chrome), so it is a comfort for someone without a connection,
+  not a gap.
+- **Opened by hand:** from the folder itself (`file://`) in Chrome without a window: every kind of
+  page of the made-up family's export and of the family's own, with a look at each picture and at
+  the console. Served on localhost, to click through: the three views of the tree, the evidence
+  sheet with the viewer, a story beside the tree with its map, the search in the header and on the
+  People page, the section "Belege" on a person's page. Not tried: Safari, Firefox, a phone, and a
+  double click in a Chrome with a window (the tool at hand cannot open a file).
+- **What the hand check found that no test did:** a task's page stayed empty in an export, because
+  its script wired dialogs the export had taken out before it drew anything. The folder checks
+  read files; they do not run scripts. Decision 3 (no browser in the tests) stands, and this is
+  what it costs: a page whose script fails is only found by opening it.
+- **The family's own tree:** 720 of 758 people, 73 stories, 81 tasks, 847 pictures; the numbers of
+  the last run are in that server's `INSTANCE.md`. The size goal of criterion 5 (under 150 MB) is met by
+  neither the folder nor the zip; the time goal (under ten minutes) is met.
+- **Three things the family's data showed that the made-up family had not:** a task's text and a
+  research note naming someone outside by their id (now the made-up family has both); webtrees'
+  map of a person's places, which sets itself up with code in the page; and that another reader
+  of the site writes session rows while an export runs, so "the database is the same" can only be
+  asserted by table on a server in use (the test's throwaway instance has no other reader and
+  compares everything).
+- **Left for a human:** whether a story's or a note's prose should name someone outside (it
+  says "someone who is not part of this export" where the research wrote the id, and keeps a name
+  that was typed out); whether 157 MB as a zip is small enough to pass on, or the pictures should
+  be narrower (`WIDTH`, `WIDTH_EVIDENCE`).

@@ -1,6 +1,7 @@
 # Spec: Static export — V1
 
-Status: being built. Tom answered the open questions on 28 December 2026 (see "Decisions") and asked
+Status: built, except the outline map for a reader without a connection (`offline-map`); see
+`docs/specs/static-export-plan.md`, "What came of it". Tom answered the open questions on 28 December 2026 (see "Decisions") and asked
 for it to be built; a review by a fresh reader before building changed several points (see "What
 the review changed"). The intent it serves: `docs/intent/static-export.md`.
 
@@ -363,7 +364,7 @@ A fresh reader went through intent, specification and plan against the code befo
 
 ## Open questions
 
-None at the moment. Found out so far: webtrees can be asked as a made-up member. Still unknown,
-each reported when known: whether the map service answers a page opened from a folder, how
-large an export of the family's tree is, and how the pages behave in Safari and Firefox (they are
-tried in Chrome).
+None at the moment. Found out: webtrees can be asked as a made-up member; the map service answers
+a page opened from a folder (Chrome); an export of the family's tree is a folder of about 280 MB
+and a zip of about 160 MB, made in three to four minutes, which misses the size named in
+criterion 5 and meets its time. Still unknown: how the pages behave in Safari and Firefox.
