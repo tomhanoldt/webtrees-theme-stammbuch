@@ -92,8 +92,11 @@ After `freeze` there is an export one can open; each later part adds to it.
 - They are read as a made-up member of the family who is linked to X: someone with a member's
   rights and X as their own person, who exists only while the export runs. Nothing is written to
   the database for it: no account is created, changed or signed in. (The first thing built in this
-  part proves that webtrees can be asked this way; should it turn out that it cannot, the fallback
-  is to read as an existing account named with `AS=`, and that is asked before it is built.)
+  part proves that webtrees can be asked this way. Should it turn out that it cannot, the fallback
+  Tom allowed is a real account made for the export and removed after it: with a member's rights,
+  linked to X, with a password that is drawn at random and that nobody learns, removed also when
+  the export fails, and a leftover of an earlier run removed before a new one starts. That way
+  writes to the database, so `make backup` comes first, as for every such change.)
 - Every address in a page and in its data becomes a path inside the folder or is taken away. An
   export in which an address of the instance is left is an error, and the command fails.
 - A page opened from a folder may not fetch. Whatever a page fetches today (a person's details, a
@@ -248,7 +251,9 @@ const load = STATIC
   Should the hand check keep finding what the folder checks miss, a browser in the tests is
   proposed then.
 - **No account, nothing written:** the number of accounts and the rows of the tables that hold
-  accounts, their settings and sessions are the same before and after an export.
+  accounts, their settings and sessions are the same before and after an export (with the
+  fallback of Decision 2: the same after it as before it, also when the export was made to fail
+  half way).
 - `make export-test` is not part of `make test` (it needs Docker and takes a minute or two); it is
   run before every commit that touches the export.
 
@@ -303,6 +308,8 @@ Answered by Tom on 28 December 2026.
 2. **No real account.** The pages are read as if X had one: a made-up member linked to X, in
    memory only. From reading webtrees' code this works (what an account may see comes from its
    role in the tree, which the export can supply without the database); it has not been tried.
+   If it does not work: an account made for the export and deleted after it ("sonst leg halt nen
+   fake account an, wenn das hilft und dann wieder löschen nach dem export").
 3. **No browser in the tests** for now; the pages are opened by hand.
 4. **The evidence section** of the person page is on the server too.
 5. **A task's own page** is in the export, read-only.
