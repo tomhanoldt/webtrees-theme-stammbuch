@@ -20,13 +20,16 @@
 declare(strict_types=1);
 
 use Familienbuch\Export\Addresses;
+use Familienbuch\Export\GedcomPart;
 use Familienbuch\Export\Instance;
 use Familienbuch\Export\Limit;
 use Familienbuch\Export\Member;
 use Familienbuch\Export\Pages;
 use Familienbuch\Export\Pictures;
 use Familienbuch\Export\Scope;
+use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Http\Dispatcher;
 use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\MediaFile;
@@ -40,6 +43,7 @@ use Fisharebest\Webtrees\Http\Middleware\UseDatabase;
 use Fisharebest\Webtrees\Http\Middleware\UseLanguage;
 use Fisharebest\Webtrees\Http\Middleware\UseTheme;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\GedcomExportService;
 use Fisharebest\Webtrees\Services\TreeService;
 use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
@@ -291,6 +295,43 @@ try {
         $say(count($missing) . ' pictures could not be read and are missing in the export:');
         array_map($say, $missing);
     }
+
+    // The GEDCOM of the export: its people and families, and the sources, notes, media objects and
+    // archives these name, each as the made-up member may see it; without what points at a record
+    // that is not in the file, without the names of accounts, and with the pictures as the export
+    // holds them.
+    $reduced = [];
+    foreach ($addresses->media() as $file => $which) {
+        if (!$which['small']) {
+            $reduced[$which['xref']][$which['fact'] !== '' ? $which['fact'] : (string) $fileOf($which['xref'], '')?->factId()] = $file;
+        }
+    }
+    $records = [];
+    $waiting = [...array_map(static fn (object $person): string => $person->id, $map->people), ...array_map(static fn (object $union): string => $union->id, $map->families)];
+    for ($i = 0; $i < count($waiting); $i++) {
+        $id     = $waiting[$i];
+        $record = Registry::gedcomRecordFactory()->make($id, $family());
+        if (isset($records[$id]) || !$record instanceof GedcomRecord || !$record->canShow()) {
+            continue;
+        }
+        $gedcom = GedcomPart::anonymous($record->privatizeGedcom(Auth::PRIV_USER));
+        if ($record instanceof Media) {
+            $gedcom = GedcomPart::files($gedcom, array_map(static fn (MediaFile $file): string|null => $reduced[$id][$file->factId()] ?? null, $record->mediaFiles()->values()->all()));
+        }
+        $records[$id] = $gedcom;
+        array_push($waiting, ...GedcomPart::pointers($gedcom));
+    }
+    $wrap    = Registry::container()->get(GedcomExportService::class);
+    $records = array_map(static fn (string $gedcom): string => $wrap->wrapLongLines(GedcomPart::within($gedcom, static fn (string $id): bool => !isset($records[$id])), 255), array_values($records));
+    if (GedcomPart::dangling($records) !== []) {
+        throw new RuntimeException('the GEDCOM of the export points at records it does not hold: ' . implode(', ', GedcomPart::dangling($records)));
+    }
+    $pages->add('familie.ged', GedcomPart::file(
+        $family()->title(),
+        trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
+        strtoupper(date('j M Y')),
+        $records,
+    ));
 
     $pages->assets();
 

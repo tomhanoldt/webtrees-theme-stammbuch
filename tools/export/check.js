@@ -158,6 +158,28 @@ test('every person has a page of their own: webtrees\' page of them, without tas
   assert.equal(given('daten/person-I4.js').value.person.url, 'person-I4.html');
 });
 
+test('the GEDCOM: exactly the people of the export, what they name, and nothing that leads out of it', () => {
+  const lines = read('familie.ged').split('\n');
+  assert.equal(lines[0], '0 HEAD');
+  assert.equal(lines.at(-2), '0 TRLR');
+  const records = new Map(lines.filter(l => /^0 @/.test(l)).map(l => l.match(/^0 @([^@]+)@ (\S+)/).slice(1)));
+  const of = type => [...records].filter(([, t]) => t === type).map(([id]) => id);
+  assert.deepEqual(of('INDI').sort(), tree().people.map(p => p.id).sort());
+  assert.deepEqual(of('FAM').sort(), tree().families.map(f => f.id).sort());
+  assert.deepEqual(of('OBJE').sort(), ['M1', 'M2', 'M4', 'M5'], 'the media objects the family names, not the stranger\'s');
+  assert.ok(of('SOUR').includes('S1') && !of('SOUR').includes('SX1'));
+  for (const l of lines) {
+    const pointer = l.match(/^\d+ \S+ @([^@\s]+)@\s*$/);
+    if (pointer && !l.startsWith('0 ')) assert.ok(records.has(pointer[1]), `${l} leads to a record of the file`);
+    assert.ok(l.length <= 255, 'no line longer than GEDCOM allows');
+  }
+  const text = lines.join('\n');
+  assert.doesNotMatch(text, /_WT_USER|_FOR @X1@|ASSO @X1@/);
+  assert.match(text, /0 @M1@ OBJE\n1 FILE bilder\/M1-[0-9a-f]{8}\.webp\n2 FORM webp\n2 TITL Fritz im Garten/, 'a picture is named as the export holds it');
+  assert.match(text, /1 FILE bilder\/M4-[0-9a-f]{8}\.pdf\n2 FORM pdf/);
+  for (const file of [...text.matchAll(/\n1 FILE (bilder\/\S+)/g)].map(m => m[1])) assert.ok(there(file), file);
+});
+
 test('nothing names the instance any more', () => {
   for (const file of texts()) {
     const text = read(file);
