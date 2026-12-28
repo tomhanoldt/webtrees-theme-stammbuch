@@ -4,9 +4,13 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600]  >  the folder, as a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password]  >  a tar stream
  *
- * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php)
+ * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
+ * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
+ * that is drawn here and handed over in a file of its own, never said: export/Package.php.)
+ *
+ * The stream holds `folder/` (the export), and with --zip `folder.zip`, with --password `folder-passwort.txt`.
  *
  * It reads the pages as the app's own handlers make them, as a member of the family who is
  * linked to that person and who is made up for the run (export/Member.php), with everyone
@@ -24,6 +28,7 @@ use Familienbuch\Export\GedcomPart;
 use Familienbuch\Export\Instance;
 use Familienbuch\Export\Limit;
 use Familienbuch\Export\Member;
+use Familienbuch\Export\Package;
 use Familienbuch\Export\Pages;
 use Familienbuch\Export\Pictures;
 use Familienbuch\Export\Scope;
@@ -65,8 +70,13 @@ require __DIR__ . '/export/Addresses.php';
 require __DIR__ . '/export/Html.php';
 require __DIR__ . '/export/Pages.php';
 require __DIR__ . '/export/Pictures.php';
+require __DIR__ . '/export/Package.php';
 // (the module itself loads it too, later, when webtrees boots its modules: the scope is needed before)
 require_once Webtrees::MODULES_DIR . 'stammbaum/Export.php';
+
+/** Where the app and the research method it shows come from: named at the foot of every page. */
+const APP       = 'https://github.com/tomhanoldt/webtrees-theme-stammbuch';
+const FRAMEWORK = 'https://github.com/tomhanoldt/stammbuch-research-framework';
 
 /** The versions of webtrees the made-up member was tried with (`make export-test`): it relies on how webtrees works inside. */
 const TRIED_WITH = ['2.2.6'];
@@ -96,14 +106,24 @@ $fail = static function (string $why) use ($say): never {
 
 [, $name, $xref] = $argv + [1 => '', 2 => ''];
 $widths = ['width' => 1024, 'width-evidence' => 1600];
+$zip    = null;  // the name of the folder inside the zip, when one is asked for
+$locked = false; // whether the zip gets a password
 foreach (array_slice($argv, 3) as $option) {
-    if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) !== 1) {
-        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, 100 to 9999)');
+    if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
+        $widths[$m[1]] = (int) $m[2];
+    } elseif (preg_match('/^--zip=(.+)$/', $option, $m) === 1) {
+        $zip = $m[1];
+    } elseif ($option === '--password') {
+        $locked = true;
+    } else {
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password)');
     }
-    $widths[$m[1]] = (int) $m[2];
 }
 if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
-    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>]');
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password]');
+}
+if ($locked && $zip === null) {
+    $fail('--password locks the zip: it needs --zip=<name>');
 }
 
 // the folder of this run, removed again whatever happens
@@ -216,7 +236,19 @@ try {
 
         return preg_match('/^[a-z0-9]{1,8}$/', $type) === 1 ? ['id' => substr($file->factId(), 0, 8), 'type' => $type] : null;
     });
-    $pages     = new Pages($out, $addresses, $page, Export::left());
+    // The foot of every page: for whom and when, the GEDCOM, where the app and the method come from.
+    $foot = static function () use ($family, $xref): string {
+        static $made = null;
+
+        return $made ??= view('_stammbuch_::export-foot', [
+            'person'    => trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
+            'date'      => Registry::timestampFactory()->now()->isoFormat('LL'),
+            'gedcom'    => '../familie.ged',
+            'app'       => APP,
+            'framework' => FRAMEWORK,
+        ]);
+    };
+    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot);
     $tree      = '/tree/' . rawurlencode($name);
 
     // The pages everyone has.
@@ -341,7 +373,28 @@ try {
         . '<meta http-equiv="refresh" content="0; url=' . Addresses::PAGES . '/index.html"><title>' . $title . '</title></head>'
         . '<body><p><a href="' . Addresses::PAGES . '/index.html">' . $title . "</a></p></body></html>\n");
 
-    $say(count($pages->written()) . ' files written.');
+    $size = array_sum(array_map(static fn (string $file): int => (int) filesize($out . '/folder/' . $file), $pages->written()));
+    $say(sprintf(
+        'It holds %d people, %d stories, %d tasks and %d pictures: %d files, %.0f MB.',
+        count($map->people),
+        count($stories),
+        count($tasks),
+        count(array_filter($addresses->media(), static fn (array $which): bool => !$which['small'])) + count($addresses->storyPictures()) - count($missing),
+        count($pages->written()),
+        $size / 1e6,
+    ));
+
+    // The export as one file to pass on, locked when asked for. The password is drawn here and
+    // written to a file of its own: it is never said, not here and not by whoever runs this.
+    if ($zip !== null) {
+        $password = $locked ? Package::password() : null;
+        Package::zip($out . '/folder', $out . '/folder.zip', $zip, $password);
+        if ($password !== null) {
+            file_put_contents($out . '/folder-passwort.txt', $password . "\n");
+            chmod($out . '/folder-passwort.txt', 0o600);
+        }
+        $say(sprintf('The zip: %.0f MB%s.', filesize($out . '/folder.zip') / 1e6, $locked ? ', locked' : ''));
+    }
 } catch (Throwable $error) {
     $fail($error->getMessage() . "\n" . $error->getTraceAsString());
 }

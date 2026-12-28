@@ -191,33 +191,49 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 # that opens without a server, with everyone that person can reach over family links. tools/export.php
 # reads the pages inside the container, as a member of the family who is made up for the run; nothing
 # is written to the database. It builds the folder in a temporary place of its own inside the container
-# and hands it over as one stream, which is unpacked into OUT: nothing is left in the container, and
-# ./data is never written to.
+# and hands it over as one stream: nothing is left in the container, and ./data is never written to.
+#
+# ZIP=1 writes the export also as one file to pass on, OUT.zip, which holds it as a folder of OUT's
+# name. PASSWORD=1 locks that zip: the password is drawn at random inside the container and written
+# to OUT-passwort.txt, readable by its owner only. It is never printed and never an argument.
+# WIDTH and WIDTH_EVIDENCE: how wide a picture is at most (1024 and 1600 pixels without them).
+#
+# The stream is unpacked beside OUT first (OUT.part) and moved into place when it is whole, so a run
+# that fails leaves no half export where one is looked for.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [WIDTH=1024] [WIDTH_EVIDENCE=1600]
-	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder>' >&2; exit 1; }
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
+	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
+	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
 	@[ ! -e "$(OUT)" ] || [ -z "$$(find "$(OUT)" -mindepth 1 -print -quit)" ] \
 		|| { echo 'ERROR: $(OUT) holds something already: an export is only written into a folder that is empty or not there' >&2; exit 1; }
+	@for f in "$(OUT).part" $(if $(ZIP),"$(OUT).zip" "$(OUT)-passwort.txt"); do \
+		[ ! -e "$$f" ] || { echo "ERROR: $$f is there already: move it away first" >&2; exit 1; }; \
+	done
 	@$(MAKE) --no-print-directory mounts-check
-	@mkdir -p "$(OUT)"
-	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" $(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) | tar -x -C "$(OUT)"
-	@echo "The export is in $(OUT)"
+	@mkdir -p "$(OUT).part"
+	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" \
+			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
+			$(if $(ZIP),"--zip=$(notdir $(OUT))") $(if $(PASSWORD),--password) \
+		| tar -x -C "$(OUT).part" \
+		|| { find "$(OUT).part" -depth -delete; exit 1; }
+	@{ [ ! -d "$(OUT)" ] || rmdir "$(OUT)"; } && mv "$(OUT).part/folder" "$(OUT)"
+	@[ ! -f "$(OUT).part/folder.zip" ] || mv "$(OUT).part/folder.zip" "$(OUT).zip"
+	@[ ! -f "$(OUT).part/folder-passwort.txt" ] || { mv "$(OUT).part/folder-passwort.txt" "$(OUT)-passwort.txt" && chmod 600 "$(OUT)-passwort.txt"; }
+	@rmdir "$(OUT).part"
+	@echo "The export is in $(OUT)$(if $(ZIP), and in $(OUT).zip)"
+	@[ -z "$(PASSWORD)" ] || echo "The password of the zip is in $(OUT)-passwort.txt"
 
-# The static export tried as a whole (docs/specs/static-export.md): the made-up family, with a second
-# family that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:
+# The static export tried as a whole (docs/specs/static-export.md): the made-up family, with people
+# that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:
 # a copy of the app in a temporary folder, its own compose project and port, never this folder's ./data),
-# exported and checked: what the folder holds (tools/export/check.js), and that the database is to the
-# last row what it was before. Not part of `make test`: it starts an instance and takes a minute or
-# two. Run it before every commit that touches the export.
+# exported and checked (tools/export/test.sh): what the folder holds, that the zip opens with its
+# password only and the password is not said, and that the database is to the last row what it was
+# before. Not part of `make test`: it starts an instance and takes a minute or two. Run it before
+# every commit that touches the export.
 .PHONY: export-test
 export-test: ## Export the made-up family from a throwaway instance and check the folder (docs/specs/static-export.md)
-	@tools/export/test-instance.sh sh -c ' \
-		before=$$(sqlite3 data/webtrees.sqlite .dump | shasum); \
-		$(MAKE) --no-print-directory export PERSON=I4 OUT="$$EXPORT_TEST_OUT" || exit 1; \
-		[ "$$(sqlite3 data/webtrees.sqlite .dump | shasum)" = "$$before" ] \
-			|| { echo "export-test: the export changed the database" >&2; exit 1; }; \
-		docker run --rm -v "$$EXPORT_TEST_OUT:/export:ro" -v "$$PWD/tools/export:/t:ro" $(NODE_IMAGE) node --test /t/check.js'
+	@NODE_IMAGE=$(NODE_IMAGE) WEBTREES_IMAGE=$(WEBTREES_IMAGE) tools/export/test-instance.sh tools/export/test.sh
 
 ##@ Inspect
 

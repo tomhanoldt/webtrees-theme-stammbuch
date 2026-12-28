@@ -49,6 +49,24 @@ test('one opens index.html, and it leads to the Start page', () => {
   assert.match(read('seiten/index.html'), /<title>[^<]+<\/title>/);
 });
 
+test('every page ends with what this is: for whom, when, the GEDCOM, where the app and the method come from', () => {
+  for (const page of pages()) {
+    const foot = read(page).match(/<footer[^>]*wt-footers[^>]*>([\s\S]*?)<\/footer>/);
+    assert.ok(foot, `${page} has a foot`);
+    assert.match(foot[1], /Ein statischer Export des Stammbaums für Fritz Becker, erstellt am \d+\. \S+ \d{4}\./, page);
+    assert.match(foot[1], /<a href="\.\.\/familie\.ged" download="">/, page);
+    assert.match(foot[1], /https:\/\/github\.com\/[^"]+\/webtrees-theme-stammbuch"/, page);
+    assert.match(foot[1], /https:\/\/github\.com\/[^"]+\/stammbuch-research-framework"/, page);
+    assert.doesNotMatch(foot[1], /webtrees\.net|wt-footer-/, `${page}: none of webtrees' own foot lines`);
+  }
+});
+
+test('a page does not offer what a folder cannot do: taking a task, suggesting a change', () => {
+  assert.match(read('seiten/index.html'), /Aufgaben, bei denen du helfen könntest<\/h3>/);
+  assert.doesNotMatch(read('seiten/index.html'), /<p class="fz-promise">[^<]*Administrator/);
+  assert.match(read('seiten/aufgaben.html'), /<p class="au-intro">[^<]*sag es dem, von dem du diesen Export hast\.<\/p>/);
+});
+
 test('the pages of the app are there, and each says that it is one of an export', () => {
   for (const page of ['index', 'stammbaum', 'personen', 'geschichten', 'lexikon', 'aufgaben']) {
     assert.ok(there(`seiten/${page}.html`), page);

@@ -52,9 +52,9 @@ function addresses(): Addresses
     return new Addresses(BASE, 'familie', static fn (string $xref, string $fact): array|null => $xref === 'M4' ? ['id' => 'db70b933', 'type' => 'webp'] : null);
 }
 /** The body of a page with this in it, frozen. */
-function frozen(string $body, array $remove = [], Addresses|null $addresses = null): string
+function frozen(string $body, array $remove = [], Addresses|null $addresses = null, array $fill = []): string
 {
-    $html = Html::freeze('<!DOCTYPE html><html lang="de"><head><title>T</title></head><body>' . $body . '</body></html>', $addresses ?? addresses(), $remove);
+    $html = Html::freeze('<!DOCTYPE html><html lang="de"><head><title>T</title></head><body>' . $body . '</body></html>', $addresses ?? addresses(), $remove, [], $fill);
     preg_match('~<body>(.*)</body>~s', $html, $m);
 
     return $m[1];
@@ -147,6 +147,10 @@ check('data the instance answers with by itself', function (): void {
 
 check('a page of an export says that it is one', function (): void {
     has('<html lang="de" data-export="">', Html::freeze('<!DOCTYPE html><html lang="de"><head><title>T</title></head><body></body></html>', addresses(), [], ['data-export' => '']));
+});
+
+check('an element of the page is given what an export puts there', function (): void {
+    same('<footer class="f"><p>made for <a href="../familie.ged">A &amp; B</a></p></footer>', frozen('<footer class="f"><div class="old">x</div></footer>', ['.old'], null, ['footer.f' => '<p>made for <a href="../familie.ged">A &amp; B</a></p>']));
 });
 
 check('what an export does not show is taken out by its selector', function (): void {

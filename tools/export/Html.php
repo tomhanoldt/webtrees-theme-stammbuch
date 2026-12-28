@@ -70,15 +70,22 @@ final class Html
     /**
      * @param list<string>         $remove CSS selectors of what a page of an export does not show
      * @param array<string,string> $mark   attributes for the page's root element (how a page says that it is one of an export)
+     * @param array<string,string> $fill   a CSS selector => the HTML that element holds in an export (the foot of the page)
      *
      * @throws UnknownAddress
      */
-    public static function freeze(string $html, Addresses $addresses, array $remove = [], array $mark = []): string
+    public static function freeze(string $html, Addresses $addresses, array $remove = [], array $mark = [], array $fill = []): string
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         (new self($addresses))->document($document, $remove);
         foreach ($mark as $name => $value) {
             $document->documentElement?->setAttribute($name, $value);
+        }
+        foreach ($fill as $selector => $content) {
+            $element = $document->querySelector($selector);
+            if ($element !== null) {
+                $element->innerHTML = $content;
+            }
         }
 
         return $document->saveHtml();

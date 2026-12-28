@@ -82,12 +82,14 @@ final class Pages
 
     private readonly string $leak;
 
+
     /**
      * @param string                 $out     the folder
      * @param Closure(string):string $ask     the path of a page of the instance => what the instance answers
      * @param list<string>           $outside the ids of the records the export leaves out
+     * @param Closure():string       $foot    the foot of every page, as HTML (asked for when a page has been read: it is written in the page's language)
      */
-    public function __construct(private readonly string $out, private readonly Addresses $addresses, private readonly Closure $ask, array $outside)
+    public function __construct(private readonly string $out, private readonly Addresses $addresses, private readonly Closure $ask, array $outside, private readonly Closure $foot)
     {
         $this->leak = $outside === [] ? '' : '/(?:["=\/@>-]|&quot;)(?:' . implode('|', array_map(static fn (string $id): string => preg_quote($id, '/'), $outside)) . ')(?:["&#@<-]|\.html|\.js)/';
     }
@@ -101,7 +103,7 @@ final class Pages
     {
         $html = ($this->ask)($path);
         try {
-            $this->write(Addresses::PAGES . '/' . $file, Html::freeze($html, $this->addresses, self::REMOVE, ['data-export' => '']));
+            $this->write(Addresses::PAGES . '/' . $file, Html::freeze($html, $this->addresses, self::REMOVE, ['data-export' => ''], ['footer.wt-footers' => ($this->foot)()]));
         } catch (UnknownAddress $unknown) {
             throw new RuntimeException('the page ' . $path . ' names an address the export does not know: ' . $unknown->getMessage(), 0, $unknown);
         }
