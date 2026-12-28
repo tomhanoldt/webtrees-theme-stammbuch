@@ -145,13 +145,16 @@ gedcom-l: ## Switch on webtrees' GEDCOM-L tags (needed by the research tasks)
 	$(DC) exec -T -u www-data webtrees php index.php site-setting CUSTOM_GEDCOM_L_TAGS 1
 
 # Module translations are global in webtrees: a source text that webtrees itself also uses would
-# change webtrees' own German. Lists every such clash (needs the server running); keep it empty.
+# change webtrees' own translation of it. Lists every such clash, for each language the modules
+# bring (German, Spanish), against webtrees' own texts in that language (needs the server running);
+# keep it empty: give the text webtrees' own translation, or pick a more specific English text.
 .PHONY: i18n-check
-i18n-check: ## List module texts that clash with webtrees' own German translations
-	@$(DC) exec -T webtrees php -r '$$core = require "/var/www/webtrees/resources/lang/de/messages.php"; $$n = 0; \
-		foreach (glob("/var/www/webtrees/modules_v4/*/resources/lang/de.json") as $$f) \
+i18n-check: ## List module texts that clash with webtrees' own translations (each language the modules bring)
+	@$(DC) exec -T webtrees php -r '$$n = 0; \
+		foreach (glob("/var/www/webtrees/modules_v4/*/resources/lang/??.json") as $$f) { \
+		$$lang = basename($$f, ".json"); $$core = require "/var/www/webtrees/resources/lang/$$lang/messages.php"; \
 		foreach (json_decode(file_get_contents($$f), true) as $$k => $$v) \
-		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), ": \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } \
+		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), " ($$lang): \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } } \
 		exit($$n > 0 ? 1 : 0);' && echo "no clashes"
 
 # The stories (docs/operations.md, "Geschichten"): the research repo writes a folder with all of them
@@ -197,18 +200,32 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 # is written to the database. It builds the folder in a temporary place of its own inside the container
 # and hands it over as one stream: nothing is left in the container, and ./data is never written to.
 #
-# ZIP=1 writes the export also as one file to pass on, OUT.zip, which holds it as a folder of OUT's
-# name. PASSWORD=1 locks that zip: the password is drawn at random inside the container and written
-# to OUT-passwort.txt, readable by its owner only. It is never printed and never an argument.
+# ZIP=1 writes the export also as one file to pass on, <folder>.zip, which holds it as a folder of
+# that name. PASSWORD=1 locks that zip: the password is drawn at random inside the container and written
+# to <folder>-passwort.txt, readable by its owner only. It is never printed and never an argument.
 # WIDTH and WIDTH_EVIDENCE: how wide a picture is at most (1024 and 1600 pixels without them).
 # CONTACT=<an e-mail address>: whom a reader of the export writes to. A task's page then offers to
 # hand the task in and to ask about it, and the foot of every page to ask: each opens the reader's
 # own mail program. Without it the pages offer no way to write.
+# LANGUAGE=<tag>: the language the export is read in (de, es, …: one webtrees has switched on; the
+# app's own texts exist in English, German and Spanish). Without it the language the instance shows
+# to someone who has chosen none. Only the command line counts: in the environment LANGUAGE belongs
+# to the shell.
+# TITLE="…": what the pages call the tree, where the instance's own title is not what a reader of
+# this export should see (it is in one language; nothing on the instance changes).
 #
-# The stream is unpacked beside OUT first (OUT.part) and moved into place when it is whole, so a run
-# that fails leaves no half export where one is looked for.
+# The folder is not OUT itself but OUT-<day>-<commit>: the day the export was made and the commit
+# of the app that made it (with "-dirty" when the folder held changes that were not committed), so
+# that an export says of itself what it is, also when it has been passed on. The same two stand at
+# the foot of every page and in the head of the GEDCOM. The zip and the password file carry the name too.
+EXPORT_DATE    := $(shell date +%Y-%m-%d)
+EXPORT_VERSION ?= $(or $(shell git describe --always --dirty --abbrev=7 2>/dev/null),unversioned)
+EXPORT_TO       = $(OUT)-$(EXPORT_DATE)-$(EXPORT_VERSION)
+#
+# The stream is unpacked beside that folder first (….part) and moved into place when it is whole, so
+# a run that fails leaves no half export where one is looked for.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [LANGUAGE=es] [TITLE="…"] [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
 	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [CONTACT=<an e-mail address>] [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
@@ -216,24 +233,26 @@ export: ## The app for one person as a folder that opens without a server: make 
 	@d="$(OUT)"; while [ ! -d "$$d" ]; do d=$$(dirname "$$d"); done; \
 		! git -C "$$d" rev-parse --is-inside-work-tree > /dev/null 2>&1 \
 		|| { echo 'ERROR: $(OUT) lies inside a git repository: an export is written to a folder outside every repository' >&2; exit 1; }
-	@[ ! -e "$(OUT)" ] || [ -z "$$(find "$(OUT)" -mindepth 1 -print -quit)" ] \
-		|| { echo 'ERROR: $(OUT) holds something already: an export is only written into a folder that is empty or not there' >&2; exit 1; }
-	@for f in "$(OUT).part" $(if $(ZIP),"$(OUT).zip" "$(OUT)-passwort.txt"); do \
+	@[ ! -e "$(EXPORT_TO)" ] || [ -z "$$(find "$(EXPORT_TO)" -mindepth 1 -print -quit)" ] \
+		|| { echo 'ERROR: $(EXPORT_TO) holds something already: an export is only written into a folder that is empty or not there' >&2; exit 1; }
+	@for f in "$(EXPORT_TO).part" $(if $(ZIP),"$(EXPORT_TO).zip" "$(EXPORT_TO)-passwort.txt"); do \
 		[ ! -e "$$f" ] || { echo "ERROR: $$f is there already: move it away first" >&2; exit 1; }; \
 	done
 	@$(MAKE) --no-print-directory mounts-check
-	@mkdir -p "$(OUT).part"
+	@mkdir -p "$(EXPORT_TO).part"
 	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" \
 			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
-			$(if $(ZIP),"--zip=$(notdir $(OUT))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
-		| tar -x -C "$(OUT).part" \
-		|| { find "$(OUT).part" -depth -delete; exit 1; }
-	@{ [ ! -d "$(OUT)" ] || rmdir "$(OUT)"; } && mv "$(OUT).part/folder" "$(OUT)"
-	@[ ! -f "$(OUT).part/folder.zip" ] || mv "$(OUT).part/folder.zip" "$(OUT).zip"
-	@[ ! -f "$(OUT).part/folder-passwort.txt" ] || { mv "$(OUT).part/folder-passwort.txt" "$(OUT)-passwort.txt" && chmod 600 "$(OUT)-passwort.txt"; }
-	@rmdir "$(OUT).part"
-	@echo "The export is in $(OUT)$(if $(ZIP), and in $(OUT).zip)"
-	@[ -z "$(PASSWORD)" ] || echo "The password of the zip is in $(OUT)-passwort.txt"
+			$(if $(ZIP),"--zip=$(notdir $(EXPORT_TO))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
+			$(if $(filter command line,$(origin LANGUAGE)),"--language=$(LANGUAGE)") $(if $(TITLE),"--title=$(TITLE)") \
+			--made=$(EXPORT_DATE) "--version=$(EXPORT_VERSION)" \
+		| tar -x -C "$(EXPORT_TO).part" \
+		|| { find "$(EXPORT_TO).part" -depth -delete; exit 1; }
+	@{ [ ! -d "$(EXPORT_TO)" ] || rmdir "$(EXPORT_TO)"; } && mv "$(EXPORT_TO).part/folder" "$(EXPORT_TO)"
+	@[ ! -f "$(EXPORT_TO).part/folder.zip" ] || mv "$(EXPORT_TO).part/folder.zip" "$(EXPORT_TO).zip"
+	@[ ! -f "$(EXPORT_TO).part/folder-passwort.txt" ] || { mv "$(EXPORT_TO).part/folder-passwort.txt" "$(EXPORT_TO)-passwort.txt" && chmod 600 "$(EXPORT_TO)-passwort.txt"; }
+	@rmdir "$(EXPORT_TO).part"
+	@echo "The export is in $(EXPORT_TO)$(if $(ZIP), and in $(EXPORT_TO).zip)"
+	@[ -z "$(PASSWORD)" ] || echo "The password of the zip is in $(EXPORT_TO)-passwort.txt"
 
 # The static export tried as a whole (docs/specs/static-export.md): the made-up family, with people
 # that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:

@@ -913,6 +913,49 @@ test('kinship.yours: a relationship as "your ...", with the right word for her a
   assert.equal(K.yours('Tante', 'F', 'fr'), 'your Tante', 'any other language: English');
 });
 
+test('kinship in Spanish: the names a speaker would use, for her, for him and for someone whose sex is not known', () => {
+  const K = require('../resources/lang/kinship.js');
+  const blood = (u, d, sex = 'M', half = false) => K.name({ type: 'blood', u, d, sex, half }, 'es');
+  // up and down the direct line
+  assert.deepEqual([1, 2, 3, 4, 5].map(u => blood(u, 0)), ['Padre', 'Abuelo', 'Bisabuelo', 'Tatarabuelo', 'Trastatarabuelo']);
+  assert.deepEqual([1, 2, 3, 4, 5].map(u => blood(u, 0, 'F')), ['Madre', 'Abuela', 'Bisabuela', 'Tatarabuela', 'Trastatarabuela']);
+  assert.equal(blood(7, 0, 'F'), 'Antepasada de 7.ª generación');
+  assert.deepEqual([1, 2, 3, 4, 5].map(d => blood(0, d, 'F')), ['Hija', 'Nieta', 'Bisnieta', 'Tataranieta', 'Chozna']);
+  assert.equal(blood(0, 6), 'Descendiente de 6.ª generación');
+  assert.equal(blood(1, 0, 'U'), 'Padre o madre');
+  assert.equal(blood(0, 1, 'U'), 'Hijo o hija');
+  assert.equal(blood(0, 0), 'La misma persona');
+  // beside it
+  assert.equal(blood(1, 1), 'Hermano');
+  assert.equal(blood(1, 1, 'F', true), 'Media hermana');
+  assert.equal(blood(1, 1, 'U', true), 'Medio hermano o media hermana');
+  assert.deepEqual([2, 3, 4].map(u => blood(u, 1)), ['Tío', 'Tío abuelo', 'Tío bisabuelo']);
+  assert.equal(blood(3, 1, 'F'), 'Tía abuela');
+  assert.deepEqual([2, 3, 4].map(d => blood(1, d, 'F')), ['Sobrina', 'Sobrina nieta', 'Sobrina bisnieta']);
+  assert.equal(blood(2, 2), 'Primo');
+  assert.equal(blood(3, 3, 'F'), 'Prima segunda');
+  assert.equal(blood(4, 4, 'U'), 'Primo tercero o prima tercera');
+  assert.equal(blood(3, 2), 'Primo, una generación antes');
+  assert.equal(blood(2, 4, 'F'), 'Prima, 2 generaciones después');
+  assert.equal(blood(12, 12), 'Primo de 11.º grado');
+  // by marriage
+  assert.equal(K.name({ type: 'partner', sex: 'F', married: true }, 'es'), 'Esposa');
+  assert.equal(K.name({ type: 'partner', sex: 'M', married: false }, 'es-ES'), 'Pareja');
+  assert.equal(K.name({ type: 'parentInLaw', sex: 'F' }, 'es'), 'Suegra');
+  assert.equal(K.name({ type: 'siblingInLaw', sex: 'M' }, 'es'), 'Cuñado');
+  assert.equal(K.name({ type: 'stepParent', sex: 'F' }, 'es'), 'Madrastra');
+  assert.equal(K.name({ type: 'childInLaw', sex: 'F' }, 'es'), 'Nuera');
+  assert.equal(K.name({ type: 'childInLaw', sex: 'M' }, 'es'), 'Yerno');
+  assert.equal(K.name({ type: 'byMarriage', blood: { type: 'blood', u: 2, d: 1, sex: 'F' } }, 'es'), 'Tía (por matrimonio)');
+  assert.equal(K.name({ type: 'of', who: { sex: 'M', married: true }, blood: { type: 'blood', u: 2, d: 2, sex: 'F' }, label: 'Ana' }, 'es'), 'Esposo de la prima Ana');
+  assert.equal(K.name({ type: 'of', who: { sex: 'F', married: false }, blood: { type: 'blood', u: 1, d: 1, sex: 'M' }, label: 'Luis' }, 'es'), 'Pareja del hermano Luis');
+  assert.equal(K.name({ type: 'partnersRelative', blood: { type: 'blood', u: 1, d: 1, sex: 'F' }, who: { sex: 'M', married: true }, label: 'Luis' }, 'es'), 'Hermana del esposo Luis');
+  assert.equal(K.name({ type: 'married' }, 'es'), 'Parentesco por matrimonio');
+  // "your …"
+  assert.equal(K.yours('Tía abuela', 'F', 'es'), 'tu tía abuela');
+  assert.equal(K.yours('Bisabuelo', 'M', 'es'), 'tu bisabuelo');
+});
+
 test('who is on the map: the direct line, with its brothers and sisters, and the rest faint around it', () => {
   // sideBranches: ME with parents, grandparents, a brother, an aunt (TA) with family, in-laws
   const model = sideBranches();

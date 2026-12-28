@@ -33,7 +33,7 @@ Corrected before building if one of them is wrong.
 3. X is a person of the tree. What X "can see" is what a member of the family sees on the site
    (the living in full), narrowed to the people X can reach over family links. X needs no account:
    the pages are read as a made-up member who is linked to X (Decision 2).
-4. One language per export: the language the pages are read in.
+4. One language per export: the language the pages are read in, which `LANGUAGE` names (Decision 10).
 5. What is added to webtrees' person page for the export (the evidence with facsimiles) is added
    on the live site as well: one code.
 6. The pictures of the export are made for looking at. The originals stay with the instance.
@@ -359,6 +359,12 @@ Answered by Tom on 28 December 2026.
 8. **A contact address** given when the export is made (`CONTACT`): to hand a task in and to ask
    for more information, as links that open the reader's mail program.
 9. **The size stays** as it is (a zip of 157 MB for the family's tree).
+10. **A language to read it in** (`LANGUAGE=es`): asked for with the export of a second family,
+    whose relatives read Spanish. The app's own texts were German and English until then; they
+    are in Spanish too now, on the site as in an export.
+11. **An export says when and by what it was made:** the day and the commit of the app are part of
+    the folder's name ("diese 2 Daten sollten mit in den Ordnernamen"), and stand at the foot of
+    every page and in the GEDCOM's head.
 
 ## What the review changed
 
@@ -385,5 +391,5 @@ A fresh reader went through intent, specification and plan against the code befo
 None at the moment. Found out: webtrees can be asked as a made-up member; the map service answers
 a page opened from a folder (Chrome); an export of the family's tree is a folder of about 280 MB
 and a zip of about 160 MB, made in three to four minutes; the pages work from a folder in
-Chromium, Firefox and WebKit. Not tried: Safari itself (WebKit is its engine, not the program), a
-phone, and a tree in another language than German.
+Chromium, Firefox and WebKit, and come in Spanish when asked for. Not tried: Safari itself (WebKit
+is its engine, not the program) and a phone.

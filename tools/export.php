@@ -4,12 +4,16 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>]  >  a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--title=<text>] [--made=<yyyy-mm-dd>] [--version=<commit>]  >  a tar stream
  *
  * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
  * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
  * that is drawn here and handed over in a file of its own, never said: export/Package.php. --contact: the address a
- * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.)
+ * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.
+ * --language: the language the export is read in, one that webtrees has switched on; without it the language the
+ * instance shows to someone who has chosen none. --title: what the pages call the tree (the instance's own title is in
+ * one language, and an export may be read in another). --made and --version: the day and the commit of the app, which
+ * `make export` puts into the folder's name and which the foot of every page and the GEDCOM's head repeat.)
  *
  * The stream holds `folder/` (the export), and with --zip `folder.zip`, with --password `folder-passwort.txt`.
  *
@@ -37,6 +41,7 @@ use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Http\Dispatcher;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\MediaFile;
 use Fisharebest\Webtrees\Http\Middleware\BaseUrl;
@@ -54,6 +59,7 @@ use Fisharebest\Webtrees\Services\TreeService;
 use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Webtrees;
+use Illuminate\Database\QueryException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -78,6 +84,10 @@ require_once Webtrees::MODULES_DIR . 'stammbaum/Export.php';
 /** Where the app and the research method it shows come from: named at the foot of every page. */
 const APP       = 'https://github.com/tomhanoldt/webtrees-theme-stammbuch';
 const FRAMEWORK = 'https://github.com/tomhanoldt/stammbuch-research-framework';
+
+/** How often a page is asked for while somebody else is writing to the database, and how many seconds lie between two tries. */
+const BUSY_ATTEMPTS = 8;
+const BUSY_WAIT     = 3;
 
 /** The versions of webtrees the made-up member was tried with (`make export-test`): it relies on how webtrees works inside. */
 const TRIED_WITH = ['2.2.6'];
@@ -110,6 +120,10 @@ $widths = ['width' => 1024, 'width-evidence' => 1600];
 $zip    = null;  // the name of the folder inside the zip, when one is asked for
 $locked = false; // whether the zip gets a password
 $contact = '';   // the address a reader of the export writes to
+$language = '';  // the language the pages are read in; '' for the one the instance shows by itself
+$title = '';     // what the pages call the tree; '' for the title the instance gives it
+$made = date('Y-m-d'); // the day the export is made, as whoever runs it counts the days
+$version = '';   // the commit of the app that makes it; '' when that is not known
 foreach (array_slice($argv, 3) as $option) {
     if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
         $widths[$m[1]] = (int) $m[2];
@@ -119,12 +133,20 @@ foreach (array_slice($argv, 3) as $option) {
         $locked = true;
     } elseif (preg_match('/^--contact=(.+)$/', $option, $m) === 1 && filter_var($m[1], FILTER_VALIDATE_EMAIL) !== false) {
         $contact = $m[1];
+    } elseif (preg_match('/^--language=([a-z]{2,3}(?:-[A-Za-z]{2,8})*)$/', $option, $m) === 1) {
+        $language = $m[1];
+    } elseif (preg_match('/^--title=(.*\S.*)$/u', $option, $m) === 1) {
+        $title = trim($m[1]);
+    } elseif (preg_match('/^--made=(\d{4}-\d{2}-\d{2})$/', $option, $m) === 1) {
+        $made = $m[1];
+    } elseif (preg_match('/^--version=([A-Za-z0-9._-]{1,60})$/', $option, $m) === 1) {
+        $version = $m[1];
     } else {
-        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>)');
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>, --language=<a language of webtrees, as de or es>, --title=<the family\'s name on the pages>)');
     }
 }
 if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
-    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>]');
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--title=<text>]');
 }
 if ($locked && $zip === null) {
     $fail('--password locks the zip: it needs --zip=<name>');
@@ -210,7 +232,7 @@ try {
         ReadConfigIni::class,
         new Instance(),
         BaseUrl::class,
-        new Member($name, $xref),
+        new Member($name, $xref, $language, $title),
         UseLanguage::class,
         UseTheme::class,
         LoadRoutes::class,
@@ -220,8 +242,22 @@ try {
     ];
 
     /** What the instance answers at a path, as the made-up member gets it. Anything but an answer in full is an error: an export has no half pages. */
-    $page = static function (string $path) use ($way, $ask): string {
-        $response = $ask($way, $path);
+    $page = static function (string $path) use ($way, $ask, $say): string {
+        // On a server that is in use somebody else may be writing at this moment (an import, a
+        // reader's visit), and the little a page writes while it is made (and that is rolled back)
+        // finds the database locked. That passes: the page is asked for again, a few times.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $response = $ask($way, $path);
+                break;
+            } catch (QueryException $busy) {
+                if ($attempt === BUSY_ATTEMPTS || !str_contains($busy->getMessage(), 'database is locked')) {
+                    throw $busy;
+                }
+                $say('The database is in use by someone else; waiting to read ' . $path . ' again (' . $attempt . ').');
+                sleep(BUSY_WAIT);
+            }
+        }
         if ($response->getStatusCode() !== 200) {
             throw new RuntimeException($path . ' answered ' . $response->getStatusCode() . ' ' . $response->getHeaderLine('location'));
         }
@@ -250,12 +286,13 @@ try {
         return preg_match('/^[a-z0-9]{1,8}$/', $type) === 1 ? ['id' => substr($file->factId(), 0, 8), 'type' => $type] : null;
     });
     // The foot of every page: for whom and when, the GEDCOM, where the app and the method come from.
-    $foot = static function () use ($family, $xref): string {
-        static $made = null;
+    $foot = static function () use ($family, $xref, $made, $version): string {
+        static $html = null;
 
-        return $made ??= view('_stammbuch_::export-foot', [
+        return $html ??= view('_stammbuch_::export-foot', [
             'person'    => trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
-            'date'      => Registry::timestampFactory()->now()->isoFormat('LL'),
+            'date'      => Registry::timestampFactory()->fromString($made, 'Y-m-d')->isoFormat('LL'),
+            'version'   => $version,
             'gedcom'    => '../familie.ged',
             'app'       => APP,
             'framework' => FRAMEWORK,
@@ -268,6 +305,9 @@ try {
 
     // The pages everyone has.
     $pages->page('index.html', $tree);
+    if ($language !== '' && I18N::languageTag() !== $language) {
+        throw new RuntimeException('the pages come in "' . I18N::languageTag() . '", not in "' . $language . '": webtrees has no language of that tag switched on (Control panel, Languages)');
+    }
     $map     = Pages::carried($pages->page('stammbaum.html', $tree . '/stammbaum/' . rawurlencode($xref)), 'lupe-data');
     $pages->page('personen.html', $tree . '/personen');
     $stories = Pages::carried($pages->page('geschichten.html', $tree . '/geschichten'), 'gs-data')->stories;
@@ -377,7 +417,8 @@ try {
     $pages->add('familie.ged', GedcomPart::file(
         $family()->title(),
         trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
-        strtoupper(date('j M Y')),
+        strtoupper(date('j M Y', (int) strtotime($made))),
+        $version,
         $records,
     ));
 
@@ -385,7 +426,7 @@ try {
 
     // What one double-clicks: it leads to the Start page.
     $title = htmlspecialchars($family()->title());
-    $pages->add('index.html', '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    $pages->add('index.html', '<!DOCTYPE html><html lang="' . htmlspecialchars(I18N::languageTag()) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta http-equiv="refresh" content="0; url=' . Addresses::PAGES . '/index.html"><title>' . $title . '</title></head>'
         . '<body><p><a href="' . Addresses::PAGES . '/index.html">' . $title . "</a></p></body></html>\n");
 

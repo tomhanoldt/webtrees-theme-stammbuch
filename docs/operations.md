@@ -686,17 +686,24 @@ make export PERSON=I12 OUT=/abs/folder                    # the folder
 make export PERSON=I12 OUT=/abs/folder ZIP=1              # and /abs/folder.zip, to pass on as one file
 make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1   # the zip locked; its password in /abs/folder-passwort.txt
 make export PERSON=I12 OUT=/abs/folder CONTACT=name@example.org   # whom its readers write to
+make export PERSON=I12 OUT=/abs/folder LANGUAGE=es TITLE="Familia Ejemplo"   # read in Spanish, under a title in that language
 make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the widths of the pictures (these are the ones without saying)
 ```
 
+- **What it is called.** The folder is `OUT` with the day and the commit of the app added:
+  `/abs/folder-2026-12-28-9870a23` (and `….zip`, `…-passwort.txt`). An export made while the app's
+  folder held changes that were not committed says so: `…-9870a23-dirty`. The same day and commit
+  stand at the foot of every page and in the head of the GEDCOM (`1 DATE`, `2 VERS`), so an export
+  that was renamed or passed on still says when and by what it was made.
 - **Who is in it.** Everyone `PERSON` can reach over family links (parents, children, partners,
   and on from each of those), the living in full, as a member of the family sees them. Whoever is
   not connected to them has no record in it: no page, no list, no search, no data, no GEDCOM
   record. Where a text someone wrote (a story, a note, what a task says) names such a person by
   their record (`@I12@`), their name stands there as words, without a link. The command says how
   many people are in and how many are left out.
-- **What it leaves alone.** The database: nothing is written, no account is made. `OUT` must be
-  empty or not there, and it must not be inside a repository: an export is the family's data.
+- **What it leaves alone.** The database: nothing is written, no account is made. Where somebody
+  else is writing at that moment (an import, a reader), the export waits and goes on. The folder
+  must be empty or not there, and it must not be inside a repository: an export is the family's data.
 - **Accounts are not in it.** A task that somebody has taken says that it is taken, not by whom.
   A change that waits to be checked is not shown: an export is the tree as it is accepted.
 - **Whom its readers write to** is said with `CONTACT`: then a task's page offers "Aufgabe abgeben"
@@ -715,6 +722,12 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
   password, which every system opens by a double click: it keeps the file from whoever comes
   across it, not from someone who sets out to break it. Send the password by another way than
   the zip.
+- **The language** of an export is one: the one the instance shows to someone who has chosen none,
+  or the one named with `LANGUAGE` (a language webtrees has switched on; the app's own texts exist
+  in English, German and Spanish). The app's words and webtrees' come in that language; what the
+  family wrote (notes, tasks, sources) stays as it was written, and a story is shown in that
+  language where it has a version in it. The tree's title is the instance's; `TITLE` gives the
+  export another one (nothing on the instance changes).
 - **Maps** need a connection, as on the site.
 - **When webtrees is updated,** the export refuses to run until it was tried with the new version:
   `make export-test`, and when that passes, add the version to `TRIED_WITH` in `tools/export.php`.

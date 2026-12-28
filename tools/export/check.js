@@ -53,7 +53,7 @@ test('every page ends with what this is: for whom, when, the GEDCOM, where the a
   for (const page of pages()) {
     const foot = read(page).match(/<footer[^>]*wt-footers[^>]*>([\s\S]*?)<\/footer>/);
     assert.ok(foot, `${page} has a foot`);
-    assert.match(foot[1], /Ein statischer Export des Stammbaums für Fritz Becker, erstellt am \d+\. \S+ \d{4}\./, page);
+    assert.match(foot[1], /Ein statischer Export des Stammbaums für Fritz Becker, erstellt am \d+\. \S+ \d{4}\. Er öffnet sich ohne Server und ohne Konto\. Erzeugt mit Stand abc1234 der App\./, page);
     assert.match(foot[1], /<a href="\.\.\/familie\.ged" download="">/, page);
     assert.match(foot[1], /<a href="mailto:kontakt@example\.org\?subject=Familie%20Muster">Weitere Informationen<\/a>/, `${page}: whom to write to`);
     assert.match(foot[1], /https:\/\/github\.com\/[^"]+\/webtrees-theme-stammbuch"/, page);
@@ -200,6 +200,8 @@ test('every person has a page of their own: webtrees\' page of them, without tas
 test('the GEDCOM: exactly the people of the export, what they name, and nothing that leads out of it', () => {
   const lines = read('familie.ged').split('\n');
   assert.equal(lines[0], '0 HEAD');
+  assert.deepEqual(lines.slice(1, 3), ['1 SOUR Stammbuch', '2 VERS abc1234'], 'the head names the commit of the app that made it');
+  assert.match(lines.find(l => l.startsWith('1 DATE ')), /^1 DATE \d{1,2} [A-Z]{3} \d{4}$/);
   assert.equal(lines.at(-2), '0 TRLR');
   const records = new Map(lines.filter(l => /^0 @/.test(l)).map(l => l.match(/^0 @([^@]+)@ (\S+)/).slice(1)));
   const of = type => [...records].filter(([, t]) => t === type).map(([id]) => id);

@@ -463,14 +463,18 @@ WebKit as a relative would.
 
 ## Languages
 
-The code speaks English; every module ships `resources/lang/de.json` (source text => German).
+The code speaks English; every module ships `resources/lang/de.json` (source text => German)
+and `es.json` (Spanish). German holds every text the code shows; any other language holds exactly
+the same texts.
 `Stammbaum\ModuleTranslations` (used by all modules except the theme, which has its own few lines)
 hands these to webtrees as custom translations and to the page scripts as `i18n` in their JSON,
 already translated for the user's language, together with `lang` for `Intl` number and date
 formats. Scripts use `t('text', ...values)`; texts follow sprintf (`%s`, `%%`). Kinship names are
 not word-for-word translations but rules per language in `modules/stammbaum/resources/lang/kinship.js`
-(German and English; other languages get English), fed by the language-free description that
-`relationship()` in graph.js returns. A new language = one more `xx.json` per module (and, for
-kinship names, rules in kinship.js). Checks: `make test` (translations complete, no German left in
-code), `make i18n-check` (no clash with webtrees' own translations, which module translations
-would override everywhere).
+(German, English and Spanish; other languages get English), fed by the language-free description
+that `relationship()` in graph.js returns. A new language = one more `xx.json` per module (and, for
+kinship names, rules in kinship.js). Where webtrees itself has a translation of the same English
+text, the module's file gives that translation: a different one would change webtrees' own pages.
+Checks: `make test` (German complete and nothing unused; every other language with the same texts,
+the same values to fill in and one meaning across the modules; no German left in code),
+`make i18n-check` (no clash with webtrees' own translations, in each language the modules bring).

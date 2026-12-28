@@ -109,14 +109,16 @@ final class GedcomPart
      * The file: a head that says where it comes from and for whom it was made, the records, the end.
      *
      * @param string       $date    as GEDCOM writes a day (28 DEC 2026)
+     * @param string       $version the commit of the app that made the export, '' when it is not known
      * @param list<string> $records
      */
-    public static function file(string $family, string $person, string $date, array $records): string
+    public static function file(string $family, string $person, string $date, string $version, array $records): string
     {
         $one  = static fn (string $text): string => trim((string) preg_replace('/\s+/', ' ', $text));
         $head = [
             '0 HEAD',
             '1 SOUR Stammbuch',
+            ...($version !== '' ? ['2 VERS ' . $version] : []),
             '2 NAME Stammbuch, static export',
             '1 DATE ' . $date,
             '1 GEDC',

@@ -50,13 +50,21 @@ final class Member implements MiddlewareInterface
     /** An id no account has: the accounts of an instance count up from 1. */
     public const int ID = 2000000000;
 
-    public function __construct(private readonly string $tree, private readonly string $xref)
+    /**
+     * @param string $language the language the member reads the pages in (a tag of webtrees, as `es`); '' for the one the instance shows by itself
+     * @param string $title    what the pages call the tree; '' for the title the instance gives it
+     */
+    public function __construct(private readonly string $tree, private readonly string $xref, private readonly string $language = '', private readonly string $title = '')
     {
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         Session::put('wt_user', self::ID);
+        // (the language a reader chose last is where webtrees looks first)
+        if ($this->language !== '') {
+            Session::put('language', $this->language);
+        }
         // (no name and no address: where a page would show the reader's own, it has nothing to show)
         $user = Registry::cache()->array()->remember('user-' . self::ID, static fn (): User => new User(self::ID, '', '', ''));
         // (what webtrees' own session middleware hands on, without its session and without noting when the user was last seen)
@@ -64,6 +72,10 @@ final class Member implements MiddlewareInterface
         $request = $request->withAttribute('user', $user);
 
         $trees = DB::table('gedcom')->where('gedcom_id', '>', 0)->where('gedcom_name', '=', $this->tree)->get()
+            // (the tree as the pages of this run know it: under another title, where the export names one)
+            ->each(function (object $row): void {
+                $row->title = $this->title !== '' ? $this->title : $row->title;
+            })
             ->map(Tree::fromDB(...))
             ->mapWithKeys(static fn (Tree $tree): array => [$tree->name() => $tree]);
         Registry::cache()->array()->remember('all-trees', static fn (): Collection => $trees);

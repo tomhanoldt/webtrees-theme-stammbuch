@@ -47,22 +47,45 @@ for (const mod of MODULES) {
     for (const [k, v] of Object.entries(de)) assert.equal(placeholders(v), placeholders(k), `placeholders differ: ${k}`);
   });
 
+  // German holds every text (the test above). Any other language a module brings has to hold
+  // exactly the same texts, each with the same number of values to fill in: a text it lacks would
+  // show in English, and one with a value too many or too few breaks the sentence it stands in.
+  const others = fs.readdirSync(path.join(dir, 'resources', 'lang')).filter(f => /^[a-z]{2}\.json$/.test(f) && f !== 'de.json');
+  for (const file of others) {
+    test(`${mod}: ${file} translates every text, with the values of each`, () => {
+      const de = JSON.parse(fs.readFileSync(langFile, 'utf8'));
+      const other = JSON.parse(fs.readFileSync(path.join(dir, 'resources', 'lang', file), 'utf8'));
+      assert.deepEqual(Object.keys(de).filter(t => !(t in other)).sort(), [], `missing in ${file}`);
+      assert.deepEqual(Object.keys(other).filter(t => !(t in de)).sort(), [], `in ${file} but not in de.json`);
+      for (const [k, v] of Object.entries(other)) {
+        assert.ok(typeof v === 'string' && v.trim() !== '', `empty: ${k}`);
+        assert.deepEqual(v.match(/%s|%%/g) || [], k.match(/%s|%%/g) || [], `values differ: ${k}`);
+        // (what a text starts and ends with, a space for joining words, is part of it)
+        assert.equal(/^\s/.test(v), /^\s/.test(k), `leading space: ${k}`);
+        assert.equal(/\s$/.test(v), /\s$/.test(k), `trailing space: ${k}`);
+      }
+    });
+  }
+
   test(`${mod}: no German left in the code`, () => {
     const found = files(dir).flatMap(f => german(fs.readFileSync(f, 'utf8')).map(([n, l]) => `${path.relative(ROOT, f)}:${n}: ${l.trim()}`));
     assert.deepEqual(found, []);
   });
 }
 
-// Translations are global in webtrees: the same English text in two modules gets one German,
-// whichever module loads last. So the same text must mean the same in every module.
-test('the same English text has the same German in every module', () => {
+// Translations are global in webtrees: the same English text in two modules gets one translation,
+// whichever module loads last. So the same text must mean the same in every module, in each language.
+test('the same English text has the same translation in every module', () => {
   const seen = new Map();
   const clashes = [];
   for (const mod of MODULES) {
-    const de = JSON.parse(fs.readFileSync(path.join(ROOT, mod, 'resources', 'lang', 'de.json'), 'utf8'));
-    for (const [k, v] of Object.entries(de)) {
-      if (seen.has(k) && seen.get(k).v !== v) clashes.push(`"${k}": ${seen.get(k).mod} "${seen.get(k).v}", ${mod} "${v}"`);
-      else if (!seen.has(k)) seen.set(k, { mod, v });
+    const dir = path.join(ROOT, mod, 'resources', 'lang');
+    for (const file of fs.readdirSync(dir).filter(f => /^[a-z]{2}\.json$/.test(f))) {
+      for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')))) {
+        const key = `${file} ${k}`;
+        if (seen.has(key) && seen.get(key).v !== v) clashes.push(`${file} "${k}": ${seen.get(key).mod} "${seen.get(key).v}", ${mod} "${v}"`);
+        else if (!seen.has(key)) seen.set(key, { mod, v });
+      }
     }
   }
   assert.deepEqual(clashes, []);
