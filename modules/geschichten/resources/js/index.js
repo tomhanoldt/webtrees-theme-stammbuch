@@ -29,7 +29,8 @@
   const BASIS = S.basisNames(t);
   const STATE = { entwurf: t('Draft'), veraltet: t('Outdated') };
   const storyUrl = s => RAW.urls.story.replace('__KEY__', encodeURIComponent(s.schluessel));
-  const pictureUrl = path => RAW.urls.picture.replace('__PATH__', encodeURIComponent(path));
+  // (an object without entries arrives as a list)
+  const pictureUrl = s => (Array.isArray(RAW.pictures) ? null : RAW.pictures[s.schluessel]) || null;
   const name = id => RAW.people[id]?.label || '';
   // the member's own people (null: nobody of their own, or no story about them)
   const mine = window.LupeGraph ? S.own(RAW.kin, window.LupeGraph, all) : null;
@@ -229,7 +230,7 @@
     const tint = era ? s.epochen.map(series).find(Boolean) || '' : '';
     return h('li', { class: era ? `gs-tile gs-tile-era ${tint}`.trim() : 'gs-tile' },
       h('a', { class: 'gs-tile-link', href: storyUrl(s) + query },
-        s.bild && !/\.pdf$/i.test(s.bild.datei) ? h('img', { class: 'gs-tile-pic', src: pictureUrl(s.bild.datei), alt: s.bild.text || '', title: s.bild.text || null, loading: 'lazy' }) : null,
+        pictureUrl(s) ? h('img', { class: 'gs-tile-pic', src: pictureUrl(s), alt: s.bild.text || '', title: s.bild.text || null, loading: 'lazy' }) : null,
         h('span', { class: 'gs-tile-body' },
           h('span', { class: 'gs-tile-meta' },
             h('span', { class: 'gs-tile-number' }, num.format(number)),

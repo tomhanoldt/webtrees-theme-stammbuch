@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Fisharebest\Webtrees\I18N;
+use Stammbaum\Export;
 
 /**
  * Home page: two tasks the member could take on, as a quiet part of the page
@@ -17,7 +18,7 @@ use Fisharebest\Webtrees\I18N;
 
 <div class="au au-home">
     <section class="au-embed" data-kind="block" data-limit="2" data-actions="no" aria-labelledby="au-home-h">
-        <h3 class="au-home-h" id="au-home-h"><?= e(I18N::translate('Tasks you could take on')) ?></h3>
+        <h3 class="au-home-h" id="au-home-h"><?= e(Export::on() ? I18N::translate('Tasks you could help with') : I18N::translate('Tasks you could take on')) ?></h3>
         <p class="au-home-sub"><?= e(I18N::translate('A letter, a photo, a question to a relative: everything is written out for you.')) ?></p>
         <div class="au-embed-list"></div>
         <p class="visually-hidden au-live" role="status" aria-live="polite"></p>

@@ -178,7 +178,9 @@
       img.dataset.lightbox = address;
       img.dataset.lightboxTitle = img.alt || '';
       try {
-        const file = (new URL(address, location.href).searchParams.get('pfad') || '').split('/').pop();
+        // (on the site the address names the file in its query; in a static export it is the file)
+        const where = new URL(address, location.href);
+        const file = (where.searchParams.get('pfad') || (window.StammbuchData?.frozen ? decodeURIComponent(where.pathname) : '')).split('/').pop();
         if (file) img.dataset.lightboxName = file;
       } catch (e) { /* an address that is none: the browser names the file */ }
     }

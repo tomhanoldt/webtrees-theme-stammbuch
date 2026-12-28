@@ -1,0 +1,425 @@
+<?php
+
+/**
+ * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
+ * without a server. Run inside the container by `make export`:
+ *
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>]  >  a tar stream
+ *
+ * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
+ * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
+ * that is drawn here and handed over in a file of its own, never said: export/Package.php. --contact: the address a
+ * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.)
+ *
+ * The stream holds `folder/` (the export), and with --zip `folder.zip`, with --password `folder-passwort.txt`.
+ *
+ * It reads the pages as the app's own handlers make them, as a member of the family who is
+ * linked to that person and who is made up for the run (export/Member.php), with everyone
+ * left out whom that person cannot reach over family links (export/Scope.php, export/Limit.php,
+ * Stammbaum\Export). It leaves the database as it was: no session handler and no housekeeping
+ * are part of the way a page takes here, and what a page writes while it is made is rolled back
+ * (export/Instance.php). The folder is built in a temporary place of this run and handed over
+ * on the standard output as a tar stream; what it says goes to the standard error.
+ */
+
+declare(strict_types=1);
+
+use Familienbuch\Export\Addresses;
+use Familienbuch\Export\GedcomPart;
+use Familienbuch\Export\Instance;
+use Familienbuch\Export\Limit;
+use Familienbuch\Export\Member;
+use Familienbuch\Export\Package;
+use Familienbuch\Export\Pages;
+use Familienbuch\Export\Pictures;
+use Familienbuch\Export\Scope;
+use Fisharebest\Webtrees\Auth;
+use Fisharebest\Webtrees\DB;
+use Fisharebest\Webtrees\GedcomRecord;
+use Fisharebest\Webtrees\Http\Dispatcher;
+use Fisharebest\Webtrees\Media;
+use Fisharebest\Webtrees\MediaFile;
+use Fisharebest\Webtrees\Http\Middleware\BaseUrl;
+use Fisharebest\Webtrees\Http\Middleware\BootModules;
+use Fisharebest\Webtrees\Http\Middleware\LoadRoutes;
+use Fisharebest\Webtrees\Http\Middleware\ReadConfigIni;
+use Fisharebest\Webtrees\Http\Middleware\RegisterGedcomTags;
+use Fisharebest\Webtrees\Http\Middleware\Router;
+use Fisharebest\Webtrees\Http\Middleware\UseDatabase;
+use Fisharebest\Webtrees\Http\Middleware\UseLanguage;
+use Fisharebest\Webtrees\Http\Middleware\UseTheme;
+use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\GedcomExportService;
+use Fisharebest\Webtrees\Services\TreeService;
+use Fisharebest\Webtrees\Site;
+use Fisharebest\Webtrees\Tree;
+use Fisharebest\Webtrees\Webtrees;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestFactoryInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Stammbaum\Export;
+
+require '/var/www/webtrees/vendor/autoload.php';
+require __DIR__ . '/export/Scope.php';
+require __DIR__ . '/export/Instance.php';
+require __DIR__ . '/export/GedcomPart.php';
+require __DIR__ . '/export/Limit.php';
+require __DIR__ . '/export/Member.php';
+require __DIR__ . '/export/Addresses.php';
+require __DIR__ . '/export/Html.php';
+require __DIR__ . '/export/Pages.php';
+require __DIR__ . '/export/Pictures.php';
+require __DIR__ . '/export/Package.php';
+// (the module itself loads it too, later, when webtrees boots its modules: the scope is needed before)
+require_once Webtrees::MODULES_DIR . 'stammbaum/Export.php';
+
+/** Where the app and the research method it shows come from: named at the foot of every page. */
+const APP       = 'https://github.com/tomhanoldt/webtrees-theme-stammbuch';
+const FRAMEWORK = 'https://github.com/tomhanoldt/stammbuch-research-framework';
+
+/** The versions of webtrees the made-up member was tried with (`make export-test`): it relies on how webtrees works inside. */
+const TRIED_WITH = ['2.2.6'];
+
+$say = static function (string $line): void {
+    fwrite(STDERR, $line . "\n");
+};
+
+// The standard output carries the folder: nothing else may be written to it. Whatever is
+// printed on the way (a warning of PHP, a stray echo) is caught and ends the run.
+ob_start();
+set_error_handler(static function (int $level, string $message, string $file, int $line): bool {
+    if ((error_reporting() & $level) === 0) {
+        return false;
+    }
+    throw new ErrorException($message, 0, $level, $file, $line);
+});
+
+$fail = static function (string $why) use ($say): never {
+    $noise = (string) ob_get_clean();
+    $say('ERROR: ' . $why);
+    if ($noise !== '') {
+        $say($noise);
+    }
+    exit(1);
+};
+
+[, $name, $xref] = $argv + [1 => '', 2 => ''];
+$widths = ['width' => 1024, 'width-evidence' => 1600];
+$zip    = null;  // the name of the folder inside the zip, when one is asked for
+$locked = false; // whether the zip gets a password
+$contact = '';   // the address a reader of the export writes to
+foreach (array_slice($argv, 3) as $option) {
+    if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
+        $widths[$m[1]] = (int) $m[2];
+    } elseif (preg_match('/^--zip=(.+)$/', $option, $m) === 1) {
+        $zip = $m[1];
+    } elseif ($option === '--password') {
+        $locked = true;
+    } elseif (preg_match('/^--contact=(.+)$/', $option, $m) === 1 && filter_var($m[1], FILTER_VALIDATE_EMAIL) !== false) {
+        $contact = $m[1];
+    } else {
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>)');
+    }
+}
+if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>]');
+}
+if ($locked && $zip === null) {
+    $fail('--password locks the zip: it needs --zip=<name>');
+}
+
+// the folder of this run, removed again whatever happens
+$out = sys_get_temp_dir() . '/stammbuch-export-' . bin2hex(random_bytes(6));
+if (!mkdir($out, 0o700)) {
+    $fail("cannot make $out");
+}
+register_shutdown_function(static function () use ($out): void {
+    $all = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($out, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($all as $entry) {
+        $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+    }
+    rmdir($out);
+});
+
+try {
+    Webtrees::new()->bootstrap();
+    if (!in_array(Webtrees::VERSION, TRIED_WITH, true)) {
+        throw new RuntimeException('this is webtrees ' . Webtrees::VERSION . ', and the export was tried with ' . implode(', ', TRIED_WITH)
+            . ': run `make export-test` with this version, and when it passes add the version to TRIED_WITH in tools/export.php');
+    }
+
+    $ask = static fn (array $way, string $path): ResponseInterface => Dispatcher::dispatch(
+        $way,
+        Registry::container()->get(ServerRequestFactoryInterface::class)->createServerRequest('GET', Instance::BASE . $path, ['REMOTE_ADDR' => '127.0.0.1']),
+    );
+
+    // First: the database, and who the export leaves out. Everything after this sees only the others.
+    Export::writeTo($contact);
+    $ask([ReadConfigIni::class, UseDatabase::class, new class ($name, $xref, $say) implements MiddlewareInterface {
+        public function __construct(private readonly string $name, private readonly string $xref, private readonly Closure $say)
+        {
+        }
+
+        public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+        {
+            $tree = DB::table('gedcom')->where('gedcom_name', '=', $this->name)->value('gedcom_id');
+            if ($tree === null) {
+                throw new RuntimeException('there is no tree "' . $this->name . '"');
+            }
+            $records  = DB::table('individuals')->where('i_file', '=', $tree)->pluck('i_gedcom', 'i_id');
+            $people   = $records->keys()->map(strval(...))->all();
+            $families = DB::table('families')->where('f_file', '=', $tree)->pluck('f_id')->map(strval(...))->all();
+            if (!in_array($this->xref, $people, true)) {
+                throw new RuntimeException('there is no person ' . $this->xref . ' in the tree "' . $this->name . '"');
+            }
+            // who belongs to which family, from both ends of the link
+            $links = [
+                ...DB::table('link')->where('l_file', '=', $tree)->whereIn('l_type', ['FAMS', 'FAMC'])->get(['l_from', 'l_to'])
+                    ->map(static fn (object $row): array => [(string) $row->l_from, (string) $row->l_to])->all(),
+                ...DB::table('link')->where('l_file', '=', $tree)->whereIn('l_type', ['HUSB', 'WIFE', 'CHIL'])->get(['l_from', 'l_to'])
+                    ->map(static fn (object $row): array => [(string) $row->l_to, (string) $row->l_from])->all(),
+            ];
+            // webtrees signs the address of a picture with a key it makes, and stores, when the first
+            // picture is asked for. An instance that has shown none yet would store it now, with a line
+            // in its log that names the reader, who is in no table. The addresses of this run are thrown
+            // away with it: it gets a key of its own, in memory.
+            if (Site::getPreference('glide-key') === '') {
+                Site::$preferences['glide-key'] = bin2hex(random_bytes(32));
+            }
+            $outside = Scope::outside($this->xref, $links, $people, $families);
+            // (who is left out keeps a name for the texts that name them, and nothing else)
+            $names = [];
+            foreach ($outside as $id) {
+                if ($records->has($id)) {
+                    $names[$id] = Scope::name((string) $records->get($id));
+                }
+            }
+            Export::leavingOut($outside, $names);
+            Limit::install();
+            $in = count(Scope::reachable($this->xref, $links));
+            ($this->say)('The export is for ' . $this->xref . ': ' . $in . ' of ' . count($people) . ' people, ' . (count($people) - $in) . ' are not connected to them and are left out.');
+
+            return response('');
+        }
+    }], '/');
+
+    // The way of a page: what a page needs to be made.
+    $way = [
+        ReadConfigIni::class,
+        new Instance(),
+        BaseUrl::class,
+        new Member($name, $xref),
+        UseLanguage::class,
+        UseTheme::class,
+        LoadRoutes::class,
+        RegisterGedcomTags::class,
+        BootModules::class,
+        Router::class,
+    ];
+
+    /** What the instance answers at a path, as the made-up member gets it. Anything but an answer in full is an error: an export has no half pages. */
+    $page = static function (string $path) use ($way, $ask): string {
+        $response = $ask($way, $path);
+        if ($response->getStatusCode() !== 200) {
+            throw new RuntimeException($path . ' answered ' . $response->getStatusCode() . ' ' . $response->getHeaderLine('location'));
+        }
+
+        return (string) $response->getBody();
+    };
+
+    // A file of a media object as the made-up member may see it, and as the export can hold it:
+    // one that lies with the instance (a video elsewhere is only an address). `$fact`: which file, '' for the first.
+    // (the tree is asked for when the first page has been read: before that webtrees knows no reader, and would remember that there is no tree for nobody)
+    $family = static fn (): Tree => Registry::container()->get(TreeService::class)->all()->get($name) ?? throw new RuntimeException('there is no tree "' . $name . '"');
+    $fileOf = static function (string $media, string $fact) use ($family): MediaFile|null {
+        $object = Registry::mediaFactory()->make($media, $family());
+        foreach ($object instanceof Media && $object->canShow() ? $object->mediaFiles() : [] as $file) {
+            if (($fact === '' || $file->factId() === $fact) && !$file->isExternal() && $file->fileExists()) {
+                return $file;
+            }
+        }
+
+        return null;
+    };
+    $addresses = new Addresses(Instance::BASE, $name, static function (string $media, string $fact) use ($fileOf): array|null {
+        $file = $fileOf($media, $fact);
+        $type = $file === null ? '' : ($file->isImage() ? 'webp' : strtolower(pathinfo($file->filename(), PATHINFO_EXTENSION)));
+
+        return preg_match('/^[a-z0-9]{1,8}$/', $type) === 1 ? ['id' => substr($file->factId(), 0, 8), 'type' => $type] : null;
+    });
+    // The foot of every page: for whom and when, the GEDCOM, where the app and the method come from.
+    $foot = static function () use ($family, $xref): string {
+        static $made = null;
+
+        return $made ??= view('_stammbuch_::export-foot', [
+            'person'    => trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
+            'date'      => Registry::timestampFactory()->now()->isoFormat('LL'),
+            'gedcom'    => '../familie.ged',
+            'app'       => APP,
+            'framework' => FRAMEWORK,
+            'contact'   => Export::contact(),
+            'family'    => $family()->title(),
+        ]);
+    };
+    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot);
+    $tree      = '/tree/' . rawurlencode($name);
+
+    // The pages everyone has.
+    $pages->page('index.html', $tree);
+    $map     = Pages::carried($pages->page('stammbaum.html', $tree . '/stammbaum/' . rawurlencode($xref)), 'lupe-data');
+    $pages->page('personen.html', $tree . '/personen');
+    $stories = Pages::carried($pages->page('geschichten.html', $tree . '/geschichten'), 'gs-data')->stories;
+    $pages->page('lexikon.html', $tree . '/lexikon');
+    $tasks   = Pages::carried($pages->page('aufgaben.html', $tree . '/aufgaben'), 'au-data')->tasks;
+
+    // A story has a page, in each language it has, and its text for the sheet beside the tree.
+    foreach ($stories as $story) {
+        $at = $tree . '/geschichten/' . rawurlencode($story->schluessel);
+        $pages->page('geschichte-' . $story->schluessel . '.html', $at);
+        foreach (count($story->sprachen ?? []) > 1 ? $story->sprachen : [] as $language) {
+            $pages->page('geschichte-' . $story->schluessel . '.' . $language . '.html', $at . '?sprache=' . rawurlencode($language));
+        }
+    }
+    foreach ($map->stories ?? [] as $story) {
+        $pages->data('geschichte-' . $story->schluessel . '.js', $tree . '/geschichten/' . rawurlencode($story->schluessel) . '/text');
+    }
+
+    // A task has a page.
+    foreach ($tasks as $task) {
+        $pages->page('aufgabe-' . $task->record . '-' . $task->id . '.html', $tree . '/aufgaben/' . rawurlencode($task->record) . '/' . rawurlencode($task->id));
+    }
+
+    // What the tree fetches about one person, and that person's own page: webtrees' page of them, as the theme shows it.
+    foreach ($map->people as $person) {
+        if (!$person->private) {
+            $pages->data('person-' . $person->id . '.js', $tree . '/stammbaum-person/' . rawurlencode($person->id));
+            // (webtrees answers only at the address it gives the page itself, with the name in it)
+            $pages->page('person-' . $person->id . '.html', substr($person->url, strlen(Instance::BASE)));
+        }
+    }
+    $pages->data('namen.js', '/module/_personen_/Names/' . rawurlencode($name));
+
+    // The pictures the pages named: each once, reduced. One that serves as evidence (it hangs at a
+    // source, or under a citation at someone of the export) keeps more of its width; so does a
+    // picture of a story, which may be either and cannot be told apart.
+    $evidence = [];
+    foreach (DB::table('sources')->where('s_file', '=', $family()->id())->pluck('s_gedcom') as $record) {
+        $evidence += array_fill_keys(Pictures::named((string) $record), true);
+    }
+    foreach ([DB::table('individuals')->where('i_file', '=', $family()->id())->pluck('i_gedcom', 'i_id'), DB::table('families')->where('f_file', '=', $family()->id())->pluck('f_gedcom', 'f_id')] as $records) {
+        foreach ($records as $id => $record) {
+            if (!Export::outside((string) $id)) {
+                $evidence += array_fill_keys(Pictures::cited((string) $record), true);
+            }
+        }
+    }
+    $media   = Webtrees::DATA_DIR . $family()->getPreference('MEDIA_DIRECTORY', 'media/');
+    $missing = [];
+    foreach ($addresses->media() as $file => $which) {
+        $from = $media . $fileOf($which['xref'], $which['fact'])?->filename();
+        try {
+            match (true) {
+                !str_ends_with($file, '.webp') => $pages->document($file, $from),
+                $which['small']                => $pages->picture($file, $from, Pictures::SMALL, Pictures::SMALL),
+                default                        => $pages->picture($file, $from, isset($evidence[$which['xref']]) ? $widths['width-evidence'] : $widths['width']),
+            };
+        } catch (RuntimeException $unreadable) {
+            $missing[] = $which['xref'] . ': ' . $unreadable->getMessage();
+        }
+    }
+    foreach ($addresses->storyPictures() as $file => $path) {
+        try {
+            str_ends_with($file, '.webp')
+                ? $pages->picture($file, Webtrees::DATA_DIR . 'geschichten/' . $path, $widths['width-evidence'])
+                : $pages->document($file, Webtrees::DATA_DIR . 'geschichten/' . $path);
+        } catch (RuntimeException $unreadable) {
+            $missing[] = $path . ': ' . $unreadable->getMessage();
+        }
+    }
+    if ($missing !== []) {
+        $say(count($missing) . ' pictures could not be read and are missing in the export:');
+        array_map($say, $missing);
+    }
+
+    // The GEDCOM of the export: its people and families, and the sources, notes, media objects and
+    // archives these name, each as the made-up member may see it; without what points at a record
+    // that is not in the file, without the names of accounts, and with the pictures as the export
+    // holds them.
+    $reduced = [];
+    foreach ($addresses->media() as $file => $which) {
+        if (!$which['small']) {
+            $reduced[$which['xref']][$which['fact'] !== '' ? $which['fact'] : (string) $fileOf($which['xref'], '')?->factId()] = $file;
+        }
+    }
+    $records = [];
+    $waiting = [...array_map(static fn (object $person): string => $person->id, $map->people), ...array_map(static fn (object $union): string => $union->id, $map->families)];
+    for ($i = 0; $i < count($waiting); $i++) {
+        $id     = $waiting[$i];
+        $record = Registry::gedcomRecordFactory()->make($id, $family());
+        if (isset($records[$id]) || !$record instanceof GedcomRecord || !$record->canShow()) {
+            continue;
+        }
+        // (Limit::record(): whatever kind of record it is, its text does not name someone outside by their id)
+        $gedcom = GedcomPart::anonymous(Limit::record($record->privatizeGedcom(Auth::PRIV_USER)));
+        if ($record instanceof Media) {
+            $gedcom = GedcomPart::files($gedcom, array_map(static fn (MediaFile $file): string|null => $reduced[$id][$file->factId()] ?? null, $record->mediaFiles()->values()->all()));
+        }
+        $records[$id] = $gedcom;
+        array_push($waiting, ...GedcomPart::pointers($gedcom));
+    }
+    $wrap    = Registry::container()->get(GedcomExportService::class);
+    $records = array_map(static fn (string $gedcom): string => $wrap->wrapLongLines(GedcomPart::within($gedcom, static fn (string $id): bool => !isset($records[$id])), 255), array_values($records));
+    if (GedcomPart::dangling($records) !== []) {
+        throw new RuntimeException('the GEDCOM of the export points at records it does not hold: ' . implode(', ', GedcomPart::dangling($records)));
+    }
+    $pages->add('familie.ged', GedcomPart::file(
+        $family()->title(),
+        trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
+        strtoupper(date('j M Y')),
+        $records,
+    ));
+
+    $pages->assets();
+
+    // What one double-clicks: it leads to the Start page.
+    $title = htmlspecialchars($family()->title());
+    $pages->add('index.html', '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta http-equiv="refresh" content="0; url=' . Addresses::PAGES . '/index.html"><title>' . $title . '</title></head>'
+        . '<body><p><a href="' . Addresses::PAGES . '/index.html">' . $title . "</a></p></body></html>\n");
+
+    $size = array_sum(array_map(static fn (string $file): int => (int) filesize($out . '/folder/' . $file), $pages->written()));
+    $say(sprintf(
+        'It holds %d people, %d stories, %d tasks and %d pictures: %d files, %.0f MB.',
+        count($map->people),
+        count($stories),
+        count($tasks),
+        count(array_filter($addresses->media(), static fn (array $which): bool => !$which['small'])) + count($addresses->storyPictures()) - count($missing),
+        count($pages->written()),
+        $size / 1e6,
+    ));
+
+    // The export as one file to pass on, locked when asked for. The password is drawn here and
+    // written to a file of its own: it is never said, not here and not by whoever runs this.
+    if ($zip !== null) {
+        $password = $locked ? Package::password() : null;
+        Package::zip($out . '/folder', $out . '/folder.zip', $zip, $password);
+        if ($password !== null) {
+            file_put_contents($out . '/folder-passwort.txt', $password . "\n");
+            chmod($out . '/folder-passwort.txt', 0o600);
+        }
+        $say(sprintf('The zip: %.0f MB%s.', filesize($out . '/folder.zip') / 1e6, $locked ? ', locked' : ''));
+    }
+} catch (Throwable $error) {
+    $fail($error->getMessage() . "\n" . $error->getTraceAsString());
+}
+
+if (ob_get_length() > 0) {
+    $fail('something was printed while the pages were read, the export is not handed over:');
+}
+ob_end_clean();
+
+// hand the folder over
+passthru('tar -c -C ' . escapeshellarg($out) . ' .', $status);
+exit($status);

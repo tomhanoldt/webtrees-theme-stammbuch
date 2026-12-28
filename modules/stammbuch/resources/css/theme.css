@@ -1157,6 +1157,28 @@ table.dataTable > tfoot > tr > * {
     color: var(--fb-muted);
 }
 
+/* The foot of a page of a static export (views/export-foot.phtml): one line that says what this
+ * is, and three links in a row that wraps. (With .wt-footers in front: webtrees indents every list.) */
+.wt-footers .fb-export-foot p {
+    margin: 0;
+}
+
+.wt-footers .fb-export-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem 1.5rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wt-footers .fb-export-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--fb-tap);
+}
+
 /* ---------------------------------------- individual page: stacked sections
  * (see views/individual-page-tabs.phtml) */
 

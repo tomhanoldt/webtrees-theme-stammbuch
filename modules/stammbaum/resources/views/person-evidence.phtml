@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\View;
+
+/**
+ * A person's own page, section "Belege": what stands behind the person, as the sheet beside the
+ * tree shows it. resources/js/person-evidence.js fills it from the person's details, which it
+ * asks for where the tree asks for them.
+ *
+ * @var string       $json where the details are, and the texts of the scripts; already escaped for a script element
+ * @var string       $css
+ * @var list<string> $js
+ */
+
+?>
+
+<?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($css) ?>">
+<?php View::endpush() ?>
+
+<div class="belege" id="belege" aria-live="polite"></div>
+<script id="belege-data" type="application/json"><?= $json ?></script>
+
+<?php View::push('javascript') ?>
+<?php foreach ($js as $src) : ?>
+<script src="<?= e($src) ?>"></script>
+<?php endforeach ?>
+<?php View::endpush() ?>

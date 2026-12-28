@@ -42,6 +42,10 @@ use function trim;
  * returns the raw people and families for the browser. Everything that depends
  * on the chosen anchor (generations, confidence, layout) is computed in
  * resources/js/graph.js, not here.
+ *
+ * In a static export (Export.php) it reads only the people and families the export is for:
+ * whoever is outside is in nothing it returns, and neither is anything about accounts or
+ * about changes that wait to be checked.
  */
 final class GraphExtractor
 {
@@ -53,6 +57,9 @@ final class GraphExtractor
 
     /** @var array<string,array<string,mixed>> media xref => files, only those something points at */
     private array $media = [];
+
+    /** In a static export: who has taken a task is not said, only that someone has (tasks()). */
+    public const TAKEN = '*';
 
     /** Level-1 tags that are not events: they are shown elsewhere or not at all. */
     private const NOT_EVENTS = ['NAME', 'SEX', 'FAMC', 'FAMS', 'SOUR', 'NOTE', 'OBJE', 'CHAN', 'RESN', 'FILE', 'REFN', 'HUSB', 'WIFE', 'CHIL'];
@@ -92,9 +99,11 @@ final class GraphExtractor
      * is read as a life story), with the families they are a partner in (their marriages are
      * part of that story), the names of the sources these name, the facsimiles that lie at
      * those sources (`sourceMedia`) and the pictures. A person the member may not see comes as
-     * everywhere: name and place in the family, nothing else.
+     * everywhere: name and place in the family, nothing else. `names`: the people the texts name
+     * (`@I12@`, as the research writes it) whom the member may see, each with their name and
+     * their own page, for a page that does not have the whole family to look them up in.
      *
-     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, sourceMedia: array<string,list<string>>, media: array<string,mixed>}
+     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, sourceMedia: array<string,list<string>>, media: array<string,mixed>, names: array<string,array{label:string,url:string}>}
      */
     public function details(Individual $individual): array
     {
@@ -103,7 +112,15 @@ final class GraphExtractor
             ? $individual->spouseFamilies()->filter(static fn (Family $f): bool => $f->canShow())->map(fn (Family $f): array => $this->family($f, true, true))->values()->all()
             : [];
 
-        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'sourceMedia' => $this->sourceMedia, 'media' => $this->media];
+        $names = [];
+        foreach (GedcomText::named([$person, $families]) as $id) {
+            $named = Registry::individualFactory()->make($id, $this->tree);
+            if ($named instanceof Individual && $named->canShowName()) {
+                $names[$id] = ['label' => self::name($this->text($named->fullName())), 'url' => $named->url()];
+            }
+        }
+
+        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'sourceMedia' => $this->sourceMedia, 'media' => $this->media, 'names' => $names];
     }
 
     /**
@@ -114,7 +131,8 @@ final class GraphExtractor
      */
     private function read(bool $events): array
     {
-        $pending = DB::table('change')
+        // (an export shows the tree as it is accepted: what waits is not part of it)
+        $pending = Export::on() ? new Collection() : DB::table('change')
             ->where('gedcom_id', '=', $this->tree->id())
             ->where('status', '=', 'pending')
             ->orderBy('change_id')
@@ -262,19 +280,27 @@ final class GraphExtractor
      * once, or two people take the same task. A task changed by a pending
      * edit carries `pending`.
      *
+     * In a static export: the tasks at the people and families the export is for, as they are
+     * accepted, and nothing about accounts: a task that somebody has taken says so with
+     * `TAKEN` in place of who it is, and `users` is empty.
+     *
      * @return array{tasks: list<array<string,mixed>>, media: array<string,mixed>, users: array<string,string>}
      */
     public function tasks(): array
     {
         $like  = '%' . "\n1 _TODO" . '%';
         $xrefs = DB::table('individuals')->where('i_file', '=', $this->tree->id())->where('i_gedcom', 'LIKE', $like)->pluck('i_id')
-            ->merge(DB::table('families')->where('f_file', '=', $this->tree->id())->where('f_gedcom', 'LIKE', $like)->pluck('f_id'))
-            ->merge(DB::table('change')->where('gedcom_id', '=', $this->tree->id())->where('status', '=', 'pending')->where('new_gedcom', 'LIKE', $like)->pluck('xref'))
-            ->unique()
-            ->sort(SORT_NATURAL);
+            ->merge(DB::table('families')->where('f_file', '=', $this->tree->id())->where('f_gedcom', 'LIKE', $like)->pluck('f_id'));
+        if (!Export::on()) {
+            $xrefs = $xrefs->merge(DB::table('change')->where('gedcom_id', '=', $this->tree->id())->where('status', '=', 'pending')->where('new_gedcom', 'LIKE', $like)->pluck('xref'));
+        }
+        $xrefs = $xrefs->unique()->sort(SORT_NATURAL);
 
         $tasks = [];
         foreach ($xrefs as $xref) {
+            if (Export::outside((string) $xref)) {
+                continue;
+            }
             $record = Registry::gedcomRecordFactory()->make((string) $xref, $this->tree);
             if (!$record instanceof Individual && !$record instanceof Family || !$record->canShow()) {
                 continue;
@@ -282,6 +308,12 @@ final class GraphExtractor
             foreach ($record->facts(['_TODO'], false, null, true) as $fact) {
                 $tasks[] = $this->task($record, $fact);
             }
+        }
+
+        if (Export::on()) {
+            $tasks = array_map(static fn (array $task): array => ['user' => $task['user'] !== '' ? self::TAKEN : ''] + $task, $tasks);
+
+            return ['tasks' => $tasks, 'media' => $this->media, 'users' => []];
         }
 
         $users = [];
@@ -317,10 +349,10 @@ final class GraphExtractor
             'id'       => $fact->id(),
             'record'   => $record->xref(),
             'kind'     => $record instanceof Family ? 'FAM' : 'INDI',
-            'people'   => $record instanceof Family
+            'people'   => Export::within($record instanceof Family
                 ? array_values(array_filter([$record->husband()?->xref(), $record->wife()?->xref()]))
-                : [$record->xref()],
-            'title'    => trim(GedcomText::read($fact->gedcom(), '1 _TODO')),
+                : [$record->xref()]),
+            'title'    => $this->prose(trim(GedcomText::read($fact->gedcom(), '1 _TODO'))),
             'cat'      => $fact->attribute('_CAT'),
             'due'      => $date->isOK() ? ['jd' => $date->minimumJulianDay(), 'text' => $this->text($date->display())] : null,
             'priority' => $priority !== '' && ctype_digit($priority) ? (int) $priority : null,
@@ -330,14 +362,14 @@ final class GraphExtractor
             'cdate'    => $this->dateText($fact->attribute('_CDATE')),
             // the day it was finished, to show what was finished last first
             'cjd'      => $fact->attribute('_CDATE') !== '' && (new Date($fact->attribute('_CDATE')))->isOK() ? (new Date($fact->attribute('_CDATE')))->minimumJulianDay() : null,
-            'data'     => trim(GedcomText::read($fact->gedcom(), '2 DATA')),
-            'fail'     => trim(GedcomText::read($fact->gedcom(), '2 _FAIL')),
+            'data'     => $this->prose(trim(GedcomText::read($fact->gedcom(), '2 DATA'))),
+            'fail'     => $this->prose(trim(GedcomText::read($fact->gedcom(), '2 _FAIL'))),
             'cost'     => $fact->attribute('_COST'),
             'way'      => ctype_digit($fact->attribute('_WAY')) ? (int) $fact->attribute('_WAY') : null,
             'note'     => $this->noteRef(trim(GedcomText::read($fact->gedcom(), '2 NOTE'))),
             'media'    => $media,
             // _FOR: the people the task is meant for (docs/operations.md, "Aufgaben")
-            'for'      => preg_match_all('/\n2 _FOR @([^@]+)@/', $fact->gedcom(), $for) > 0 ? array_values(array_unique($for[1])) : [],
+            'for'      => preg_match_all('/\n2 _FOR @([^@]+)@/', $fact->gedcom(), $for) > 0 ? Export::within(array_values(array_unique($for[1]))) : [],
             'pending'  => $fact->isPendingAddition(),
         ];
     }
@@ -359,13 +391,17 @@ final class GraphExtractor
      * request), so those lookups find them. A lookup would have read the very same row, so what
      * is found does not change. With `$events` the pictures are handed over too (events name them).
      *
+     * In a static export the rows of whoever is outside it are dropped here, before anything
+     * is made of them: so nothing of theirs is read, and neither are the sources and pictures
+     * only they name.
+     *
      * @return array{0: Collection<int,object>, 1: Collection<int,object>}
      */
     private function rows(bool $events): array
     {
         $tree     = $this->tree;
-        $people   = DB::table('individuals')->where('i_file', '=', $tree->id())->get();
-        $families = DB::table('families')->where('f_file', '=', $tree->id())->get();
+        $people   = DB::table('individuals')->where('i_file', '=', $tree->id())->get()->reject(static fn (object $row): bool => Export::outside((string) $row->i_id))->values();
+        $families = DB::table('families')->where('f_file', '=', $tree->id())->get()->reject(static fn (object $row): bool => Export::outside((string) $row->f_id))->values();
         foreach ($people as $row) {
             Registry::individualFactory()->make($row->i_id, $tree, $row->i_gedcom);
         }
@@ -798,10 +834,10 @@ final class GraphExtractor
         if (preg_match('/^@(.+)@$/', $value, $m) === 1) {
             $note = Registry::noteFactory()->make($m[1], $this->tree);
 
-            return $note !== null && $note->canShow() ? trim($note->getNote()) : '';
+            return $note !== null && $note->canShow() ? $this->prose(trim($note->getNote())) : '';
         }
 
-        return $value;
+        return $this->prose($value);
     }
 
     /** Registers a media record the first time something points at it. */
@@ -898,13 +934,19 @@ final class GraphExtractor
         if (preg_match('/^@.+@$/', $value) === 1) {
             $note = $fact->target();
 
-            return $note !== null && $note->canShow() ? trim($note->getNote()) : '';
+            return $note !== null && $note->canShow() ? $this->prose(trim($note->getNote())) : '';
         }
 
-        return trim($value);
+        return $this->prose(trim($value));
     }
 
     /** webtrees returns names and dates as HTML; the browser wants plain text. */
+    /** A text someone wrote. In a static export, where it names someone outside by their record (`@I12@`), their name stands there as words. */
+    private function prose(string $text): string
+    {
+        return Export::on() ? Export::prose($text, I18N::translate('someone who is not part of this export')) : $text;
+    }
+
     private function text(string $html): string
     {
         return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));

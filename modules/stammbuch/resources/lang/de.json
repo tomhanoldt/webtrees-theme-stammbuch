@@ -1,4 +1,5 @@
 {
+  "A static export of the family tree for %s, made on %s. It opens without a server and without an account.": "Ein statischer Export des Stammbaums für %s, erstellt am %s. Er öffnet sich ohne Server und ohne Konto.",
   "Add a brother": "Einen Bruder hinzufügen",
   "Add a child": "Ein Kind hinzufügen",
   "Add a child to create a one-parent family": "Ein Kind hinzufügen, um gleichzeitig eine Familie mit nur einem Elternteil zu erstellen",
@@ -16,6 +17,7 @@
   "Add family members": "Familienmitglieder ergänzen",
   "Add marriage details": "Ehedetails hinzufügen",
   "Add to this family": "Zu dieser Familie ergänzen",
+  "Ask for more information": "Weitere Informationen",
   "Being checked": "wird geprüft",
   "Child": "Kind",
   "Children": "Kinder",
@@ -50,7 +52,10 @@
   "Stammbuch: a modern, responsive webtrees theme for a family book": "Stammbuch: modernes, responsives webtrees-Theme für ein Familienbuch",
   "Start": "Start",
   "Stories": "Geschichten",
+  "The app on GitHub": "Die App auf GitHub",
   "The picture could not be loaded.": "Das Bild konnte nicht geladen werden.",
+  "The research method on GitHub": "Die Recherche-Methode auf GitHub",
+  "The tree of this export as a GEDCOM file": "Der Baum dieses Exports als GEDCOM-Datei",
   "Video from %s": "Video von %s",
   "Wife": "Ehefrau",
   "Your account": "Account"

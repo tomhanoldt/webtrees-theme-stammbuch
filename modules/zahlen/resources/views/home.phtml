@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\View;
+use Stammbaum\Export;
 
 /**
  * The home page block: a greeting that asks who the member is looking for, then the family at a glance. The same script as the full
@@ -36,7 +37,9 @@ use Fisharebest\Webtrees\View;
             <datalist id="fz-names"></datalist>
             <a class="fz-btn" href="<?= e($treeUrl) ?>"><?= e(I18N::translate('Open the family tree')) ?></a>
         </div>
-        <p class="fz-promise"><?= e(I18N::translate('Every detail shown here is sourced at least once; nothing is made up. Changes are suggestions: an administrator checks them regularly before they appear.')) ?></p>
+        <p class="fz-promise"><?= e(Export::on()
+            ? I18N::translate('Every detail shown here is sourced at least once; nothing is made up.')
+            : I18N::translate('Every detail shown here is sourced at least once; nothing is made up. Changes are suggestions: an administrator checks them regularly before they appear.')) ?></p>
     </header>
 
     <aside class="fz-mine" id="fz-mine" role="status" hidden></aside>

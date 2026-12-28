@@ -85,6 +85,22 @@
     return `mailto:${to}${q.length ? '?' + q.join('&') : ''}`;
   }
 
+  // What a reader of a static export writes about a task (there it cannot be taken or reported
+  // on): the mail to the address the export names, with what tells whoever gets it which task is
+  // meant: its title, whom it is about, where it stands (record and id). `words`: the page's
+  // texts for the subject, the line the writer goes on from, and the three lines, each with %s
+  // where the value goes. '' without an address.
+  function taskMail(task, to, names, words) {
+    const fill = (text, value) => text.replace('%s', () => value);
+    const about = (task.people || []).map(names).filter(Boolean).join(', ');
+    return mailto({
+      to,
+      subject: fill(words.subject, task.title),
+      text: [words.opening, '', '', '—', fill(words.task, task.title), about ? fill(words.about, about) : null, fill(words.reference, `${task.record}/${task.id}`)]
+        .filter(line => line !== null).join('\n'),
+    });
+  }
+
   // the printed letter: sender from the user's account, the recipient's address
   function letter(w, sender) {
     return {
@@ -280,5 +296,5 @@
     return true;
   }
 
-  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, letter, plainLetter, status, importance, groups, byKind, outcome, tally, lines, lineOf, matches, concern, linesOfMine, personal };
+  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, taskMail, letter, plainLetter, status, importance, groups, byKind, outcome, tally, lines, lineOf, matches, concern, linesOfMine, personal };
 });

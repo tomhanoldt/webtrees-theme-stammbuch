@@ -87,6 +87,17 @@
       }
       if (status === 'done' || status === 'failed') actions.push(button(t('Open again'), () => run('reopen', {}, t('The task is open again.'))));
     }
+    // A static export cannot take a task or report on one. Where whoever made it gave an address
+    // to write to, the reader hands the task in or asks about it by e-mail: the link opens their
+    // own mail program with the task named, and they write the rest.
+    if (RAW.contact) {
+      const mail = (subject, opening) => R.taskMail(task, RAW.contact, V.names,
+        { subject, opening, task: t('Task: %s', '%s'), about: t('About: %s', '%s'), reference: t('Reference: %s', '%s') });
+      if (status !== 'done' && status !== 'failed') {
+        actions.push(h('a', { class: 'au-btn', href: mail(t('Task handed in: %s', '%s'), t('This is what came of it:')) }, t('Hand in this task')));
+      }
+      actions.push(h('a', { class: 'au-btn au-btn-quiet', href: mail(t('Question about the task: %s', '%s'), t('My question:')) }, t('Ask for more information')));
+    }
     $('au-state').replaceChildren(...parts, ...(actions.length ? [h('div', { class: 'au-actions' }, ...actions)] : []));
   }
 
@@ -165,21 +176,22 @@
     d.showModal();
   }
 
-  $('au-done').querySelector('form').addEventListener('submit', e => {
+  // (the page of a static export has no dialogs: there is nobody to report to)
+  $('au-done')?.querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.currentTarget;
     const result = f.elements.result.value.trim();
     if (!result) { f.querySelector('.au-form-error').textContent = t('Please write a few words.'); f.elements.result.focus(); return; }
     run('done', { result, way: f.elements.way?.value || '0', files: [...f.elements.files.files] }, t('Thank you! The task is done.'));
   });
-  $('au-fail').querySelector('form').addEventListener('submit', e => {
+  $('au-fail')?.querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.currentTarget;
     const reason = f.elements.reason.value.trim();
     if (!reason) { f.querySelector('.au-form-error').textContent = t('Please write a few words.'); f.elements.reason.focus(); return; }
     run('fail', { reason }, t('Noted: not possible.'));
   });
-  for (const d of document.querySelectorAll('dialog')) {
+  for (const d of document.querySelectorAll('dialog.au-dialog')) {
     d.querySelector('.au-cancel').addEventListener('click', () => d.close());
   }
 

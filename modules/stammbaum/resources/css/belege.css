@@ -1,0 +1,108 @@
+/*
+ * What stands behind a person, drawn the same wherever it is shown: in the sheet beside the
+ * tree (.lupe, lupe.css) and on a person's own page (.belege, the tab "Belege"). The marks of
+ * resources/js/belege.js are styled here, and the colours both pages use are defined here:
+ * tokens of the Stammbuch theme (--fb-*) with their values to fall back on, so they also look
+ * right under another theme. The tree's page loads this file before lupe.css.
+ */
+.lupe, .belege {
+  --lupe-bg: var(--fb-bg, #f1f3f4);
+  --lupe-surface: var(--fb-surface, #fff);
+  --lupe-text: var(--fb-text, #202124);
+  --lupe-muted: var(--fb-muted, #5f6368);
+  --lupe-line: var(--fb-outline, #dadce0);
+  --lupe-accent: var(--fb-primary, #1a73e8);
+  --lupe-radius: var(--fb-radius, 8px);
+  --lupe-shadow: var(--fb-shadow-2, 0 2px 6px 2px rgba(60, 64, 67, .15));
+  --lupe-good: #1e8e3e;
+  --lupe-mid: #e37400;
+  --lupe-bad: #d93025;
+  --lupe-edge: #80868b;
+  --lupe-font: var(--fb-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+}
+
+@media (prefers-color-scheme: dark) {
+  .lupe, .belege {
+    --lupe-bg: var(--fb-bg, #1b1c1e);
+    --lupe-surface: var(--fb-surface, #202124);
+    --lupe-text: var(--fb-text, #e8eaed);
+    --lupe-muted: var(--fb-muted, #9aa0a6);
+    --lupe-line: var(--fb-outline, #5f6368);
+    --lupe-accent: var(--fb-primary, #8ab4f8);
+    --lupe-good: #81c995;
+    --lupe-mid: #fdd663;
+    --lupe-bad: #f28b82;
+    --lupe-edge: #9aa0a6;
+  }
+}
+
+/* a word in a pill, in the colour of how it stands */
+:is(.lupe, .belege) .tag {
+  display: inline-block; font-size: var(--fb-text-xs, .75rem); font-weight: 600;
+  padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap;
+}
+:is(.lupe, .belege) .c-good { color: var(--lupe-good); }
+:is(.lupe, .belege) .c-mid { color: var(--lupe-mid); }
+:is(.lupe, .belege) .c-bad { color: var(--lupe-bad); }
+:is(.lupe, .belege) .c-muted { color: var(--lupe-muted); }
+
+/* pictures and documents: thumbnails that open in the viewer, a document as a link */
+.media-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
+.media-strip .thumb, .media-strip .doc {
+  display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-decoration: none; text-align: left; cursor: pointer;
+  color: inherit; font: inherit; background: var(--lupe-bg); border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius);
+}
+.media-strip .thumb:hover, .media-strip .doc:hover { border-color: var(--lupe-accent); }
+.media-strip .thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--lupe-line); }
+.media-strip span { padding: 5px 8px 6px; font-size: var(--fb-text-xs, .75rem); line-height: 1.3; color: var(--lupe-muted); overflow-wrap: anywhere; }
+.media-strip .doc { padding: 10px 10px 4px; }
+.media-strip .doc b { font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-accent); }
+
+.sheet-sec { margin-top: 20px; }
+.sheet-sec > h4 { margin: 0 0 8px; font-size: var(--fb-text-md, .875rem); font-weight: 600; }
+
+/* how sure, in one block: the measure and what it rests on */
+.sheet-sure { padding: 12px 14px; border-radius: var(--lupe-radius); background: var(--lupe-bg); }
+.sheet-sure p { margin: 6px 0 0; font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); }
+
+/* a note of the research: what kind it is as its heading, then its words */
+.sheet-note { padding: 12px 0; border-top: 1px solid var(--lupe-line); }
+.sheet-note:first-child { padding-top: 0; border-top: 0; }
+.sheet-note h4 { margin: 0 0 4px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-muted); }
+.sheet-note p:last-of-type { margin-bottom: 0; }
+.sheet-note .tag { margin-top: 8px; }
+.lupe-ref { border-radius: 3px; color: var(--lupe-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* a chain of evidence: closed, its claim and how it stands; open, its links */
+.chain { border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius); }
+.chain + .chain { margin-top: 8px; }
+.chain > summary { display: block; padding: 10px 12px; border-radius: var(--lupe-radius); cursor: pointer; list-style: none; }
+.chain > summary::-webkit-details-marker { display: none; }
+.chain > summary:hover { background: var(--lupe-bg); }
+.chain-claim { display: block; font-weight: 600; line-height: 1.4; }
+.chain-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.chain-key { font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
+.chain[open] > summary { border-bottom: 1px solid var(--lupe-line); border-radius: var(--lupe-radius) var(--lupe-radius) 0 0; }
+.chain-sec { padding: 10px 12px 0; }
+.chain-sec:last-child, .chain-asof { padding-bottom: 12px; }
+.chain-sec h5 { margin: 0 0 4px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-muted); }
+:is(.lupe, .belege) .chain-sec ol { margin: 0; padding-left: 1.25rem; }
+.chain-sec li + li { margin-top: 8px; }
+.chain-sec p { margin: 0 0 4px; font-size: var(--fb-text-sm, .8125rem); }
+.chain-asof { margin: 0; padding: 8px 12px 12px; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
+
+/* a source: its title, how it is rated, where it is cited, its facsimiles */
+:is(.lupe, .belege) .srcs { list-style: none; margin: 0; padding: 0; }
+.src { padding: 10px 0; border-top: 1px solid var(--lupe-line); }
+.src:first-child { padding-top: 0; border-top: 0; }
+.src-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
+.src-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+:is(.lupe, .belege) .src-uses { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); }
+
+/* On a person's page: the same marks, set as the page around them is. */
+.belege { color: var(--lupe-text); font-size: var(--fb-text-md, .875rem); line-height: 1.55; }
+.belege p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.belege .sheet-sure p { margin: 0; }
+.belege .sheet-sure p + p { margin-top: 6px; }
+.belege-notes { margin-top: 20px; }
+.belege-empty { color: var(--lupe-muted); }

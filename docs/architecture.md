@@ -284,6 +284,17 @@ values (`/tree/<tree>/geschichten/<key>/text`, `StoryHtml::tree()`, tested), bec
 builds its elements itself and takes no HTML: a person the text names walks on to them, another
 story opens in place.
 
+**The evidence in two places** (`resources/js/belege.js`, `resources/css/belege.css`). What stands
+behind a person is drawn by one script: the sources with where they are cited and their
+facsimiles, the chains of evidence, the notes, the strip of pictures. The sheet beside the tree
+uses it, and so does the section "Belege" on a person's own page (the module is a tab of
+webtrees' page: `person-evidence.phtml`, `person-evidence.js`). That page asks for the person's
+details where the tree asks for them (`StammbuchData.load()`), so it carries only their address
+and the texts its two scripts show; `details()` names the people the texts mention (`names`), for
+a page that has no tree to look them up in, and there such a person leads to their own page.
+The tree adds what only it knows: the measure of the chain to the anchor. `belege.css` also
+defines the colours both use (`--lupe-*`), and the tree's page loads it before `lupe.css`.
+
 Reading everyone, webtrees would look each family, person and source up one at a time whenever
 a record refers to another: `rows()` hands it the rows that are read anyway, so those lookups
 find them in its cache for the request. A page that needs the family twice (the home page: for
@@ -405,6 +416,50 @@ files by their contents and makes pictures fit (Imagick: upright, 3000 px, HEIC 
 tested in PHP. `resources/js/uploads.js`: grouping, the people list, the state (tested).
 Translations are global in webtrees: `translations.test.js` also checks that the same English
 text means the same German in every module.
+
+## The static export (`tools/export.php`, `tools/export/`)
+
+`make export` writes the app for one person as a folder that opens without a server
+(`docs/operations.md`, "A static export"). There is no second copy of any page for it: the folder
+is what the instance answers, made by the same handlers and views, changed in four ways.
+
+- **Asked in the same process.** `tools/export.php` runs inside the container, boots webtrees and
+  hands each page to webtrees' own dispatcher with the middleware a page needs, without the ones
+  that keep a session or tidy up. What a page writes while it is made (webtrees counts visits) is
+  rolled back (`Instance.php`). The pages are read as a member of the family who is linked to the
+  person and who is in no table (`Member.php`): the id of the signed-in user, the user, the tree
+  they may open and their role in it are put where webtrees looks them up. That relies on how
+  webtrees works inside, so the tool runs only with a version it was tried with.
+- **Who is outside is not there.** `Scope.php` works out from who belongs to which family whom the
+  person can reach, and so who is left out. `Stammbaum\Export` (in the module) holds that for the
+  process: `GraphExtractor` drops those rows before it makes anything of them, and the modules ask
+  it where they name records themselves. For webtrees' own code the places it gets records from
+  are replaced (`Limit.php`): someone outside is not found, and a record of the export is handed
+  out without what points outside (`GedcomPart::within()`), with the person's name as words where
+  its text names such a record. `Export::on()` is also how a module knows that a
+  page is for an export: then it shows nothing about accounts and nothing that waits.
+- **Addresses become paths.** The instance is asked under an address no real page has
+  (`Instance::BASE`), always with paths. `Addresses.php` says where each address leads: a page (all
+  pages lie side by side in `seiten/`, so a path is the same from each), a data file, a style or
+  script, a picture, or nothing (a source's page, the account, whatever writes); one it does not
+  know is an error. `Html.php` applies that to a page read as a document: attributes, the data a
+  page carries for its scripts (also inside an attribute), texts inside that data, code written
+  into the page. A link that goes keeps its words.
+- **Data without requests.** What a page fetched (a person's details, a story's text, the names
+  for the search) is written as a file that hands its content over, and the scripts ask
+  `modules/stammbuch/resources/js/data.js` for it: it fetches on the site and loads the file on
+  a page of an export (which says that it is one with `data-export` on its root element).
+
+`Pages.php` writes the folder and reads every file once more before it lies there: one that still
+names the instance, or points at a record outside, ends the run. `Pictures.php` reduces the
+pictures, `Package.php` makes the zip and draws its password. `Stammbaum\Export` also carries
+the two things an export knows about people it has no record of: the name of someone outside,
+for a text that names them (`named()`, `prose()`), and the address its readers write to
+(`contact()`), which a task's page and the foot turn into mail links. The plain classes have
+tests in `tools/tests/`; the whole is tried by `make export-test` on the made-up family with
+people it has to leave out: `test-instance.sh` starts the throwaway instance, `test.sh` exports
+and checks, `check.js` reads the folder, and `browser.test.js` opens it in Chromium, Firefox and
+WebKit as a relative would.
 
 ## Languages
 

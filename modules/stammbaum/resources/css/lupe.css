@@ -1,6 +1,7 @@
 /*
- * Stammbaum-Lupe. Tokens follow the Stammbuch theme (--fb-*) and fall back
- * to their values, so the chart also looks right under another theme.
+ * Stammbaum-Lupe. Its colours (--lupe-*) and the marks of what stands behind a person (sources,
+ * chains of evidence, notes, pictures) are in belege.css, which a person's own page uses too and
+ * which is loaded before this file.
  */
 /* The tree needs all the width there is. On this page webtrees' page column is not held to its
  * usual maximum, only kept off the window's edge, in line with the header (which is that wide on
@@ -10,20 +11,6 @@
 }
 
 .lupe {
-  --lupe-bg: var(--fb-bg, #f1f3f4);
-  --lupe-surface: var(--fb-surface, #fff);
-  --lupe-text: var(--fb-text, #202124);
-  --lupe-muted: var(--fb-muted, #5f6368);
-  --lupe-line: var(--fb-outline, #dadce0);
-  --lupe-accent: var(--fb-primary, #1a73e8);
-  --lupe-radius: var(--fb-radius, 8px);
-  --lupe-shadow: var(--fb-shadow-2, 0 2px 6px 2px rgba(60, 64, 67, .15));
-  --lupe-good: #1e8e3e;
-  --lupe-mid: #e37400;
-  --lupe-bad: #d93025;
-  --lupe-edge: #80868b;
-  --lupe-font: var(--fb-font, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
-
   position: relative;
   display: flex;
   height: 72vh;
@@ -35,21 +22,6 @@
   border-radius: var(--fb-radius-lg, 12px);
   font-family: var(--lupe-font);
   font-size: var(--fb-text-md, .875rem);
-}
-
-@media (prefers-color-scheme: dark) {
-  .lupe {
-    --lupe-bg: var(--fb-bg, #1b1c1e);
-    --lupe-surface: var(--fb-surface, #202124);
-    --lupe-text: var(--fb-text, #e8eaed);
-    --lupe-muted: var(--fb-muted, #9aa0a6);
-    --lupe-line: var(--fb-outline, #5f6368);
-    --lupe-accent: var(--fb-primary, #8ab4f8);
-    --lupe-good: #81c995;
-    --lupe-mid: #fdd663;
-    --lupe-bad: #f28b82;
-    --lupe-edge: #9aa0a6;
-  }
 }
 
 .lupe *, .lupe *::before, .lupe *::after { box-sizing: border-box; }
@@ -250,14 +222,6 @@
 .lupe .meter i { display: block; height: 100%; border-radius: 3px; }
 .lupe .meter-label { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fb-text-xs, .75rem); font-variant-numeric: tabular-nums; color: var(--lupe-muted); }
 .lupe .meter-label span:last-child { white-space: nowrap; }
-.lupe .tag {
-  display: inline-block; font-size: var(--fb-text-xs, .75rem); font-weight: 600;
-  padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap;
-}
-.lupe .c-good { color: var(--lupe-good); }
-.lupe .c-mid { color: var(--lupe-mid); }
-.lupe .c-bad { color: var(--lupe-bad); }
-.lupe .c-muted { color: var(--lupe-muted); }
 .lupe .bg-good { background: var(--lupe-good); }
 .lupe .bg-mid { background: var(--lupe-mid); }
 .lupe .bg-bad { background: var(--lupe-bad); }
@@ -390,17 +354,6 @@
 .lupe .rel-status { font-size: var(--fb-text-xs, .75rem); font-weight: 600; white-space: nowrap; }
 @media (pointer: coarse) { .lupe .rel { min-height: 44px; } }
 
-.media-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 10px; }
-.media-strip .thumb, .media-strip .doc {
-  display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-decoration: none; text-align: left; cursor: pointer;
-  color: inherit; font: inherit; background: var(--lupe-bg); border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius);
-}
-.media-strip .thumb:hover, .media-strip .doc:hover { border-color: var(--lupe-accent); }
-.media-strip .thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--lupe-line); }
-.media-strip span { padding: 5px 8px 6px; font-size: var(--fb-text-xs, .75rem); line-height: 1.3; color: var(--lupe-muted); overflow-wrap: anywhere; }
-.media-strip .doc { padding: 10px 10px 4px; }
-.media-strip .doc b { font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-accent); }
-
 /* ---------- the sheet beside the card: what stands behind a person, an event ---------- */
 
 .lupe-sheet {
@@ -444,39 +397,8 @@
 .sheet-body p { margin: 0 0 8px; overflow-wrap: anywhere; }
 .sheet-empty, .sheet-when { color: var(--lupe-muted); }
 .sheet-value { font-weight: 600; }
-.sheet-sec { margin-top: 20px; }
-.sheet-sec > h4 { margin: 0 0 8px; font-size: var(--fb-text-md, .875rem); font-weight: 600; }
 
-/* how sure, in one block: the measure and what it rests on */
-.sheet-sure { padding: 12px 14px; border-radius: var(--lupe-radius); background: var(--lupe-bg); }
 .sheet-sure .meter { margin-top: 0; background: var(--lupe-surface); }
-.sheet-sure p { margin: 6px 0 0; font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); }
-
-/* a note of the research: what kind it is as its heading, then its words */
-.sheet-note { padding: 12px 0; border-top: 1px solid var(--lupe-line); }
-.sheet-note:first-child { padding-top: 0; border-top: 0; }
-.sheet-note h4 { margin: 0 0 4px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-muted); }
-.sheet-note p:last-of-type { margin-bottom: 0; }
-.sheet-note .tag { margin-top: 8px; }
-.lupe-ref { border-radius: 3px; color: var(--lupe-accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-
-/* a chain of evidence: closed, its claim and how it stands; open, its links */
-.chain { border: 1px solid var(--lupe-line); border-radius: var(--lupe-radius); }
-.chain + .chain { margin-top: 8px; }
-.chain > summary { display: block; padding: 10px 12px; border-radius: var(--lupe-radius); cursor: pointer; list-style: none; }
-.chain > summary::-webkit-details-marker { display: none; }
-.chain > summary:hover { background: var(--lupe-bg); }
-.chain-claim { display: block; font-weight: 600; line-height: 1.4; }
-.chain-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.chain-key { font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
-.chain[open] > summary { border-bottom: 1px solid var(--lupe-line); border-radius: var(--lupe-radius) var(--lupe-radius) 0 0; }
-.chain-sec { padding: 10px 12px 0; }
-.chain-sec:last-child, .chain-asof { padding-bottom: 12px; }
-.chain-sec h5 { margin: 0 0 4px; font-size: var(--fb-text-xs, .75rem); font-weight: 600; color: var(--lupe-muted); }
-.lupe .chain-sec ol { margin: 0; padding-left: 1.25rem; }
-.chain-sec li + li { margin-top: 8px; }
-.chain-sec p { margin: 0 0 4px; font-size: var(--fb-text-sm, .8125rem); }
-.chain-asof { margin: 0; padding: 8px 12px 12px; font-size: var(--fb-text-xs, .75rem); color: var(--lupe-muted); }
 
 /* a story in the sheet: set to be read, like a page of a book */
 .story-sub { font-size: var(--fb-text-base, 1rem); color: var(--lupe-muted); }
@@ -502,14 +424,6 @@
    comes back when the sheet is put away and the story is still shown on the tree */
 .lupe-reads-story .lupe-story { display: none; }
 .sheet-map { height: 170px; margin: 12px 0 4px; border: 1px solid var(--lupe-line); }
-
-/* a source: its title, how it is rated, where it is cited, its facsimiles */
-.lupe .srcs { list-style: none; margin: 0; padding: 0; }
-.src { padding: 10px 0; border-top: 1px solid var(--lupe-line); }
-.src:first-child { padding-top: 0; border-top: 0; }
-.src-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; }
-.src-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.lupe .src-uses { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--fb-text-sm, .8125rem); color: var(--lupe-muted); }
 
 /* buttons: >= 44px tap target on touch */
 .lupe .btn {

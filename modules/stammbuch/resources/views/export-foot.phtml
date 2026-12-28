@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+use Fisharebest\Webtrees\I18N;
+
+/**
+ * The foot of every page of a static export (tools/export.php puts it where the site has
+ * webtrees' foot lines): for whom and when it was made, the tree of the export as a GEDCOM file,
+ * and where the app and the research method come from.
+ *
+ * @var string $person    for whom the export was made
+ * @var string $date      when, as a reader of the page's language writes a day
+ * @var string $gedcom    the GEDCOM file, from a page of the export
+ * @var string $app       the app's repository
+ * @var string $framework the research framework's repository
+ * @var string $contact   the address a reader writes to, '' without one
+ * @var string $family    the tree's title, the subject of what they write
+ */
+
+?>
+
+<div class="fb-export-foot">
+    <p><?= e(I18N::translate('A static export of the family tree for %s, made on %s. It opens without a server and without an account.', $person, $date)) ?></p>
+    <ul class="fb-export-links">
+        <?php if ($contact !== '') : ?>
+        <li><a href="mailto:<?= e($contact) ?>?subject=<?= e(rawurlencode($family)) ?>"><?= e(I18N::translate('Ask for more information')) ?></a></li>
+        <?php endif ?>
+        <li><a href="<?= e($gedcom) ?>" download><?= e(I18N::translate('The tree of this export as a GEDCOM file')) ?></a></li>
+        <li><a href="<?= e($app) ?>" rel="noopener"><?= e(I18N::translate('The app on GitHub')) ?></a></li>
+        <li><a href="<?= e($framework) ?>" rel="noopener"><?= e(I18N::translate('The research method on GitHub')) ?></a></li>
+    </ul>
+</div>

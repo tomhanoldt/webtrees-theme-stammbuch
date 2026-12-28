@@ -46,7 +46,9 @@ webtrees-theme-stammbuch/              ← this repo
   privacy rules apply in the browser data too.
 - Test-driven: logic lives in DOM-free files (`graph.js`, `stats.js`, `tasks.js`) with `node:test`
   tests, PHP logic in plain classes with assert scripts (`tests/*Test.php`); `make test` runs both
-  in throwaway containers (no host node or PHP).
+  in throwaway containers (no host node or PHP). `make export-test` exports the made-up family from
+  a throwaway instance and opens the folder in three browsers: run it after a change to the
+  static export (`tools/export*`) or to the script of a page.
 - PHP 8.1+, webtrees 2.2 module API, no new PHP dependencies. After PHP edits
   `docker exec webtrees-theme-stammbuch-webtrees-1 apache2ctl graceful` (opcache).
 - Pages answer while you type or click: no form-and-submit. New pages get their own module with a

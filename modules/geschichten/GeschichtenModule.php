@@ -39,6 +39,7 @@ use Personen\PersonenModule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Stammbaum\Export;
 use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
@@ -579,7 +580,13 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
                 'epochs'  => $this->epochs(),
                 'kin'     => $this->kin($tree),
                 'leaflet' => $map ? Registry::container()->get(LeafletJsService::class)->config() : null,
-                'urls'    => ['story' => $this->storyUrl($tree, '__KEY__'), 'picture' => $this->pictureUrl($tree, '__PATH__')],
+                'urls'    => ['story' => $this->storyUrl($tree, '__KEY__')],
+                // where each story's picture lies (a document is no picture for a tile). The address is given
+                // whole, not as a pattern to fill in: a static export keeps a picture under another name
+                'pictures' => array_map(
+                    fn (array $s): string => $this->pictureUrl($tree, $s['bild']['datei']),
+                    array_column(array_filter($stories, static fn (array $s): bool => $s['bild'] !== null && preg_match('/\.pdf$/i', $s['bild']['datei']) !== 1), null, 'schluessel'),
+                ),
                 'i18n'    => $this->scriptTranslations(),
                 'lang'    => I18N::languageTag(),
             ], self::JSON),
@@ -759,11 +766,15 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     /**
      * @I21@ in a text: the record's name and address; no address when the member may not see it.
+     * In a static export, someone outside it has no page: their name stands in the text as words.
      *
      * @return array{href:string,text:string}|null
      */
     private function record(Tree $tree, string $xref): array|null
     {
+        if (Export::outside($xref)) {
+            return ['href' => '', 'text' => Export::named($xref) !== '' ? Export::named($xref) : I18N::translate('someone who is not part of this export')];
+        }
         $record = Registry::gedcomRecordFactory()->make($xref, $tree);
         if (!$record instanceof GedcomRecord) {
             return null;
@@ -820,6 +831,9 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     {
         if (isset($refs[$id])) {
             return ['label' => $id, 'href' => $refs[$id]];
+        }
+        if (Export::outside($id)) {
+            return ['label' => Export::named($id) !== '' ? Export::named($id) : I18N::translate('someone who is not part of this export'), 'href' => ''];
         }
         $record = Registry::gedcomRecordFactory()->make($id, $tree);
 

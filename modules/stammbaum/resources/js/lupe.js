@@ -28,9 +28,7 @@
   // person beyond that (notes, events with their notes and sources, pictures) is fetched when
   // someone looks at them: resting on them, or opening them. Each person once.
   const DETAILS = G.once(async id => {
-    const res = await fetch(RAW.urls.details.replace('__XREF__', encodeURIComponent(id)), { credentials: 'same-origin', headers: { accept: 'application/json' } });
-    if (!res.ok) throw new Error(String(res.status));
-    const details = await res.json();
+    const details = await window.StammbuchData.load(RAW.urls.details.replace('__XREF__', encodeURIComponent(id)));
     G.addDetails(model, details);
     // (an empty list of pictures arrives as [])
     if (details.media && !Array.isArray(details.media)) Object.assign(MEDIA, details.media);
@@ -87,6 +85,18 @@
     return e;
   }
   const h = (tag, attrs, ...kids) => make(null, tag, attrs, kids);
+  // What stands behind a person (sources, chains of evidence, notes, pictures) is drawn by
+  // belege.js, which a person's own page uses too. Here the people a text names become links to
+  // walk on with, and the pictures known so far come with each person's details (MEDIA).
+  const B = window.StammbuchBelege({
+    h, t, G,
+    sources: () => model.sources,
+    sourceMedia: () => model.sourceMedia || {},
+    name: id => people.get(id)?.label || '',
+    person: (id, text) => personLink(id, text),
+  });
+  const { QUAY, quayPill, mediaStrip, prose, sourceEl } = B;
+  const MEDIA = B.media;
   // A link that is followed here, on the page (a person the tree walks on to, a story that opens
   // beside it): with a modifier key it opens as links do, in a tab of its own.
   const inPlace = go => e => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(); };
@@ -102,7 +112,12 @@
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
   };
 
-  const START = RAW.anchor;
+  // Whom the page is about: the person of its address. In a static export the tree is one file
+  // for everyone, and who is meant stands in the query (?person=I12).
+  const NAMED = window.StammbuchData.frozen ? new URLSearchParams(location.search).get('person') : null;
+  const START = NAMED && people.has(NAMED) ? NAMED : RAW.anchor;
+  // (the one file of an export was written for one person: its title names whom it is opened for)
+  if (START !== RAW.anchor && people.get(RAW.anchor)) document.title = document.title.replace(people.get(RAW.anchor).label, people.get(START).label);
   let anchor = START;
   // Two switches, both off at the start: a first look shows the anchor's direct
   // line with partners alone, which is the clearest. "Siblings" adds the
@@ -143,10 +158,10 @@
   const pct = c => t('%s %%', Math.round(c * 100));
 
   const STATUS = {
-    PROVEN: { color: 'var(--lupe-good)', dash: '', label: t('sourced') },
-    CHALLENGED: { color: 'var(--lupe-bad)', dash: '7 5', label: t('contested') },
-    DISPROVEN: { color: 'var(--lupe-edge)', dash: '2 6', label: t('disproven') },
-    '': { color: 'var(--lupe-edge)', dash: '', label: t('asserted') },
+    PROVEN: { color: 'var(--lupe-good)', dash: '', label: B.linkWord('PROVEN') },
+    CHALLENGED: { color: 'var(--lupe-bad)', dash: '7 5', label: B.linkWord('CHALLENGED') },
+    DISPROVEN: { color: 'var(--lupe-edge)', dash: '2 6', label: B.linkWord('DISPROVEN') },
+    '': { color: 'var(--lupe-edge)', dash: '', label: B.linkWord('') },
   };
   const statusOf = s => STATUS[String(s || '').toUpperCase()] || STATUS[''];
 
@@ -212,7 +227,10 @@
   // (the third view, the journey through time, is drawn by zeit.js; without that script it is not offered)
   const timeEl = $('lupe-time');
   const MODES = ['tree', 'lens', ...(window.LupeTime ? ['time'] : [])];
-  let mode = MODES.includes(rootEl.dataset.view) ? rootEl.dataset.view
+  // (the view the address names; the server reads the same word, but a page of a static export
+  // is written once and opened with whatever address)
+  const NAMED_VIEW = { baum: 'tree', lupe: 'lens', zeit: 'time' }[new URLSearchParams(location.search).get('ansicht')] || rootEl.dataset.view;
+  let mode = MODES.includes(NAMED_VIEW) ? NAMED_VIEW
     : MODES.includes(store.get('lupe.view')) ? store.get('lupe.view') : 'tree';
   let zoom = 0.85;
   const ZOOM_MIN = 0.15, ZOOM_MAX = 1.8;
@@ -1039,50 +1057,14 @@
   // (the evidence, the notes, the pictures, what an event says, a story) opens in the sheet
   // beside the card; the sheet stays open and follows while one walks on.
 
-  // the pictures and documents known so far: they come with a person's details
-  const MEDIA = {};
-  const QUAY = {
-    3: { cls: 'good', label: t('primary source') },
-    2: { cls: 'mid', label: t('secondary source') },
-    1: { cls: 'bad', label: t('questionable') },
-    0: { cls: 'bad', label: t('unreliable') },
-  };
-  const quayPill = q => q >= 0 && QUAY[q]
-    ? h('span', { class: 'tag c-' + QUAY[q].cls, title: `QUAY ${q}` }, QUAY[q].label)
-    : null;
   const bestOf = items => items.reduce((m, i) => Math.max(m, i.quay ?? -1), -1);
   const quayCls = q => q >= 0 && QUAY[q] ? QUAY[q].cls : 'none';
   const icon = d => sv('svg', { class: 'ico', viewBox: '0 0 20 20', 'aria-hidden': 'true' }, sv('path', { d }));
   const CHEVRON = 'M8 5l5 5-5 5', CROSS = 'M5 5l10 10M15 5L5 15';
 
-  // a video of YouTube or Vimeo among the thumbnails: the theme's sign for one; a click plays it (the theme's lightbox.js)
-  const videoThumb = (f, cls) => h('button', { type: 'button', class: cls, title: f.title, 'data-video': f.video, 'data-video-title': f.title },
-    h('i', { class: 'fb-play', 'aria-hidden': 'true' }), h('span', {}, f.title));
-
-  // thumbnails for images (they open in the site's viewer, the theme's lightbox.js), plain links for documents
-  function mediaStrip(xrefs) {
-    const out = [];
-    for (const x of [...new Set(xrefs)]) {
-      const m = MEDIA[x];
-      if (!m) continue;
-      for (const f of m.files) {
-        out.push(f.video ? videoThumb(f, 'thumb') : f.image && f.thumb
-          ? h('button', { type: 'button', class: 'thumb', title: f.title, 'data-lightbox': f.full, 'data-lightbox-original': f.original, 'data-lightbox-title': f.title },
-            h('img', { src: f.thumb, alt: f.title, loading: 'lazy' }), h('span', {}, f.title))
-          : h('a', { class: 'doc', href: f.full || m.url, target: '_blank', rel: 'noopener' }, h('b', {}, f.type || t('Document')), h('span', {}, f.title)));
-      }
-    }
-    return out.length ? h('div', { class: 'media-strip', 'data-lightbox-group': true }, ...out) : null;
-  }
-
-  // The research's own words for the page (G.richText): the people it names become links to walk
-  // on with, paths into the research folder and bare references to sources go.
-  const richParts = text => G.richText(text, id => people.get(id)?.label || '');
   // (links, not buttons: a button does not break with the line it stands in)
   const personUrl = id => (RAW.urls.anchor || '').replace('__XREF__', encodeURIComponent(id));
   const personLink = (id, ...kids) => h('a', { class: 'lupe-ref', href: personUrl(id), onclick: inPlace(() => focusOn(id)) }, ...kids);
-  const richNodes = parts => parts.map(part => (part.person ? personLink(part.person, part.text) : part.text));
-  const prose = text => String(text).split(/\n+/).filter(Boolean).map(line => h('p', {}, ...richNodes(richParts(line).parts)));
 
   // The life story: the person's own events plus those of each marriage, in date order.
   function timeline(id) {
@@ -1347,66 +1329,11 @@
     if (!sheet || sheet.kind === 'person') renderSheet();
   }
 
-  const quayNote = q => (q >= 0 && QUAY[q] ? QUAY[q].label : t('not rated'));
-
-  // One source with where it is cited and the facsimiles that lie at it.
-  function sourceEl(source, quay, uses) {
-    // (a citation at the person as such, without a page, has nothing more to say)
-    const said = uses.map(u => [u.at, u.page].filter(Boolean).join(' · ')).filter(Boolean);
-    return h('li', { class: 'src' },
-      h('div', { class: 'src-head' }, h('span', { class: 'src-title' }, model.sources[source] || source), quayPill(quay)),
-      said.length ? h('ul', { class: 'src-uses' }, ...said.map(text => h('li', {}, text))) : null,
-      mediaStrip((model.sourceMedia || {})[source] || []));
-  }
-
-  const CHAIN = {
-    proven: { cls: 'good', label: t('sourced') },
-    indication: { cls: 'mid', label: t('indication') },
-    refuted: { cls: 'bad', label: t('disproven') },
-    open: { cls: 'muted', label: t('open') },
-    '': { cls: 'muted', label: '' },
+  // How sure, as the tree knows it: the measure of the chain to the anchor, and the link to the parents.
+  const evidencePanel = (id, b) => {
+    const p = people.get(id);
+    return B.evidence(p, b, [...meter(conf(id)), relatives(id).parents.length ? B.linkLine(p) : null]);
   };
-  // A chain of evidence, closed: its claim and how it stands. Open: its links, what connects
-  // them and what was ruled out, each link with the facsimiles of the sources it names.
-  function chainEl(chain) {
-    const st = CHAIN[chain.status.kind], word = [st.label, chain.status.more].filter(Boolean).join(' ');
-    const item = text => {
-      const r = richParts(text);
-      const lines = String(text).split(/\n+/).filter(Boolean);
-      return [...lines.map(line => h('p', {}, ...richNodes(richParts(line).parts))), mediaStrip(r.sources.flatMap(x => (model.sourceMedia || {})[x] || []))];
-    };
-    return h('details', { class: 'chain' },
-      h('summary', {},
-        h('span', { class: 'chain-claim' }, ...richNodes(richParts(chain.claim).parts.map(part => ({ text: part.text })))),
-        h('span', { class: 'chain-meta' }, word ? h('span', { class: 'tag c-' + st.cls }, word) : null, h('span', { class: 'chain-key' }, chain.key))),
-      ...chain.sections.map(sec => h('div', { class: 'chain-sec' },
-        sec.label ? h('h5', {}, sec.label) : null,
-        sec.items.length > 1
-          ? h('ol', {}, ...sec.items.map(text => h('li', {}, ...item(text))))
-          : h('div', {}, ...sec.items.flatMap(item)))),
-      chain.asOf ? h('p', { class: 'chain-asof' }, t('As of %s', chain.asOf)) : null);
-  }
-
-  function evidencePanel(id, b) {
-    const p = people.get(id), c = conf(id), parents = relatives(id).parents;
-    const best = G.bestQuay(p);
-    return [
-      h('div', { class: 'sheet-sure' },
-        ...meter(c),
-        parents.length ? h('p', {}, t('The link to the parents: %s', statusOf(p.status).label) + (p.linkQuay >= 0 ? ' · ' + quayNote(p.linkQuay) : '')) : null,
-        h('p', {}, best >= 0 ? t('The best source in the record: %s', quayNote(best)) : t('Nothing in the record names a source.'))),
-      b.chains.length ? h('section', { class: 'sheet-sec' }, h('h4', {}, t('Chains of evidence')), ...b.chains.map(chainEl)) : null,
-      b.sources.length ? h('section', { class: 'sheet-sec' }, h('h4', {}, t('Sources')),
-        h('ul', { class: 'srcs' }, ...b.sources.map(s => sourceEl(s.source, s.quay, s.uses)))) : null,
-    ];
-  }
-
-  function notesPanel(b) {
-    return b.notes.map(text => {
-      const { head, body } = G.noteHead(text);
-      return h('article', { class: 'sheet-note' }, head ? h('h4', {}, head) : null, ...prose(body));
-    });
-  }
 
   function personSheet(tab) {
     const p = people.get(focus), b = behind(focus);
@@ -1420,7 +1347,7 @@
     const body = needsDetails(focus) ? [detailsState(focus)]
       : !now ? [h('p', { class: 'sheet-empty' }, p.private ? t('Protected: only the name and the relationship are shown.') : t('Nothing more is on record about this person.'))]
         : now.key === 'evidence' ? evidencePanel(focus, b)
-          : now.key === 'notes' ? notesPanel(b)
+          : now.key === 'notes' ? B.notes(b)
             : [mediaStrip(b.pictures)];
     return {
       kicker: [G.lifespan(p), lineageText(focus)].filter(Boolean).join(' · '),
@@ -1459,8 +1386,7 @@
   const TEXTS = new Map();
   function loadStory(key) {
     TEXTS.set(key, 'loading');
-    fetch(RAW.urls.storyText.replace('__KEY__', encodeURIComponent(key)), { credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+    window.StammbuchData.load(RAW.urls.storyText.replace('__KEY__', encodeURIComponent(key)))
       .then(text => TEXTS.set(key, text), () => TEXTS.set(key, 'failed'))
       .then(() => { if (sheet && sheet.kind === 'story' && sheet.key === key) renderSheet(); });
   }

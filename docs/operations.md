@@ -671,6 +671,63 @@ Each account remembers its uploads (keys and checksums) in the user setting
 (the `_UPL` record or the file name) and, for uploads not found that way, by checksum. Code:
 `modules/dokumente/` (`UploadGedcom.php` and `Picture.php` tested in PHP, `uploads.js` in node).
 
+## A static export: the app for one person, without a server
+
+`make export` turns the running instance into a folder that is the app for one person: opened by
+a double click on its `index.html`, without a server and without an account. It is for a relative
+who should be able to walk through their part of the tree: the tree in its three views, the
+people with pictures, anniversaries and statistics, the stories with the lexicon, every person's
+own page, the list of tasks. What needs a server is not in it: an account, taking a task,
+uploading, suggesting a change. The specification, with what was decided and why:
+`docs/specs/static-export.md`; how it works: `docs/architecture.md`, "The static export".
+
+```
+make export PERSON=I12 OUT=/abs/folder                    # the folder
+make export PERSON=I12 OUT=/abs/folder ZIP=1              # and /abs/folder.zip, to pass on as one file
+make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1   # the zip locked; its password in /abs/folder-passwort.txt
+make export PERSON=I12 OUT=/abs/folder CONTACT=name@example.org   # whom its readers write to
+make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the widths of the pictures (these are the ones without saying)
+```
+
+- **Who is in it.** Everyone `PERSON` can reach over family links (parents, children, partners,
+  and on from each of those), the living in full, as a member of the family sees them. Whoever is
+  not connected to them has no record in it: no page, no list, no search, no data, no GEDCOM
+  record. Where a text someone wrote (a story, a note, what a task says) names such a person by
+  their record (`@I12@`), their name stands there as words, without a link. The command says how
+  many people are in and how many are left out.
+- **What it leaves alone.** The database: nothing is written, no account is made. `OUT` must be
+  empty or not there, and it must not be inside a repository: an export is the family's data.
+- **Accounts are not in it.** A task that somebody has taken says that it is taken, not by whom.
+  A change that waits to be checked is not shown: an export is the tree as it is accepted.
+- **Whom its readers write to** is said with `CONTACT`: then a task's page offers "Aufgabe abgeben"
+  and "Weitere Informationen", and the foot of every page "Weitere Informationen". Each opens the
+  reader's own mail program with a mail to that address, the task named in it; the page itself
+  sends nothing. The address stands in every page of the export: give one that may be passed on
+  with it. Without `CONTACT` the pages offer no way to write.
+- **Pictures** are reduced for looking at (WebP, upright, without what a camera noted): 1600
+  pixels wide at most when they serve as evidence (they hang at a source or under a citation, or
+  belong to a story), 1024 otherwise. The originals stay with the instance. A picture that cannot
+  be read is left out, and the command names it.
+- **The GEDCOM** of the exported part lies in the folder as `familie.ged` and is offered at the foot
+  of every page: for a relative who wants to go on with the data in a program of their own.
+- **The password** of a locked zip is drawn at random by the command and written to a file beside
+  the zip that only its owner can read. It is never printed. It is the zip format's simple
+  password, which every system opens by a double click: it keeps the file from whoever comes
+  across it, not from someone who sets out to break it. Send the password by another way than
+  the zip.
+- **Maps** need a connection, as on the site.
+- **When webtrees is updated,** the export refuses to run until it was tried with the new version:
+  `make export-test`, and when that passes, add the version to `TRIED_WITH` in `tools/export.php`.
+  (The export reads the pages as a member who is in no table, which relies on how webtrees works
+  inside.)
+
+`make export-test` tries the whole thing on the made-up family in a throwaway instance of its own
+(another compose project and port, a copy of the app in a temporary folder; it never touches this
+folder's `./data`), and opens the folder in Chromium, Firefox and WebKit as a relative would
+(`tools/export/browser.test.js`): run it before every commit that touches the export or the script
+of a page. The browsers come in one image (`BROWSER_IMAGE` in the Makefile, about 3.5 GB, fetched
+on the first run); the library that drives them is fetched once into a Docker volume of its own.
+
 ## Open points
 
 About the app; what concerns one server is in its `INSTANCE.md`.
@@ -678,4 +735,14 @@ About the app; what concerns one server is in its `INSTANCE.md`.
 - Geschichten, not built yet: `warum` is checked and kept but shown nowhere.
 - Aufgaben, not built yet: a reminder mail when a task is taken over or its deadline passes, a
   release of costs before someone pays, dependencies between tasks (one waits for another).
+- Static export:
+  - Its test opens it in Chromium, Firefox and WebKit, on the made-up family. Not tried: Safari
+    itself, a phone, and what only a large tree shows (the test's family has 141 people).
+  - Without a connection a map is empty. An outline map to fall back on is specified and not built.
+  - An export is larger than it has to be: every task's page carries the names of the whole family
+    (as on the site), and every person's page the same head, menu and texts. For a tree of 700
+    people with 850 pictures: a folder of about 280 MB, a zip of about 160 MB, in three to four
+    minutes. The pictures are 125 MB of that; `WIDTH` and `WIDTH_EVIDENCE` make them narrower.
+  - On a server that is in use, other readers write session rows while an export runs; that the
+    export itself writes nothing is tried on the throwaway instance, which has no other reader.
 - `make configure` is not yet tried on an instance started with `make up` ("A fresh instance").

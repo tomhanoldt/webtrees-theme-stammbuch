@@ -3,7 +3,9 @@
  * pattern "combobox with listbox popup") on webtrees' own search field. The
  * names load once, when someone first types; matching is in suggest.js.
  * Enter on a suggestion opens that person in the Stammbaum, Enter without one
- * sends the form as before (the matches on the People page).
+ * sends the form as before (the matches on the People page). In a static export
+ * there is nobody to send a form to: it goes to the People page itself, with the
+ * words in its address.
  *
  * In the header it is just the magnifier; a click slides the field out to
  * the left over everything in its row (the menu, or the title on narrow
@@ -105,6 +107,13 @@
   box.addEventListener('keydown', e => {
     if (e.key === 'Escape' && isOpen() && e.target !== input) { e.preventDefault(); collapse(); button.focus(); }
   });
+  if (window.StammbuchData.frozen) {
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (q) location.href = `${CONFIG.people}${CONFIG.people.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}`;
+    });
+  }
   const list = h('ul', { id: 'quick-search-list', class: 'wt-search-suggest', role: 'listbox', 'aria-label': t('People matching the search'), hidden: true });
   input.closest('.input-group').append(list);
   input.setAttribute('role', 'combobox');
@@ -117,8 +126,7 @@
 
   function load() {
     if (!loading) {
-      loading = fetch(CONFIG.names, { credentials: 'same-origin', headers: { accept: 'application/json' } })
-        .then(r => (r.ok ? r.json() : []))
+      loading = window.StammbuchData.load(CONFIG.names)
         .catch(() => [])
         .then(list => { people = list; });
     }

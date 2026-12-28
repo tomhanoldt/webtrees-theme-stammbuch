@@ -11,7 +11,7 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
 const defined = new Set([...read('stammbuch/resources/css/theme.css').matchAll(/(--fb-[a-z0-9-]+)\s*:/g)].map(m => m[1]));
 
-const MODULE_STYLES = ['stammbaum/resources/css/lupe.css', 'zahlen/resources/css/zahlen.css', 'personen/resources/css/personen.css', 'gedenktage/resources/css/gedenktage.css', 'geschichten/resources/css/geschichten.css', 'aufgaben/resources/css/aufgaben.css', 'dokumente/resources/css/dokumente.css'];
+const MODULE_STYLES = ['stammbaum/resources/css/lupe.css', 'stammbaum/resources/css/belege.css', 'zahlen/resources/css/zahlen.css', 'personen/resources/css/personen.css', 'gedenktage/resources/css/gedenktage.css', 'geschichten/resources/css/geschichten.css', 'aufgaben/resources/css/aufgaben.css', 'dokumente/resources/css/dokumente.css'];
 
 for (const file of MODULE_STYLES) {
   test(`${file} reads only tokens the theme defines`, () => {
