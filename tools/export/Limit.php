@@ -31,7 +31,8 @@ use Stammbaum\Export;
  *   - asked for by id, someone outside is not found;
  *   - a record of the export is handed out without what points at a record outside (a
  *     witness, a godparent, whom a task is meant for): GedcomPart::within(); and where a text
- *     in it, or in a note, names such a record by its id, it says so instead: Export::prose();
+ *     in it, or in a note, names such a person by their id, their name stands there as words:
+ *     Export::prose();
  *   - in a list read from the database (who names this person as a witness, who is linked to
  *     this picture), where webtrees expects a record for every row, someone outside comes as
  *     a record that holds nothing and says of itself that it is confidential: webtrees then

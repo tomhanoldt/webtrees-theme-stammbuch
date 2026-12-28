@@ -9,6 +9,10 @@ use function array_fill_keys;
 use function array_keys;
 use function array_map;
 use function array_pop;
+use function preg_match;
+use function preg_replace;
+use function str_replace;
+use function trim;
 use function array_values;
 use function sort;
 
@@ -54,6 +58,21 @@ final class Scope
         sort($people);
 
         return $people;
+    }
+
+    /**
+     * The name a person's record gives them, as one writes it: the first `1 NAME`, without the
+     * slashes around the surname. '' without one, and for a record that says of itself that it
+     * is not to be shown (`1 RESN`): what is written into a text for everyone to read is not
+     * taken from there.
+     */
+    public static function name(string $gedcom): string
+    {
+        if (preg_match('/\n1 RESN (?:confidential|privacy)/i', $gedcom) === 1 || preg_match('/\n1 NAME ([^\r\n]*)/', $gedcom, $m) !== 1) {
+            return '';
+        }
+
+        return trim((string) preg_replace('/\s+/', ' ', str_replace('/', ' ', $m[1])));
     }
 
     /**

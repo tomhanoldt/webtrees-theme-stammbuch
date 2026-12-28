@@ -51,11 +51,25 @@ check('of a list of ids, those inside stay, in their order', function (): void {
     same([], Export::within(['X1']));
 });
 
-check('a text that names a record outside by its id says so in its place; every other id stays', function (): void {
-    same('Brother of Hans (someone else, baptised 1792), see @I1@ and @S3@.', Export::prose('Brother of Hans (@X1@, baptised 1792), see @I1@ and @S3@.', 'someone else'));
-    same('someone else and someone else', Export::prose('@X1@ and @FX1@', 'someone else'));
+check('a text that names a record outside by its id gets the name in its place, as words; every other id stays', function (): void {
+    Export::leavingOut(['X1', 'X2', 'FX1'], ['X1' => 'Konrad Fremd', 'X2' => '']);
+    same('Brother of Hans (Konrad Fremd, baptised 1792), see @I1@ and @S3@.', Export::prose('Brother of Hans (@X1@, baptised 1792), see @I1@ and @S3@.', 'someone else'));
+    same('Konrad Fremd', Export::named('X1'));
+    // someone without a name on record, and a family, have none to show
+    same('someone else and someone else', Export::prose('@X2@ and @FX1@', 'someone else'));
+    same('', Export::named('X2'));
+    same('', Export::named('FX1'));
+    // nobody inside is ever named this way
+    same('', Export::named('I1'));
     same('mail@example.org, X1, @X12@', Export::prose('mail@example.org, X1, @X12@', 'someone else'));
     same('', Export::prose('', 'someone else'));
+});
+
+check('a name is taken only for a record that is left out', function (): void {
+    Export::leavingOut(['X1'], ['X1' => 'Konrad Fremd', 'I1' => 'Somebody Inside']);
+    same('', Export::named('I1'));
+    Export::leavingOut(['X1', 'X2', 'FX1']);
+    same('', Export::named('X1'));
 });
 
 check('an export that leaves out nobody is still an export', function (): void {

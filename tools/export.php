@@ -4,11 +4,12 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password]  >  a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>]  >  a tar stream
  *
  * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
  * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
- * that is drawn here and handed over in a file of its own, never said: export/Package.php.)
+ * that is drawn here and handed over in a file of its own, never said: export/Package.php. --contact: the address a
+ * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.)
  *
  * The stream holds `folder/` (the export), and with --zip `folder.zip`, with --password `folder-passwort.txt`.
  *
@@ -108,6 +109,7 @@ $fail = static function (string $why) use ($say): never {
 $widths = ['width' => 1024, 'width-evidence' => 1600];
 $zip    = null;  // the name of the folder inside the zip, when one is asked for
 $locked = false; // whether the zip gets a password
+$contact = '';   // the address a reader of the export writes to
 foreach (array_slice($argv, 3) as $option) {
     if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
         $widths[$m[1]] = (int) $m[2];
@@ -115,12 +117,14 @@ foreach (array_slice($argv, 3) as $option) {
         $zip = $m[1];
     } elseif ($option === '--password') {
         $locked = true;
+    } elseif (preg_match('/^--contact=(.+)$/', $option, $m) === 1 && filter_var($m[1], FILTER_VALIDATE_EMAIL) !== false) {
+        $contact = $m[1];
     } else {
-        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password)');
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>)');
     }
 }
 if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
-    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password]');
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>]');
 }
 if ($locked && $zip === null) {
     $fail('--password locks the zip: it needs --zip=<name>');
@@ -152,6 +156,7 @@ try {
     );
 
     // First: the database, and who the export leaves out. Everything after this sees only the others.
+    Export::writeTo($contact);
     $ask([ReadConfigIni::class, UseDatabase::class, new class ($name, $xref, $say) implements MiddlewareInterface {
         public function __construct(private readonly string $name, private readonly string $xref, private readonly Closure $say)
         {
@@ -163,7 +168,8 @@ try {
             if ($tree === null) {
                 throw new RuntimeException('there is no tree "' . $this->name . '"');
             }
-            $people   = DB::table('individuals')->where('i_file', '=', $tree)->pluck('i_id')->map(strval(...))->all();
+            $records  = DB::table('individuals')->where('i_file', '=', $tree)->pluck('i_gedcom', 'i_id');
+            $people   = $records->keys()->map(strval(...))->all();
             $families = DB::table('families')->where('f_file', '=', $tree)->pluck('f_id')->map(strval(...))->all();
             if (!in_array($this->xref, $people, true)) {
                 throw new RuntimeException('there is no person ' . $this->xref . ' in the tree "' . $this->name . '"');
@@ -183,7 +189,14 @@ try {
                 Site::$preferences['glide-key'] = bin2hex(random_bytes(32));
             }
             $outside = Scope::outside($this->xref, $links, $people, $families);
-            Export::leavingOut($outside);
+            // (who is left out keeps a name for the texts that name them, and nothing else)
+            $names = [];
+            foreach ($outside as $id) {
+                if ($records->has($id)) {
+                    $names[$id] = Scope::name((string) $records->get($id));
+                }
+            }
+            Export::leavingOut($outside, $names);
             Limit::install();
             $in = count(Scope::reachable($this->xref, $links));
             ($this->say)('The export is for ' . $this->xref . ': ' . $in . ' of ' . count($people) . ' people, ' . (count($people) - $in) . ' are not connected to them and are left out.');
@@ -246,6 +259,8 @@ try {
             'gedcom'    => '../familie.ged',
             'app'       => APP,
             'framework' => FRAMEWORK,
+            'contact'   => Export::contact(),
+            'family'    => $family()->title(),
         ]);
     };
     $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot);

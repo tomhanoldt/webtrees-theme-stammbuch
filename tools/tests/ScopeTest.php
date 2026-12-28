@@ -66,6 +66,18 @@ check('a link named twice, or a family with one person, changes nothing', functi
     same(['A', 'B'], Scope::reachable('A', [['A', 'F1'], ['B', 'F1'], ['A', 'F1'], ['A', 'F2']]));
 });
 
+check('the name a record gives a person: the first one, as one writes it', function (): void {
+    same('Konrad Fremd', Scope::name("0 @X1@ INDI\n1 NAME Konrad /Fremd/\n2 GIVN Konrad\n1 NAME Conrad /Frembd/\n1 SEX M"));
+    same('Anna Maria Becker', Scope::name("0 @X2@ INDI\n1 SEX F\n1 NAME Anna  Maria /Becker/"));
+    same('van Beek', Scope::name("0 @X3@ INDI\n1 NAME /van Beek/"));
+    same('Hans Müller jun.', Scope::name("0 @X4@ INDI\r\n1 NAME Hans /Müller/ jun.\r\n1 SEX M"));
+    same('', Scope::name("0 @X5@ INDI\n1 SEX M"));
+    same('', Scope::name("0 @X6@ INDI\n1 NAME //"));
+    // a record that says of itself that it is not to be shown gives no name
+    same('', Scope::name("0 @X7@ INDI\n1 NAME Somebody /Hidden/\n1 RESN confidential"));
+    same('', Scope::name("0 @X8@ INDI\n1 RESN privacy\n1 NAME Somebody /Hidden/"));
+});
+
 check('the families of a group: those any of its people belongs to', function () use ($links): void {
     same(['F1', 'F2', 'F3', 'F4'], Scope::families(Scope::reachable('E', $links), $links));
     same(['F9'], Scope::families(['X'], $links));

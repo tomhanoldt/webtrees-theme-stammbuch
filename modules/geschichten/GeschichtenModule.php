@@ -766,14 +766,14 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     /**
      * @I21@ in a text: the record's name and address; no address when the member may not see it.
-     * In a static export, someone outside it has no name: the text says so in their place.
+     * In a static export, someone outside it has no page: their name stands in the text as words.
      *
      * @return array{href:string,text:string}|null
      */
     private function record(Tree $tree, string $xref): array|null
     {
         if (Export::outside($xref)) {
-            return ['href' => '', 'text' => I18N::translate('someone who is not part of this export')];
+            return ['href' => '', 'text' => Export::named($xref) !== '' ? Export::named($xref) : I18N::translate('someone who is not part of this export')];
         }
         $record = Registry::gedcomRecordFactory()->make($xref, $tree);
         if (!$record instanceof GedcomRecord) {
@@ -833,7 +833,7 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             return ['label' => $id, 'href' => $refs[$id]];
         }
         if (Export::outside($id)) {
-            return ['label' => I18N::translate('someone who is not part of this export'), 'href' => ''];
+            return ['label' => Export::named($id) !== '' ? Export::named($id) : I18N::translate('someone who is not part of this export'), 'href' => ''];
         }
         $record = Registry::gedcomRecordFactory()->make($id, $tree);
 

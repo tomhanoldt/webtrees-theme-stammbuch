@@ -183,12 +183,13 @@ that writes is drawn.
   page of the made-up family's export and of the family's own, with a look at each picture and at
   the console. Served on localhost, to click through: the three views of the tree, the evidence
   sheet with the viewer, a story beside the tree with its map, the search in the header and on the
-  People page, the section "Belege" on a person's page. Not tried: Safari, Firefox, a phone, and a
-  double click in a Chrome with a window (the tool at hand cannot open a file).
+  People page, the section "Belege" on a person's page. Since then also by the browser tests, in
+  Firefox and WebKit too. Not tried: Safari itself and a phone.
 - **What the hand check found that no test did:** a task's page stayed empty in an export, because
   its script wired dialogs the export had taken out before it drew anything. The folder checks
-  read files; they do not run scripts. Decision 3 (no browser in the tests) stands, and this is
-  what it costs: a page whose script fails is only found by opening it.
+  read files; they do not run scripts. Tom then asked for browser tests (Decision 3, changed):
+  `make export-test` now opens the folder in Chromium, Firefox and WebKit, and a task's page that
+  is not drawn fails it.
 - **The family's own tree:** 720 of 758 people, 73 stories, 81 tasks, 847 pictures; the numbers of
   the last run are in that server's `INSTANCE.md`. The size goal of criterion 5 (under 150 MB) is met by
   neither the folder nor the zip; the time goal (under ten minutes) is met.
@@ -198,7 +199,6 @@ that writes is drawn.
   of the site writes session rows while an export runs, so "the database is the same" can only be
   asserted by table on a server in use (the test's throwaway instance has no other reader and
   compares everything).
-- **Left for a human:** whether a story's or a note's prose should name someone outside (it
-  says "someone who is not part of this export" where the research wrote the id, and keeps a name
-  that was typed out); whether 157 MB as a zip is small enough to pass on, or the pictures should
-  be narrower (`WIDTH`, `WIDTH_EVIDENCE`).
+- **Decided by Tom afterwards** (Decisions 7 to 9 of the specification): where a text names
+  someone outside by their record, their name is shown, not linked; an export can name an address
+  its readers write to, to hand a task in and to ask; the size stays as it is.
