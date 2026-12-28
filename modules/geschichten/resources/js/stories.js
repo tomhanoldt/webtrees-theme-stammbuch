@@ -143,14 +143,15 @@
   /* ---------- a story's text ---------- */
 
   /**
-   * Splits a text into plain parts and references: chain numbers ("K23") and
-   * "METHODIK" become links when the tree has a shared note with that REFN
+   * Splits a text into plain parts and references: a chain number ("K23") and the mark of a
+   * paper of the research (a word in capitals of six letters or more: "METHODIK", "METHODS",
+   * "TIME-PICTURES") become links when the tree has a shared note with that REFN
    * (`refs`: REFN => URL). Only whole words count.
    */
   function linkRefs(text, refs) {
     const out = [];
     let last = 0;
-    for (const m of text.matchAll(/(?<![\p{L}\p{N}])(K\d+|METHODIK)(?![\p{L}\p{N}])/gu)) {
+    for (const m of text.matchAll(/(?<![\p{L}\p{N}-])(K\d+|(?=[\p{Lu}-]{6,}(?![\p{L}\p{N}-]))\p{Lu}+(?:-\p{Lu}+)*)(?![\p{L}\p{N}-])/gu)) {
       const href = refs[m[1]];
       if (!href) continue;
       if (m.index > last) out.push({ text: text.slice(last, m.index) });

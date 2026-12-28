@@ -634,8 +634,9 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
             $cast[$person['rolle']][] = $people[$person['id']] + ['url' => $personUrl($person['id'])];
         }
 
-        // the chain and method notes this story names: in its text (K23, METHODIK) and as its sources
-        preg_match_all('/(?<![\p{L}\p{N}])(K\d+|METHODIK)(?![\p{L}\p{N}])/u', $raw, $named);
+        // the notes this story names: in its text (a chain, K23; a paper of the research by its mark, a word in
+        // capitals such as METHODIK or TIME-PICTURES: only what is the REFN of a note becomes a link) and as its sources
+        preg_match_all('/(?<![\p{L}\p{N}-])(K\d+|(?=[\p{Lu}-]{6,}(?![\p{L}\p{N}-]))\p{Lu}+(?:-\p{Lu}+)*)(?![\p{L}\p{N}-])/u', $raw, $named);
         $refs   = $this->refs($tree, array_fill_keys([...$named[1], ...$story['belege'], ...$story['erinnert_von']], true));
         $places = array_values(array_filter($story['orte'], static fn (array $o): bool => $o['lat'] !== null));
 

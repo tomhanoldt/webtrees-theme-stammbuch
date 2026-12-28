@@ -84,14 +84,15 @@ final class GedcomText
      * What a shared note is, told by the REFN the research tools give it: 'chain' (a chain of
      * evidence, K23), 'story' (a story's text, G:<key>; the stories have pages of their own),
      * 'paper' (a paper of the research as a whole: its method, its contradictions, its time
-     * pictures), or a plain 'note'.
+     * pictures; its mark is the name of its file in capitals: METHODIK, METHODS, TIME-PICTURES),
+     * or a plain 'note'.
      */
     public static function noteKind(string $refn): string
     {
         return match (true) {
             preg_match('/^K\d+$/', $refn) === 1        => 'chain',
             str_starts_with($refn, 'G:')              => 'story',
-            preg_match('/^\p{Lu}{6,}$/u', $refn) === 1   => 'paper',
+            preg_match('/^(?=.{6,}$)\p{Lu}+(?:-\p{Lu}+)*$/u', $refn) === 1 => 'paper',
             default                                   => 'note',
         };
     }

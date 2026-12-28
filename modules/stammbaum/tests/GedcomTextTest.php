@@ -69,6 +69,12 @@ check('what a shared note is, by its REFN: a chain, a story, a paper of the rese
     same('story', GedcomText::noteKind('G:die-muehle'));
     same('paper', GedcomText::noteKind('METHODIK'));
     same('paper', GedcomText::noteKind('WIDERSPRUECHE'));
+    // the same papers under the English names of their files (a paper's mark is its file's name)
+    same('paper', GedcomText::noteKind('METHODS'));
+    same('paper', GedcomText::noteKind('TIME-PICTURES'));
+    same('paper', GedcomText::noteKind('CONTRADICTIONS'));
+    same('note', GedcomText::noteKind('-METHODS'));
+    same('note', GedcomText::noteKind('A-B'));
     same('note', GedcomText::noteKind(''));
     same('note', GedcomText::noteKind('K'));
     same('note', GedcomText::noteKind('Kirchenbuch'));
