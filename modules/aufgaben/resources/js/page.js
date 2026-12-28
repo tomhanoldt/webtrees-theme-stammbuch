@@ -62,7 +62,8 @@
     if (!(own[state.own] || []).length) state.own = 'all';
     const choose = key => () => { state.own = key; update(); };
     const shown = state.own === 'all' ? all : own[state.own];
-    $('au-mine').replaceChildren(
+    // (replaceChildren() would print the word "null" for the chips that are not there)
+    $('au-mine').replaceChildren(...[
       h('h3', { class: 'au-part' }, t('My tasks')),
       // (with one kind only there is nothing to choose between)
       own.todo.length && own.waiting.length ? h('div', { class: 'au-chips au-own-states', role: 'group', 'aria-label': t('Where my tasks stand') },
@@ -72,7 +73,8 @@
       h('ol', { class: 'au-list' }, ...shown.map(task => V.row(task, {
         own: true,
         action: h('a', { class: 'au-btn au-btn-small au-btn-quiet', href: V.taskUrl(task) }, R.status(task) === 'waiting' ? t('Open the task') : t('Carry on')),
-      }))));
+      }))),
+    ].filter(Boolean));
   }
 
   function drawForYou(mine) {
