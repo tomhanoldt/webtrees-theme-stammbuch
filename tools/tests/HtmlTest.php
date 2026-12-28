@@ -52,9 +52,9 @@ function addresses(): Addresses
     return new Addresses(BASE, 'familie', static fn (string $xref, string $fact): array|null => $xref === 'M4' ? ['id' => 'db70b933', 'type' => 'webp'] : null);
 }
 /** The body of a page with this in it, frozen. */
-function frozen(string $body, array $remove = [], Addresses|null $addresses = null, array $fill = []): string
+function frozen(string $body, array $remove = [], Addresses|null $addresses = null, array $fill = [], array $after = []): string
 {
-    $html = Html::freeze('<!DOCTYPE html><html lang="de"><head><title>T</title></head><body>' . $body . '</body></html>', $addresses ?? addresses(), $remove, [], $fill);
+    $html = Html::freeze('<!DOCTYPE html><html lang="de"><head><title>T</title></head><body>' . $body . '</body></html>', $addresses ?? addresses(), $remove, [], $fill, $after);
     preg_match('~<body>(.*)</body>~s', $html, $m);
 
     return $m[1];
@@ -151,6 +151,19 @@ check('a page of an export says that it is one', function (): void {
 
 check('an element of the page is given what an export puts there', function (): void {
     same('<footer class="f"><p>made for <a href="../familie.ged">A &amp; B</a></p></footer>', frozen('<footer class="f"><div class="old">x</div></footer>', ['.old'], null, ['footer.f' => '<p>made for <a href="../familie.ged">A &amp; B</a></p>']));
+});
+
+check('a script of the export\'s own is put right after the one it builds on, and its address is turned like every other', function (): void {
+    $addresses = addresses();
+    $own       = '<script src="' . BASE . '/module/_stammbuch_/Asset?asset=js%2Foutline.js&amp;hash=1" data-outline="../daten/outline.js"></script>';
+    same(
+        '<script src="../assets/webtrees/js/webtrees.min.js"></script><script src="../assets/stammbuch/js/outline.js" data-outline="../daten/outline.js"></script><script src="../assets/aufgaben/js/view.js"></script>',
+        frozen('<script src="' . BASE . '/public/js/webtrees.min.js?v=2"></script><script src="' . BASE . '/module/_aufgaben_/Asset?asset=js%2Fview.js&amp;hash=1"></script>', [], $addresses, [], ['script[src*="webtrees.min.js"]' => $own])
+    );
+    // the folder gets the file: it is one of the assets the pages name
+    same(true, isset($addresses->assets()['assets/stammbuch/js/outline.js']));
+    // a page without that script (a fragment, a page of another kind) is left as it is
+    same('<p>x</p>', frozen('<p>x</p>', [], null, [], ['script[src*="webtrees.min.js"]' => $own]));
 });
 
 check('what an export does not show is taken out by its selector', function (): void {

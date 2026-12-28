@@ -689,7 +689,9 @@ a double click on its `index.html`, without a server and without an account. It 
 who should be able to walk through their part of the tree: the tree in its three views, the
 people with pictures, anniversaries and statistics, the stories with the lexicon, every person's
 own page, the list of tasks. What needs a server is not in it: an account, taking a task,
-uploading, suggesting a change. The specification, with what was decided and why:
+uploading, suggesting a change. A map needs a connection for its pictures of the land; without
+one it shows a plain map of borders, coasts and large rivers with the places by name. The
+specification, with what was decided and why:
 `docs/specs/static-export.md`; how it works: `docs/architecture.md`, "The static export".
 
 ```
@@ -762,7 +764,9 @@ About the app; what concerns one server is in its `INSTANCE.md`.
 - Static export:
   - Its test opens it in Chromium, Firefox and WebKit, on the made-up family. Not tried: Safari
     itself, a phone, and what only a large tree shows (the test's family has 141 people).
-  - Without a connection a map is empty. An outline map to fall back on is specified and not built.
+  - Without a connection a map shows the outline map (borders, coasts, large rivers, names). It is
+    coarse (1:110m): small islands are missing, and close up there is little to see. Tried in the
+    three engines on the made-up family, with every request outside the folder refused.
   - An export is larger than it has to be: every task's page carries the names of the whole family
     (as on the site), and every person's page the same head, menu and texts. For a tree of 700
     people with 850 pictures: a folder of about 280 MB, a zip of about 160 MB, in three to four

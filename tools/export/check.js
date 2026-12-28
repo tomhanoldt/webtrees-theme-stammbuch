@@ -244,6 +244,20 @@ test('every page, script, style and data file a page names is in the folder', ()
   }
 });
 
+test('a map without a connection: every page that can draw a map has the outline map right after webtrees\' script, and its data is in the folder', () => {
+  const world = given('daten/outline.js');
+  assert.equal(world.name, 'outline');
+  assert.match(world.value.source, /Natural Earth.*Public domain/);
+  assert.ok(world.value.land.features.length > 170 && world.value.rivers.features.length >= 10);
+  assert.ok(there('assets/stammbuch/js/outline.js'));
+  for (const page of pages()) {
+    const html = read(page);
+    if (!html.includes('js/webtrees.min.js')) continue;
+    assert.match(html, /<script src="\.\.\/assets\/webtrees\/js\/webtrees\.min\.js"><\/script>\s*<script src="\.\.\/assets\/stammbuch\/js\/outline\.js" data-outline="\.\.\/daten\/outline\.js"><\/script>/, page);
+  }
+  assert.ok(read('seiten/geschichten.html').includes('assets/stammbuch/js/outline.js'), 'the page of the stories, with its map');
+});
+
 test('the pictures: each reduced, a facsimile wider than a photograph, a small one for lists, a document as it is', () => {
   const media = given('daten/person-I4.js').value.media;
   const [photo] = media.M1.files, [facsimile] = media.M2.files, [document] = media.M4.files, [atSource] = media.M5.files;

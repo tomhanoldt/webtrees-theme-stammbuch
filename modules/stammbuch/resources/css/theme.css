@@ -1179,6 +1179,70 @@ table.dataTable > tfoot > tr > * {
     min-height: var(--fb-tap);
 }
 
+/* The outline map of a static export (resources/js/outline.js): what lies under a map's tiles
+ * and is seen where they do not arrive. Water is the map's ground, the land lies on it; the
+ * names of the countries are quiet, the names of the family's places are what is read. */
+.leaflet-container.fb-outlined {
+    background: var(--fb-surface-2);
+}
+
+.fb-outline-land {
+    fill: var(--fb-surface);
+    fill-opacity: 1;
+    stroke: var(--fb-outline-strong);
+    stroke-width: 1;
+}
+
+.fb-outline-river {
+    fill: none;
+    stroke: rgba(var(--fb-primary-rgb), 0.4);
+    stroke-width: 1.5;
+}
+
+.fb-outline-at {
+    overflow: visible;
+}
+
+.fb-outline-name {
+    position: absolute;
+    font-family: var(--fb-font);
+    line-height: 1.2;
+    white-space: nowrap;
+    /* (a line of the map under a name does not cut through it) */
+    text-shadow: 0 0 2px var(--fb-surface), 0 0 2px var(--fb-surface), 0 0 4px var(--fb-surface);
+}
+
+.fb-outline-name[hidden] {
+    display: none;
+}
+
+.fb-outline-country {
+    transform: translate(-50%, -50%);
+    font-size: var(--fb-text-xs);
+    font-weight: 500;
+    color: var(--fb-muted);
+}
+
+/* the country the map is in, where its own name is out of sight: in the map's lower left corner */
+.fb-outline-here {
+    transform: translateY(-100%);
+    font-size: var(--fb-text-xs);
+    font-weight: 500;
+    color: var(--fb-muted);
+}
+
+/* beside its pin (a long one is cut short: the pin says the rest) */
+.fb-outline-place {
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    left: 14px;
+    transform: translateY(-50%);
+    font-size: var(--fb-text-sm);
+    font-weight: 600;
+    color: var(--fb-text);
+}
+
 /* ---------------------------------------- individual page: stacked sections
  * (see views/individual-page-tabs.phtml) */
 
