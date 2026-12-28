@@ -89,5 +89,15 @@ check('the link to the parents carries its citation', function (): void {
     }
 });
 
+check('the records the texts of some data name, each once, in the order they come', function (): void {
+    $data = ['notes' => ['Told by @I7@; see @S3@.'], 'events' => [['label' => 'Birth', 'notes' => [['text' => '@I7@ and @I12@ were there', 'quay' => 2]]]], 'id' => 'I1', 'mail' => 'a@b.example, c@d.example'];
+    if (GedcomText::named($data) !== ['I7', 'S3', 'I12']) {
+        throw new AssertionError('got ' . json_encode(GedcomText::named($data)));
+    }
+    if (GedcomText::named(['x' => 'nothing', 'n' => 3, 'list' => []]) !== []) {
+        throw new AssertionError('expected none');
+    }
+});
+
 echo "\n$tests tests, $failed failed\n";
 exit($failed > 0 ? 1 : 0);

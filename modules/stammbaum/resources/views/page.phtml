@@ -16,6 +16,7 @@ use Fisharebest\Webtrees\View;
 ?>
 
 <?php View::push('styles') ?>
+<link rel="stylesheet" href="<?= e($assets->assetUrl('css/belege.css')) ?>">
 <link rel="stylesheet" href="<?= e($assets->assetUrl('css/lupe.css')) ?>">
 <?php View::endpush() ?>
 
@@ -212,5 +213,6 @@ use Fisharebest\Webtrees\View;
 <script src="<?= e($assets->assetUrl('js/graph.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/time.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/zeit.js')) ?>"></script>
+<script src="<?= e($assets->assetUrl('js/belege.js')) ?>"></script>
 <script src="<?= e($assets->assetUrl('js/lupe.js')) ?>"></script>
 <?php View::endpush() ?>

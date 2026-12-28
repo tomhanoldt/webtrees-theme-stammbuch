@@ -174,6 +174,13 @@ test('every person has a page of their own: webtrees\' page of them, without tas
   assert.match(page, /<img[^>]* src="\.\.\/bilder\/M1-[0-9a-f]{8}[^"]*\.webp"/, 'their picture is the reduced one');
   // "Details ansehen" on the tree leads here
   assert.equal(given('daten/person-I4.js').value.person.url, 'person-I4.html');
+  // the section "Belege": drawn from the file the tree loads too, by the script the tree uses too
+  assert.match(page, /<div class="belege" id="belege"/);
+  assert.equal(data(page, 'belege-data').details, '../daten/person-I4.js');
+  for (const asset of ['js/belege.js', 'js/person-evidence.js', 'js/graph.js', 'css/belege.css']) assert.ok(there(`assets/stammbaum/${asset}`), asset);
+  assert.ok(Object.keys(data(page, 'belege-data').i18n).length < 40, 'only the texts its scripts show');
+  // someone a note names leads to their own page
+  assert.deepEqual(given('daten/person-I4.js').value.names, { I4: { label: 'Fritz Becker', url: 'person-I4.html' } });
 });
 
 test('the GEDCOM: exactly the people of the export, what they name, and nothing that leads out of it', () => {

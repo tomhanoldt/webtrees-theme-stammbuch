@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Stammbaum;
 
 use function array_key_last;
+use function array_keys;
+use function array_map;
+use function array_walk_recursive;
 use function ctype_digit;
+use function is_string;
 use function preg_match;
 use function preg_match_all;
 use function preg_quote;
@@ -90,5 +94,27 @@ final class GedcomText
             preg_match('/^\p{Lu}{6,}$/u', $refn) === 1   => 'paper',
             default                                   => 'note',
         };
+    }
+
+    /**
+     * The records the texts of some data name as the research writes its references (`@I12@`):
+     * their ids, each once, in the order they come. Whatever in the data is not a text is passed over.
+     *
+     * @param array<array-key,mixed> $data
+     *
+     * @return list<string>
+     */
+    public static function named(array $data): array
+    {
+        $ids = [];
+        array_walk_recursive($data, static function (mixed $value) use (&$ids): void {
+            if (is_string($value) && preg_match_all('/@([A-Za-z0-9_]+)@/', $value, $m) > 0) {
+                foreach ($m[1] as $id) {
+                    $ids[$id] = true;
+                }
+            }
+        });
+
+        return array_map(strval(...), array_keys($ids));
     }
 }

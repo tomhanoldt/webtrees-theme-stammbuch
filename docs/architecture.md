@@ -284,6 +284,17 @@ values (`/tree/<tree>/geschichten/<key>/text`, `StoryHtml::tree()`, tested), bec
 builds its elements itself and takes no HTML: a person the text names walks on to them, another
 story opens in place.
 
+**The evidence in two places** (`resources/js/belege.js`, `resources/css/belege.css`). What stands
+behind a person is drawn by one script: the sources with where they are cited and their
+facsimiles, the chains of evidence, the notes, the strip of pictures. The sheet beside the tree
+uses it, and so does the section "Belege" on a person's own page (the module is a tab of
+webtrees' page: `person-evidence.phtml`, `person-evidence.js`). That page asks for the person's
+details where the tree asks for them (`StammbuchData.load()`), so it carries only their address
+and the texts its two scripts show; `details()` names the people the texts mention (`names`), for
+a page that has no tree to look them up in, and there such a person leads to their own page.
+The tree adds what only it knows: the measure of the chain to the anchor. `belege.css` also
+defines the colours both use (`--lupe-*`), and the tree's page loads it before `lupe.css`.
+
 Reading everyone, webtrees would look each family, person and source up one at a time whenever
 a record refers to another: `rows()` hands it the rows that are read anyway, so those lookups
 find them in its cache for the request. A page that needs the family twice (the home page: for
