@@ -1,6 +1,6 @@
 # Spec: Static export — V1
 
-Status: built, except the outline map for a reader without a connection (`offline-map`); see
+Status: built, the outline map for a reader without a connection (`offline-map`) included; see
 `docs/specs/static-export-plan.md`, "What came of it". Tom answered the open questions on 28 December 2026 (see "Decisions") and asked
 for it to be built; a review by a fresh reader before building changed several points (see "What
 the review changed"). The intent it serves: `docs/intent/static-export.md`.
@@ -187,6 +187,11 @@ After `freeze` there is an export one can open; each later part adds to it.
   zoomed and moved.
 - The outline data is free to pass on with the export and lies in it. It is a new data file in the
   repository (Decision 6); which one and how large is said, with its licence, before it is added.
+- Built on 28 December 2026 after Tom's yes to the file: Natural Earth 1:110m (public domain),
+  countries and rivers, reduced to 198 KB. The outline lies under the tiles of every map rather
+  than taking their place when they fail: with a connection it is covered, without one it is what
+  is seen, and nothing has to find out which of the two it is. It also names the countries. How:
+  `docs/architecture.md`, "The static export".
 
 ## Tech stack
 

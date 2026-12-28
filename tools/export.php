@@ -55,6 +55,7 @@ use Fisharebest\Webtrees\Http\Middleware\UseLanguage;
 use Fisharebest\Webtrees\Http\Middleware\UseTheme;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Services\GedcomExportService;
+use Fisharebest\Webtrees\Services\ModuleService;
 use Fisharebest\Webtrees\Services\TreeService;
 use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
@@ -300,7 +301,16 @@ try {
             'family'    => $family()->title(),
         ]);
     };
-    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot);
+    // The outline map: every map of a page gets a plain one under its tiles, for a reader without a
+    // connection (the theme's outline.js, which says more). It hooks into webtrees' own script, so
+    // it stands right after it; its data is a file of the export like every other.
+    $scripts = static function (): array {
+        static $after = null;
+        $theme = Registry::container()->get(ModuleService::class)->findByName('_stammbuch_') ?? throw new RuntimeException('the theme is not there');
+
+        return $after ??= ['script[src*="js/webtrees.min.js"]' => '<script src="' . e($theme->assetUrl('js/outline.js')) . '" data-outline="../daten/outline.js"></script>'];
+    };
+    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot, $scripts);
     $tree      = '/tree/' . rawurlencode($name);
 
     // The pages everyone has.
@@ -340,6 +350,9 @@ try {
         }
     }
     $pages->data('namen.js', '/module/_personen_/Names/' . rawurlencode($name));
+    // (Natural Earth, public domain: the file says where it is from)
+    $outline = json_decode((string) file_get_contents(Webtrees::MODULES_DIR . 'stammbuch/resources/map/outline.json'), false, 512, JSON_THROW_ON_ERROR);
+    $pages->add('daten/outline.js', 'StammbuchData.give("outline", ' . json_encode($outline, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . ");\n");
 
     // The pictures the pages named: each once, reduced. One that serves as evidence (it hangs at a
     // source, or under a citation at someone of the export) keeps more of its width; so does a

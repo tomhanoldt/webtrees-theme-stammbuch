@@ -9,6 +9,7 @@ use Dom\HTMLDocument;
 use Dom\Text;
 use stdClass;
 
+use function array_fill;
 use function array_map;
 use function explode;
 use function html_entity_decode;
@@ -71,12 +72,21 @@ final class Html
      * @param list<string>         $remove CSS selectors of what a page of an export does not show
      * @param array<string,string> $mark   attributes for the page's root element (how a page says that it is one of an export)
      * @param array<string,string> $fill   a CSS selector => the HTML that element holds in an export (the foot of the page)
+     * @param array<string,string> $after  a CSS selector => HTML put right after that element before the page is read: a script of
+     *                                     the export's own, named by its address on the instance and turned like every other
      *
      * @throws UnknownAddress
      */
-    public static function freeze(string $html, Addresses $addresses, array $remove = [], array $mark = [], array $fill = []): string
+    public static function freeze(string $html, Addresses $addresses, array $remove = [], array $mark = [], array $fill = [], array $after = []): string
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
+        foreach ($after as $selector => $content) {
+            $element = $document->querySelector($selector);
+            if ($element !== null) {
+                $more = HTMLDocument::createFromString('<!DOCTYPE html><html><body>' . $content . '</body></html>', LIBXML_NOERROR, 'UTF-8');
+                $element->after(...array_map($document->importNode(...), [...$more->body->childNodes], array_fill(0, $more->body->childNodes->length, true)));
+            }
+        }
         (new self($addresses))->document($document, $remove);
         foreach ($mark as $name => $value) {
             $document->documentElement?->setAttribute($name, $value);

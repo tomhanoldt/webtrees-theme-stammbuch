@@ -456,6 +456,26 @@ is what the instance answers, made by the same handlers and views, changed in fo
   `modules/stammbuch/resources/js/data.js` for it: it fetches on the site and loads the file on
   a page of an export (which says that it is one with `data-export` on its root element).
 
+- **A map without a connection.** A map's pictures of the land (its tiles) come from the
+  internet, and they are the one thing a page of an export asks for outside its folder. So every
+  map of an export has a plain map under its tiles (`modules/stammbuch/resources/js/outline.js`):
+  the borders and coasts of the countries and the large rivers, the countries' names in the
+  page's language, and the name of each place that has a pin (a pin's `title`). With a connection
+  the tiles cover it and the map is what it is on the site; without one, what lies under them is
+  what is seen. Nothing asks whether there is a connection. Every map of the app is built by
+  webtrees' `buildLeafletJsMap()`, which the script wraps; so the export puts it right after
+  webtrees' own script (`Html::freeze()`, `$after`) and writes its data as `daten/outline.js`.
+  Names that would lie on one another: the earlier one stays (`keep()`; places before countries),
+  worked out again after every move. Where the country the map is in does not show its own name
+  (the map is so close that it is out of sight, or a place's name lies on it), the map's lower
+  left corner says it (`countryAt()`). The land and the names are two layers, both under the
+  tiles. A pin's name comes and goes with its pin: webtrees' own map on a person's page gathers
+  pins that lie close into one. The data is Natural Earth 1:110m, public domain, reduced to
+  shapes rounded to a hundredth of a degree and names in German, English and Spanish
+  (`modules/stammbuch/resources/map/outline.json`, 198 KB; the file says where it is from). At
+  that scale small islands and the smallest countries are missing, and close up a border is a
+  few straight lines: it shows where a place lies, not its surroundings.
+
 `Pages.php` writes the folder and reads every file once more before it lies there: one that still
 names the instance, or points at a record outside, ends the run. `Pictures.php` reduces the
 pictures, `Package.php` makes the zip and draws its password. `Stammbaum\Export` also carries

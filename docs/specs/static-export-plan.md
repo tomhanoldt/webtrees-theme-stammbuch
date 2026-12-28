@@ -162,7 +162,7 @@ that writes is drawn.
   - The research framework gets a thin command that calls the app's `make export`, and a paragraph
     on when to make one and that it never goes into a repository. The research sessions are told.
 
-- [ ] **16. The outline map** (`offline-map`, second step)
+- [x] **16. The outline map** (`offline-map`, second step)
   - Without a connection the place of a map shows borders, coasts and large rivers with the
     places of the story, zoomable; with a connection nothing changes. The data file, its source
     and its licence are named before it is added.
@@ -176,9 +176,10 @@ that writes is drawn.
 
 ## What came of it (28 December 2026)
 
-- Tasks 1 to 15 are done; 16 (the outline map without a connection) is open. The maps load from a
-  folder as on the site (tried in Chrome), so it is a comfort for someone without a connection,
-  not a gap.
+- Tasks 1 to 15 were done that night; 16 (the outline map without a connection) followed the
+  same day, after Tom's yes to the data file (Natural Earth 1:110m, public domain). The maps load
+  from a folder as on the site (tried in Chrome), so it is a comfort for someone without a
+  connection.
 - **Opened by hand:** from the folder itself (`file://`) in Chrome without a window: every kind of
   page of the made-up family's export and of the family's own, with a look at each picture and at
   the console. Served on localhost, to click through: the three views of the tree, the evidence

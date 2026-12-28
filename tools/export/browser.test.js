@@ -145,6 +145,48 @@ for (const engine of (process.env.ENGINES || 'chromium firefox webkit').split(' 
       await named.close();
     });
 
+    test('a map without a connection: borders, coasts and rivers under it, the countries and the places of the story by name', async () => {
+      // (the test refuses everything outside the folder: these maps get no tiles)
+      const { page, wrong, close } = await open('seiten/geschichte-der-brief-aus-der-backstube.html');
+      const map = page.locator('#gs-map');
+      await map.locator('.leaflet-fb-outline-pane path.fb-outline-land').first().waitFor({ state: 'attached' });
+      assert.ok(await map.locator('path.fb-outline-land').count() > 20, 'the countries in view');
+      assert.ok(await map.locator('path.fb-outline-river').count() > 0, 'the rivers');
+      const level = pane => map.evaluate((el, pane) => Number(getComputedStyle(el.querySelector(`.leaflet-${pane}-pane`)).zIndex), pane);
+      assert.ok(await level('fb-outline') < await level('fb-outline-names') && await level('fb-outline-names') < await level('tile'), 'the land, over it the names, and both under the tiles: with a connection they cover it');
+      for (const place of ['Mühlbach', 'Lindenberg']) await map.locator('.fb-outline-place:visible', { hasText: place }).waitFor();
+      // a name is what is seen where it stands: nothing of the map lies over it
+      assert.equal(await map.evaluate(el => {
+        const name = el.querySelector('.fb-outline-place'), box = name.getBoundingClientRect();
+        for (const pane of el.querySelectorAll('.leaflet-pane')) pane.style.pointerEvents = 'auto';
+        name.style.pointerEvents = 'auto';
+        return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === name;
+      }), true, 'a place\'s name is not covered');
+      // (the map is close: the country's own name is out of sight, so the corner says where this is)
+      await map.locator('.fb-outline-here:visible', { hasText: 'Deutschland' }).waitFor();
+      // further out the countries carry their names themselves; the one the map is in keeps its
+      // name in the corner where the places' names lie on its own
+      // (one step at a time: a click while the map still moves is not heard)
+      for (let i = 0; i < 5; i++) { await map.locator('.leaflet-control-zoom-out').click(); await page.waitForTimeout(400); }
+      await map.locator('.fb-outline-country:visible').nth(2).waitFor();
+      assert.equal(await map.locator('.fb-outline-name:visible', { hasText: 'Deutschland' }).count(), 1, 'said once: by itself or in the corner');
+      // names do not lie on one another: of those shown no two overlap
+      const overlaps = await map.evaluate(el => {
+        const boxes = [...el.querySelectorAll('.fb-outline-name:not([hidden])')].map(n => n.getBoundingClientRect()).filter(b => b.width > 0);
+        return boxes.filter((a, i) => boxes.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+      });
+      assert.equal(overlaps, 0);
+      clean(wrong, 'a story with a map');
+      await close();
+
+      // the map of all stories, and the one beside the tree: the same outline
+      const all = await open('seiten/geschichten.html');
+      await all.page.locator('#gs-overview-map path.fb-outline-land').first().waitFor({ state: 'attached' });
+      await all.page.locator('#gs-overview-map .fb-outline-place:visible').first().waitFor();
+      clean(all.wrong, 'the stories');
+      await all.close();
+    });
+
     test('a task: its page is drawn, and it is handed in or asked about by e-mail', async () => {
       const { page, wrong, close } = await open('seiten/aufgaben.html');
       // (somebody has taken it: it is among the tasks of others)
