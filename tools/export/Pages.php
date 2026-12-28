@@ -89,8 +89,9 @@ final class Pages
      * @param list<string>           $outside the ids of the records the export leaves out
      * @param Closure():string       $foot    the foot of every page, as HTML (asked for when a page has been read: it is written in the page's language)
      * @param Closure():array<string,string> $scripts the export's own scripts: a CSS selector => the HTML put right after that element of a page
+     * @param Closure():string       $task    what webtrees calls a research task in the page's language: the head of its rows among a person's notes
      */
-    public function __construct(private readonly string $out, private readonly Addresses $addresses, private readonly Closure $ask, array $outside, private readonly Closure $foot, private readonly Closure $scripts)
+    public function __construct(private readonly string $out, private readonly Addresses $addresses, private readonly Closure $ask, array $outside, private readonly Closure $foot, private readonly Closure $scripts, private readonly Closure $task)
     {
         $this->leak = $outside === [] ? '' : '/(?:["=\/@>-]|&quot;)(?:' . implode('|', array_map(static fn (string $id): string => preg_quote($id, '/'), $outside)) . ')(?:["&#@<-]|\.html|\.js)/';
     }
@@ -104,12 +105,29 @@ final class Pages
     {
         $html = ($this->ask)($path);
         try {
-            $this->write(Addresses::PAGES . '/' . $file, Html::freeze($html, $this->addresses, self::REMOVE, ['data-export' => ''], ['footer.wt-footers' => ($this->foot)()], ($this->scripts)()));
+            $this->write(Addresses::PAGES . '/' . $file, Html::freeze($html, $this->addresses, $this->remove(), ['data-export' => ''], ['footer.wt-footers' => ($this->foot)()], ($this->scripts)()));
         } catch (UnknownAddress $unknown) {
             throw new RuntimeException('the page ' . $path . ' names an address the export does not know: ' . $unknown->getMessage(), 0, $unknown);
         }
 
         return $html;
+    }
+
+    /**
+     * What a page does not show. After the fixed list: among a person's notes (webtrees' own section) the
+     * note of a research task, which webtrees marks only by the task's name at the head of the row; then the
+     * section itself if no note is left in it, and the link that led to it.
+     *
+     * @return list<string|array{0:string,1:string}>
+     */
+    private function remove(): array
+    {
+        return [
+            ...self::REMOVE,
+            ['tr.wt-level-two-note', ($this->task)()],
+            'section#section-notes:not(:has(table.wt-facts-table tr + tr))',
+            'body:not(:has(#section-notes)) a[href="#section-notes"]',
+        ];
     }
 
     /** What a page fetched from the instance, as a file that hands it to the page: StammbuchData.give(<the file's name>, <the data>). */

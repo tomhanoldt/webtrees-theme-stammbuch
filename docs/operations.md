@@ -734,6 +734,10 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
   notices at its end (it compares the tree's records and the stories' files with what they were
   at its start), says so and hands nothing over. Run it again when the import is through. The folder
   must be empty or not there, and it must not be inside a repository: an export is the family's data.
+- **A person's own page** is webtrees' page of them: facts, relatives, stories, sources, notes, the
+  evidence, places. Research tasks are not on it (they have their own page): not among the facts
+  and not among the notes, and where a person's only notes were those of tasks, the page has no
+  notes section.
 - **Accounts are not in it.** A task that somebody has taken says that it is taken, not by whom.
   A change that waits to be checked is not shown: an export is the tree as it is accepted.
 - **Whom its readers write to** is said with `CONTACT`: then a task's page offers "Aufgabe abgeben"

@@ -29,6 +29,7 @@
 declare(strict_types=1);
 
 use Familienbuch\Export\Addresses;
+use Familienbuch\Export\Fresh;
 use Familienbuch\Export\GedcomPart;
 use Familienbuch\Export\Instance;
 use Familienbuch\Export\Limit;
@@ -71,6 +72,7 @@ use Stammbaum\Export;
 require '/var/www/webtrees/vendor/autoload.php';
 require __DIR__ . '/export/Scope.php';
 require __DIR__ . '/export/Instance.php';
+require __DIR__ . '/export/Fresh.php';
 require __DIR__ . '/export/GedcomPart.php';
 require __DIR__ . '/export/Limit.php';
 require __DIR__ . '/export/Member.php';
@@ -280,6 +282,7 @@ try {
         LoadRoutes::class,
         RegisterGedcomTags::class,
         BootModules::class,
+        new Fresh(),
         Router::class,
     ];
 
@@ -351,7 +354,9 @@ try {
 
         return $after ??= ['script[src*="js/webtrees.min.js"]' => '<script src="' . e($theme->assetUrl('js/outline.js')) . '" data-outline="../daten/outline.js"></script>'];
     };
-    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot, $scripts);
+    // (the name webtrees gives a research task, in the language of the pages: asked once a page has been read)
+    $task = static fn (): string => trim(strip_tags(Registry::elementFactory()->make('INDI:_TODO')->label()));
+    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot, $scripts, $task);
     $tree      = '/tree/' . rawurlencode($name);
 
     // The pages everyone has.

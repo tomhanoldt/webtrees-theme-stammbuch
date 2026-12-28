@@ -59,6 +59,9 @@ for (const f of data.families) {
   if (f.wife) out.push(`1 WIFE @${f.wife}@`);
   for (const c of f.children) out.push(`1 CHIL @${c}@`);
   if (f.marriage) out.push('1 MARR', `2 DATE ${date(f.marriage)}`, `2 PLAC ${f.marriage.place}, Musterland`);
+  // (a note at the family of the export's person that names a stranger by his record: webtrees shows a
+  // family's notes on the page of each partner)
+  if (strangers && f.id === 'F3') out.push('1 NOTE @N4@');
 }
 if (strangers) {
   out.push('0 @X1@ INDI', '1 NAME Konrad /Fremd/', '1 SEX M', '1 BIRT', '2 DATE 4 MAR 1890', '2 PLAC Fernstadt, Anderland', '2 SOUR @SX1@', '3 QUAY 3',
@@ -89,6 +92,7 @@ out.push('0 @N2@ NOTE Methodik: Was belegt ist, was erschlossen und was nur erz�
 // (with the strangers: a note and a source of the family whose text names one of them by his id, as research notes do)
 if (strangers) {
   out.push('0 @N3@ NOTE Kandidat für den Paten war lange @X1@; siehe @I4@.');
+  out.push('0 @N4@ NOTE Trauzeuge war nach dem Eintrag @X1@.');
   out.push('0 @S90@ SOUR', '1 TITL Notizen zur Patenschaft', '1 TEXT Geprüft wurde auch @X1@.');
 }
 out.push('0 TRLR');

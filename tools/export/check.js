@@ -120,6 +120,26 @@ test('where a text names someone outside by their record, their name stands ther
   assert.equal(task.note, 'Warum: Es soll Bilder der Hochzeit enthalten, sagt Konrad Fremd (wie @I1@).');
 });
 
+// (every page of an export is made in one process, and webtrees keeps the notes and the sources of the first
+// person it is asked for: without tools/export/Fresh.php every person's page showed those)
+test('webtrees\' own page of a person shows that person\'s notes and sources, and nobody else\'s', () => {
+  const section = (id, name) => (read(`seiten/person-${id}.html`).match(new RegExp(`<section id="section-${name}"[\\s\\S]*?</section>`)) || [''])[0];
+  // Fritz (I4) has a note of his own and one of his family, each naming a stranger by his record: both stand
+  // on his page, with the name as words
+  const notes = section('I4', 'notes');
+  assert.match(notes, /Kandidat für den Paten war lange Konrad Fremd/, 'the note at the person');
+  assert.match(notes, /Trauzeuge war nach dem Eintrag Konrad Fremd\./, 'the note at his family');
+  assert.doesNotMatch(read('seiten/person-I4.html'), /@X1@/);
+  // someone without notes has no such section, and nobody has Fritz's
+  const people = pages().filter(p => /person-I\d+\.html$/.test(p)).map(p => p.match(/person-(I\d+)\.html$/)[1]);
+  const others = people.filter(id => id !== 'I4' && section(id, 'notes').includes('Kandidat für den Paten'));
+  assert.deepEqual(others, [], 'the note of one person on the page of another');
+  assert.ok(people.some(id => section(id, 'notes') === ''), 'someone without notes has no notes section');
+  // the sources: more than one kind of section among the pages (each has their own)
+  const kinds = new Set(people.map(id => section(id, 'sources_tab').replace(/I\d+/g, '')));
+  assert.ok(kinds.size > 3, `the sources sections of ${people.length} people are of ${kinds.size} kinds`);
+});
+
 test('someone with the name of a person outside is still who they were', () => {
   const fritz = tree().people.filter(p => p.label === 'Fritz Becker');
   assert.deepEqual(fritz.map(p => p.id), ['I4', 'I15'], 'the two of the family, not X4');
