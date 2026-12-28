@@ -19,10 +19,26 @@
 
   /* ---------- the note ---------- */
 
-  // Headings of the note's parts, at the start of a line. They are part of the
-  // data format the research repo writes (in German, like its letters).
-  const HEADINGS = { 'Warum': 'why', 'An': 'to', 'Betreff': 'subject', 'Text': 'text', 'Beilegen': 'enclose', 'Danach': 'after', 'Alternativ': 'alternative' };
-  const HEADING = new RegExp(`^(${Object.keys(HEADINGS).join('|')}):[ \\t]?(.*)$`);
+  // Headings of the note's parts, at the start of a line. They are part of the data format the
+  // research repo writes, in the family's language: each language's words are the research
+  // tools' language pack's ("Format words": German, English, Spanish).
+  const PARTS = ['why', 'to', 'subject', 'text', 'enclose', 'after', 'alternative'];
+  const HEADINGS = [
+    ['Warum', 'An', 'Betreff', 'Text', 'Beilegen', 'Danach', 'Alternativ'],
+    ['Why', 'To', 'Subject', 'Text', 'Enclose', 'Afterwards', 'Alternative'],
+    ['Por qué', 'Para', 'Asunto', 'Texto', 'Adjuntar', 'Después', 'Alternativa'],
+  ].map(words => ({ part: Object.fromEntries(words.map((w, i) => [w, PARTS[i]])), line: new RegExp(`^(${words.join('|')}):[ \\t]?(.*)$`) }));
+  // A note is read in one language: the one most of its lines' headings are in (the first of
+  // the list when two are level). So a line of a letter that happens to begin with a heading
+  // of another language stays a line of the letter.
+  function headingsOf(lines) {
+    let best = null, most = 0;
+    for (const h of HEADINGS) {
+      const n = lines.filter(line => h.line.test(line)).length;
+      if (n > most) { best = h; most = n; }
+    }
+    return best;
+  }
   const way = name => ({ name, intro: '', to: '', subject: '', text: '', enclose: '' });
   const tidy = s => s.replace(/^\s*\n/, '').replace(/\s+$/, '');
 
@@ -41,11 +57,13 @@
       else target[0][target[1]] = tidy(buffer.join('\n'));
       buffer = [];
     };
-    for (const line of String(note || '').replace(/\r\n?/g, '\n').split('\n')) {
-      const m = HEADING.exec(line);
+    const lines = String(note || '').replace(/\r\n?/g, '\n').split('\n');
+    const headings = headingsOf(lines);
+    for (const line of lines) {
+      const m = headings ? headings.line.exec(line) : null;
       if (!m) { buffer.push(line); continue; }
       flush();
-      const key = HEADINGS[m[1]];
+      const key = headings.part[m[1]];
       const current = out.ways[out.ways.length - 1];
       // text right under "Alternativ: <name>" introduces that way (not the task: that would
       // overwrite the task's introduction)

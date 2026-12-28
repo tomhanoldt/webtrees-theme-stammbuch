@@ -542,7 +542,13 @@ the first heading is shown as an introduction. Alternatives: each `Alternativ: <
 another way to the same information, with its own `An:`, `Betreff:`, `Text:`, `Beilegen:` (the
 parts until the next `Alternativ:`; text right under the `Alternativ:` line introduces that way);
 `Warum:` and `Danach:` always belong to the whole task. References like `@I12@` in the texts
-become links to the person (keep them out of the letters: those go to archives). Notes for the
+become links to the person (keep them out of the letters: those go to archives). The headings are
+written in the family's language: the German ones named here, the English ones (`Why:`, `To:`,
+`Subject:`, `Text:`, `Enclose:`, `Afterwards:`, `Alternative:`) or the Spanish ones (`Por qué:`,
+`Para:`, `Asunto:`, `Texto:`, `Adjuntar:`, `Después:`, `Alternativa:`), as the research tools'
+language pack has them ("Format words"). A note is read in one language, the one most of its
+headings are in: a line of a letter that begins like another language's heading stays a line of
+the letter. Notes for the
 research itself (file paths, working notes) do not belong in the NOTE: the family reads it. Use
 CONT for line breaks (CONC only splits long lines). Example with the demo family:
 

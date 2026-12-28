@@ -1307,12 +1307,19 @@
 
   /* ---------- what stands behind a person: chains of evidence, notes, citations ---------- */
 
-  // The words the research tools read in a chain (they stay as they are in every language).
-  const CHAIN_STATUS = { BELEG: 'proven', INDIZ: 'indication', WIDERLEGT: 'refuted', OFFEN: 'open' };
+  // The words of a chain's format: the research writes them in the family's language, and each
+  // language's words are the research tools' language pack's ("Format words": German, English,
+  // Spanish). They are read in all of them, so a tree in any of these languages reads the same.
+  const CHAIN_STATUS = {
+    BELEG: 'proven', INDIZ: 'indication', WIDERLEGT: 'refuted', OFFEN: 'open',
+    DOCUMENTED: 'proven', CLUE: 'indication', DISPROVEN: 'refuted', OPEN: 'open',
+    DOCUMENTADO: 'proven', INDICIO: 'indication', REFUTADO: 'refuted', ABIERTO: 'open',
+  };
+  const CHAIN_LABELS = { status: ['Status', 'Estado'], people: ['Personen', 'People', 'Personas'], asOf: ['Stand', 'As of', 'Fecha'] };
 
   /**
    * A chain of evidence (a shared note `K<n>` at everyone it names) taken apart: its claim (the
-   * first line), its status and date (the line "Status:"), its people (the line "Personen:"),
+   * first line), its status and date (the status line), its people (the line of the people),
    * and its sections, each a label with its items. A numbered line is an item; an indented
    * line, or one without a label, goes on with the item before it. The labels of the sections
    * are the family's own words and are shown as written.
@@ -1327,13 +1334,16 @@
       if (!line) continue;
       const indented = /^\s/.test(raw);
       const labelled = indented ? null : line.match(/^(\p{Lu}[^:.!?\u201e\u201c"]{0,48}):(?:\s+(.*))?$/u);
-      if (labelled && !chain.sections.length && labelled[1] === 'Status') {
+      if (labelled && !chain.sections.length && CHAIN_LABELS.status.includes(labelled[1])) {
         const [first, ...rest] = (labelled[2] || '').split(' · ');
         const word = first.split(' ')[0];
         const kind = CHAIN_STATUS[word] || '';
         chain.status = { kind, more: (kind ? first.slice(word.length) : first).trim() };
-        chain.asOf = (rest.find(part => part.startsWith('Stand:')) || '').slice(6).trim();
-      } else if (labelled && !chain.sections.length && labelled[1] === 'Personen') {
+        for (const label of CHAIN_LABELS.asOf) {
+          const part = rest.find(p => p.startsWith(`${label}:`));
+          if (part) { chain.asOf = part.slice(label.length + 1).trim(); break; }
+        }
+      } else if (labelled && !chain.sections.length && CHAIN_LABELS.people.includes(labelled[1])) {
         chain.people = [...(labelled[2] || '').matchAll(/@+([A-Za-z0-9_]+)@+/g)].map(m => m[1]);
       } else if (labelled) {
         open(labelled[1]);

@@ -1202,6 +1202,27 @@ test('chainOf: the four status words the research tools read, with what is added
   assert.deepEqual(G.chainOf({ key: 'K1', text: 'K1. X.' }).status, { kind: '', more: '' }, 'a chain without the line');
 });
 
+test('chainOf: a chain written in the words of another language pack reads the same', () => {
+  const es = G.chainOf({ key: 'K7', text: [
+    'K7. Ana es la hija del molinero Carlos.',
+    'Estado: DOCUMENTADO (firme) · Fecha: 20.12.2026 · Commit(s): 0a1b2c3',
+    'Personas: Ana Ejemplo @I2@, Carlos Ejemplo @I3@',
+    'Eslabones:',
+    '1. Registro de bautismos 1902 (@S4@)',
+    '   Dice literalmente: «Ana, hija del molinero Carlos»',
+    'Caería si: aparece un segundo molinero Carlos.',
+  ].join('\n') });
+  assert.deepEqual(es.status, { kind: 'proven', more: '(firme)' });
+  assert.equal(es.asOf, '20.12.2026');
+  assert.deepEqual(es.people, ['I2', 'I3']);
+  assert.deepEqual(es.sections.map(s => s.label), ['Eslabones', 'Caería si']);
+  const en = G.chainOf({ key: 'K1', text: 'K1. X.\nStatus: CLUE · As of: 1.1.2026\nPeople: @I1@\nLinks:\n1. a' });
+  assert.deepEqual([en.status.kind, en.asOf, en.people, en.sections.map(s => s.label)], ['indication', '1.1.2026', ['I1'], ['Links']]);
+  for (const [word, kind] of [['REFUTADO', 'refuted'], ['ABIERTO', 'open'], ['INDICIO', 'indication'], ['DISPROVEN', 'refuted'], ['OPEN', 'open'], ['DOCUMENTED', 'proven']]) {
+    assert.equal(G.chainOf({ key: 'K1', text: `K1. X.\nEstado: ${word}` }).status.kind, kind, word);
+  }
+});
+
 test('chainOf: a text that is no chain is one section of plain lines under its first line', () => {
   const c = G.chainOf({ key: 'K9', text: 'Nur ein Satz.\nUnd noch einer.' });
   assert.equal(c.claim, 'Nur ein Satz.');

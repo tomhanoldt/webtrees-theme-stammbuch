@@ -104,6 +104,21 @@ test('mailto: address, subject and text encoded, line breaks as CRLF; none witho
   assert.equal(T.mailto(alt2), '');
 });
 
+test('sections: a note written with the headings of another language pack', () => {
+  const es = T.sections(['Por qué: Falta el bautismo.', 'Para: Archivo de Ejemplo', 'archivo@ejemplo.example', 'Asunto: Bautismo', 'Texto: Estimados señores:', '', 'Warum: no es un apartado.',
+    'Adjuntar: Extracto', 'Después: Subir el escaneo.', 'Alternativa: Registro Civil', 'Para: Registro Civil de Ejemplo'].join('\n'));
+  assert.equal(es.why, 'Falta el bautismo.');
+  assert.equal(es.after, 'Subir el escaneo.');
+  assert.deepEqual(es.ways.map(w => [w.name, w.to.split('\n')[0], w.subject]), [['', 'Archivo de Ejemplo', 'Bautismo'], ['Registro Civil', 'Registro Civil de Ejemplo', '']]);
+  assert.equal(es.ways[0].text, 'Estimados señores:\n\nWarum: no es un apartado.', 'a line of the letter that begins like a heading of another language stays a line of the letter');
+  assert.equal(es.ways[0].enclose, 'Extracto');
+  const en = T.sections('Why: The baptism is missing.\nTo: Example Archive\nSubject: Baptism\nText: Dear Sir or Madam,\nEnclose: Extract\nAfterwards: Upload the scan.\nAlternative: Registry\nTo: Example Registry');
+  assert.deepEqual([en.why, en.ways[0].to, en.ways[0].subject, en.ways[0].text, en.ways[0].enclose, en.after, en.ways[1].name], ['The baptism is missing.', 'Example Archive', 'Baptism', 'Dear Sir or Madam,', 'Extract', 'Upload the scan.', 'Registry']);
+  // a German note stays German, whatever a line of its letter begins with
+  const de = T.sections('Warum: fehlt\nAn: Archiv\nText: Guten Tag,\nPara: steht im Brief\nTo: auch');
+  assert.equal(de.ways[0].text, 'Guten Tag,\nPara: steht im Brief\nTo: auch');
+});
+
 test('taskMail: what a reader of a static export writes about a task, so that its reader finds the task', () => {
   const task = { id: '0f3a9c', record: 'I4', title: 'Ask the great-aunt & her sister', people: ['I4', 'I9', 'I77'] };
   const names = id => ({ I4: 'Fritz Becker', I9: 'Max Becker' }[id] || '');
