@@ -165,21 +165,22 @@
     d.showModal();
   }
 
-  $('au-done').querySelector('form').addEventListener('submit', e => {
+  // (the page of a static export has no dialogs: there is nobody to report to)
+  $('au-done')?.querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.currentTarget;
     const result = f.elements.result.value.trim();
     if (!result) { f.querySelector('.au-form-error').textContent = t('Please write a few words.'); f.elements.result.focus(); return; }
     run('done', { result, way: f.elements.way?.value || '0', files: [...f.elements.files.files] }, t('Thank you! The task is done.'));
   });
-  $('au-fail').querySelector('form').addEventListener('submit', e => {
+  $('au-fail')?.querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.currentTarget;
     const reason = f.elements.reason.value.trim();
     if (!reason) { f.querySelector('.au-form-error').textContent = t('Please write a few words.'); f.elements.reason.focus(); return; }
     run('fail', { reason }, t('Noted: not possible.'));
   });
-  for (const d of document.querySelectorAll('dialog')) {
+  for (const d of document.querySelectorAll('dialog.au-dialog')) {
     d.querySelector('.au-cancel').addEventListener('click', () => d.close());
   }
 
