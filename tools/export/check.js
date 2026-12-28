@@ -193,6 +193,8 @@ test('the GEDCOM: exactly the people of the export, what they name, and nothing 
   }
   const text = lines.join('\n');
   assert.doesNotMatch(text, /_WT_USER|_FOR @X1@|ASSO @X1@/);
+  assert.match(text, /0 @N3@ NOTE Kandidat für den Paten war lange jemand, der nicht Teil dieses Exports ist; siehe @I4@\./, 'a note that named someone outside says so');
+  assert.match(text, /1 TEXT Geprüft wurde auch jemand, der nicht Teil dieses Exports ist\./, 'and so does a source');
   assert.match(text, /0 @M1@ OBJE\n1 FILE bilder\/M1-[0-9a-f]{8}\.webp\n2 FORM webp\n2 TITL Fritz im Garten/, 'a picture is named as the export holds it');
   assert.match(text, /1 FILE bilder\/M4-[0-9a-f]{8}\.pdf\n2 FORM pdf/);
   for (const file of [...text.matchAll(/\n1 FILE (bilder\/\S+)/g)].map(m => m[1])) assert.ok(there(file), file);

@@ -8,13 +8,17 @@ use Closure;
 use Fisharebest\Webtrees\Factories\FamilyFactory;
 use Fisharebest\Webtrees\Factories\GedcomRecordFactory;
 use Fisharebest\Webtrees\Factories\IndividualFactory;
+use Fisharebest\Webtrees\Factories\MediaFactory;
 use Fisharebest\Webtrees\Factories\NoteFactory;
+use Fisharebest\Webtrees\Factories\SourceFactory;
 use Fisharebest\Webtrees\Family;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Individual;
+use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\Note;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Source;
 use Fisharebest\Webtrees\Tree;
 use Stammbaum\Export;
 
@@ -79,8 +83,23 @@ final class Limit
             }
         });
 
+        // (a note, a source or a media object is not left out, but its text may name someone who is)
         Registry::noteFactory(new class () extends NoteFactory {
             public function new(string $xref, string $gedcom, string|null $pending, Tree $tree): Note
+            {
+                return parent::new($xref, Limit::record($gedcom), $pending, $tree);
+            }
+        });
+
+        Registry::sourceFactory(new class () extends SourceFactory {
+            public function new(string $xref, string $gedcom, string|null $pending, Tree $tree): Source
+            {
+                return parent::new($xref, Limit::record($gedcom), $pending, $tree);
+            }
+        });
+
+        Registry::mediaFactory(new class () extends MediaFactory {
+            public function new(string $xref, string $gedcom, string|null $pending, Tree $tree): Media
             {
                 return parent::new($xref, Limit::record($gedcom), $pending, $tree);
             }

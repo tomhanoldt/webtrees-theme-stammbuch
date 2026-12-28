@@ -47,7 +47,7 @@ for (const p of data.people) {
     out.push('1 OBJE @M1@', '1 OBJE @M4@', '1 SOUR @S1@', '2 PAGE Blatt 4');
   }
   if (strangers && p.id === 'I4') {
-    out.push('1 ASSO @X1@', '2 RELA Pate',
+    out.push('1 ASSO @X1@', '2 RELA Pate', '1 NOTE @N3@', '1 SOUR @S90@',
       '1 _TODO Nach dem alten Fotoalbum fragen', '2 _CAT ask', '2 _PRTY 2', '2 STAT open', '2 _WT_USER demo', '2 _FOR @X1@', '2 NOTE Warum: Es soll Bilder der Hochzeit enthalten, sagt @X1@ (wie @I1@).');
   }
   if (p.famc) out.push(`1 FAMC @${p.famc}@`);
@@ -86,5 +86,10 @@ if (pictures) {
 // and the demo stories name them (K23, METHODIK), and the pages turn the names into links
 out.push('0 @N1@ NOTE Kette K23: Die Heirat in Mühlbach steht im Register; den Brief dazu gibt es noch.', '1 REFN K23');
 out.push('0 @N2@ NOTE Methodik: Was belegt ist, was erschlossen und was nur erzählt wird.', '1 REFN METHODIK');
+// (with the strangers: a note and a source of the family whose text names one of them by his id, as research notes do)
+if (strangers) {
+  out.push('0 @N3@ NOTE Kandidat für den Paten war lange @X1@; siehe @I4@.');
+  out.push('0 @S90@ SOUR', '1 TITL Notizen zur Patenschaft', '1 TEXT Geprüft wurde auch @X1@.');
+}
 out.push('0 TRLR');
 console.log(out.join('\n'));

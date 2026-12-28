@@ -346,7 +346,8 @@ try {
         if (isset($records[$id]) || !$record instanceof GedcomRecord || !$record->canShow()) {
             continue;
         }
-        $gedcom = GedcomPart::anonymous($record->privatizeGedcom(Auth::PRIV_USER));
+        // (Limit::record(): whatever kind of record it is, its text does not name someone outside by their id)
+        $gedcom = GedcomPart::anonymous(Limit::record($record->privatizeGedcom(Auth::PRIV_USER)));
         if ($record instanceof Media) {
             $gedcom = GedcomPart::files($gedcom, array_map(static fn (MediaFile $file): string|null => $reduced[$id][$file->factId()] ?? null, $record->mediaFiles()->values()->all()));
         }
