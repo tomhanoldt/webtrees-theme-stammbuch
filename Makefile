@@ -187,14 +187,38 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app/modules:ro" -v "$(CURDIR)/tools:/app/tools:ro" $(WEBTREES_IMAGE) "/app/$$t" || exit 1; \
 	done
 
+# The static export (docs/specs/static-export.md, docs/operations.md): the app for one person as a folder
+# that opens without a server, with everyone that person can reach over family links. tools/export.php
+# reads the pages inside the container, as a member of the family who is made up for the run; nothing
+# is written to the database. It builds the folder in a temporary place of its own inside the container
+# and hands it over as one stream, which is unpacked into OUT: nothing is left in the container, and
+# ./data is never written to.
+.PHONY: export
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder
+	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder>' >&2; exit 1; }
+	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
+	@[ ! -e "$(OUT)" ] || [ -z "$$(find "$(OUT)" -mindepth 1 -print -quit)" ] \
+		|| { echo 'ERROR: $(OUT) holds something already: an export is only written into a folder that is empty or not there' >&2; exit 1; }
+	@$(MAKE) --no-print-directory mounts-check
+	@mkdir -p "$(OUT)"
+	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" | tar -x -C "$(OUT)"
+	@echo "The export is in $(OUT)"
+
 # The static export tried as a whole (docs/specs/static-export.md): the made-up family, with a second
 # family that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:
 # a copy of the app in a temporary folder, its own compose project and port, never this folder's ./data),
 # exported and checked. Not part of `make test`: it needs Docker and takes a minute or two. Run it
 # before every commit that touches the export.
+# (what an export must leave as it was: the accounts, what is set for them, and the sessions)
+EXPORT_UNTOUCHED := select * from wt_user; select * from wt_user_setting; select * from wt_user_gedcom_setting; select session_id, session_time, user_id from wt_session
 .PHONY: export-test
 export-test: ## Export the made-up family from a throwaway instance and check the folder (docs/specs/static-export.md)
-	@tools/export/test-instance.sh sh -c 'echo "export-test: nothing to check yet"'
+	@tools/export/test-instance.sh sh -c ' \
+		before=$$(sqlite3 data/webtrees.sqlite "$(EXPORT_UNTOUCHED)" | shasum); \
+		$(MAKE) --no-print-directory export PERSON=I4 OUT="$$EXPORT_TEST_OUT" || exit 1; \
+		[ "$$(sqlite3 data/webtrees.sqlite "$(EXPORT_UNTOUCHED)" | shasum)" = "$$before" ] \
+			|| { echo "export-test: the export changed the accounts, their settings or the sessions" >&2; exit 1; }; \
+		docker run --rm -v "$$EXPORT_TEST_OUT:/export:ro" -v "$$PWD/tools/export:/t:ro" $(NODE_IMAGE) node --test /t/check.js'
 
 ##@ Inspect
 
