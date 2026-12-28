@@ -268,8 +268,14 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     private function visible(Tree $tree, array $raw, string $language = ''): array
     {
         $people = $this->people($tree, $raw);
+        $heads  = Stories::heads($raw, array_fill_keys(array_keys($people), true), Auth::isManager($tree), $language !== '' ? $language : I18N::languageTag());
+        // (an export of one branch leaves families out that a story of visible people still hangs on:
+        // like someone who is only named, such a family is dropped from the story, and the story stays)
+        foreach ($heads as $i => $head) {
+            $heads[$i]['familien'] = Export::within($head['familien']);
+        }
 
-        return [Stories::heads($raw, array_fill_keys(array_keys($people), true), Auth::isManager($tree), $language !== '' ? $language : I18N::languageTag()), $people];
+        return [$heads, $people];
     }
 
     /** @var array<int,list<array<string,mixed>>> tree id => the stories this member may read, read once per request */

@@ -10,6 +10,7 @@
 #     once into a volume of its own and kept there);
 #   - read in Spanish, the pages come in Spanish, and a language webtrees does not have is refused;
 #   - an export waits while somebody else writes to the database;
+#   - an export of one branch (SCOPE=kin) holds the person's relatives and nobody else (kin-check.js);
 #   - an export during which the tree changes (an import) hands nothing over;
 #   - the zip holds the same files, opens with the password from its file and not without it;
 #   - the password is nowhere in what the export said.
@@ -69,6 +70,15 @@ spanish seiten/person-I4.html 'Hechos y eventos'
   || { echo "export-test: a language webtrees does not have was not refused" >&2; cat "$LOG.xx" >&2; exit 1; }
 [ ! -e "$BASE-xx-$STAMP" ] && [ ! -e "$BASE-xx-$STAMP.part" ] || { echo "export-test: a refused export left a folder" >&2; exit 1; }
 echo "export-test: read in Spanish, the pages come in Spanish"
+
+# One branch of the family: the person's relatives by blood and the partner of each of them. Who that is, is
+# worked out once more from the family's whole GEDCOM (kin-check.js) and compared with what the export holds;
+# that every page of it stands without the people left out, the export checks itself before it hands over.
+make --no-print-directory export PERSON=I4 OUT="$BASE-kin" EXPORT_VERSION=$VERSION SCOPE=kin > "$LOG.kin" 2>&1 || { cat "$LOG.kin" >&2; exit 1; }
+grep -q 'and their relatives' "$LOG.kin" || { echo "export-test: the export of a branch does not say that it is one" >&2; cat "$LOG.kin" >&2; exit 1; }
+docker run --rm -v "$BASE-kin-$STAMP:/export:ro" -v "$PWD/tools/export:/t:ro" -v "$(dirname "$BASE")/demo.ged:/demo.ged:ro" "$NODE_IMAGE" node /t/kin-check.js /demo.ged /export I4
+! make --no-print-directory export PERSON=I4 OUT="$BASE-scope" EXPORT_VERSION=$VERSION SCOPE=clan > "$LOG.scope" 2>&1 && grep -q 'not an option of the export' "$LOG.scope" \
+  || { echo "export-test: a scope the export does not know was not refused" >&2; exit 1; }
 
 # While an export runs, an import replaces the tree: the pages read before it and the pages read after it
 # would not show one family. The export notices at its end and hands nothing over.

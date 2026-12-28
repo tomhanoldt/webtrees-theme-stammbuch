@@ -4,7 +4,7 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--title=<text>] [--made=<yyyy-mm-dd>] [--version=<commit>]  >  a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--scope=all|kin] [--title=<text>] [--made=<yyyy-mm-dd>] [--version=<commit>]  >  a tar stream
  *
  * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
  * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
@@ -125,6 +125,7 @@ $language = '';  // the language the pages are read in; '' for the one the insta
 $title = '';     // what the pages call the tree; '' for the title the instance gives it
 $made = date('Y-m-d'); // the day the export is made, as whoever runs it counts the days
 $version = '';   // the commit of the app that makes it; '' when that is not known
+$scope = 'all';  // who is in it: 'all' (everyone the person is connected to) or 'kin' (their relatives: one branch)
 foreach (array_slice($argv, 3) as $option) {
     if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
         $widths[$m[1]] = (int) $m[2];
@@ -142,12 +143,14 @@ foreach (array_slice($argv, 3) as $option) {
         $made = $m[1];
     } elseif (preg_match('/^--version=([A-Za-z0-9._-]{1,60})$/', $option, $m) === 1) {
         $version = $m[1];
+    } elseif (preg_match('/^--scope=(all|kin)$/', $option, $m) === 1) {
+        $scope = $m[1];
     } else {
-        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>, --language=<a language of webtrees, as de or es>, --title=<the family\'s name on the pages>)');
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --scope=all|kin, --contact=<an e-mail address>, --language=<a language of webtrees, as de or es>, --title=<the family\'s name on the pages>)');
     }
 }
 if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
-    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--title=<text>]');
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--scope=all|kin] [--title=<text>]');
 }
 if ($locked && $zip === null) {
     $fail('--password locks the zip: it needs --zip=<name>');
@@ -205,8 +208,8 @@ try {
 
     // First: the database, and who the export leaves out. Everything after this sees only the others.
     Export::writeTo($contact);
-    $ask([ReadConfigIni::class, UseDatabase::class, new class ($name, $xref, $say, $mark) implements MiddlewareInterface {
-        public function __construct(private readonly string $name, private readonly string $xref, private readonly Closure $say, private readonly Closure $mark)
+    $ask([ReadConfigIni::class, UseDatabase::class, new class ($name, $xref, $say, $mark, $scope) implements MiddlewareInterface {
+        public function __construct(private readonly string $name, private readonly string $xref, private readonly Closure $say, private readonly Closure $mark, private readonly string $scope)
         {
         }
 
@@ -237,7 +240,17 @@ try {
             if (Site::getPreference('glide-key') === '') {
                 Site::$preferences['glide-key'] = bin2hex(random_bytes(32));
             }
-            $outside = Scope::outside($this->xref, $links, $people, $families);
+            // Who is in: everyone the person is connected to, or (--scope=kin) one branch: their relatives by
+            // blood with the partner of each. A partner's own parents and brothers and sisters are then outside.
+            if ($this->scope === 'kin') {
+                $typed   = Scope::linksOf($records->all());
+                $kin     = Scope::kin($this->xref, $typed['children'], $typed['partners']);
+                $in      = [...$kin['blood'], ...$kin['partners']];
+                $outside = Scope::left($in, Scope::families($kin['blood'], $links), $people, $families);
+            } else {
+                $in      = Scope::reachable($this->xref, $links);
+                $outside = Scope::outside($this->xref, $links, $people, $families);
+            }
             // (who is left out keeps a name for the texts that name them, and nothing else)
             $names = [];
             foreach ($outside as $id) {
@@ -247,8 +260,10 @@ try {
             }
             Export::leavingOut($outside, $names);
             Limit::install();
-            $in = count(Scope::reachable($this->xref, $links));
-            ($this->say)('The export is for ' . $this->xref . ': ' . $in . ' of ' . count($people) . ' people, ' . (count($people) - $in) . ' are not connected to them and are left out.');
+            $in = count($in);
+            ($this->say)($this->scope === 'kin'
+                ? 'The export is for ' . $this->xref . ' and their relatives (their ancestors, everyone who descends from those, and the partners of all of them): ' . $in . ' of ' . count($people) . ' people, ' . (count($people) - $in) . ' are left out.'
+                : 'The export is for ' . $this->xref . ': ' . $in . ' of ' . count($people) . ' people, ' . (count($people) - $in) . ' are not connected to them and are left out.');
 
             return response('');
         }
