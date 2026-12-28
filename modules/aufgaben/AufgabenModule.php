@@ -37,6 +37,7 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Dokumente\DokumenteModule;
+use Stammbaum\Export;
 use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
@@ -475,7 +476,7 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
             'me'     => Auth::user()->userName(),
             'myself' => $tree->getUserPreference(Auth::user(), UserInterface::PREF_TREE_ACCOUNT_XREF),
             'canAct' => Auth::isEditor($tree),
-            'csrf'   => csrf_token(),
+            'csrf'   => Export::on() ? '' : csrf_token(),
             'urls'   => [
                 'person' => route(StammbaumModule::class, ['tree' => $tree->name(), 'xref' => '__XREF__']),
                 'task'   => route(self::TASK, ['tree' => $tree->name(), 'xref' => '__XREF__', 'task' => '__TASK__']),
@@ -529,6 +530,10 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
     private function documents(): DokumenteModule|null
     {
+        // (uploading needs the instance: a static export has neither the tab nor the links to it)
+        if (Export::on()) {
+            return null;
+        }
         $module = Registry::container()->get(ModuleService::class)->findByName('_dokumente_');
 
         return $module instanceof DokumenteModule ? $module : null;

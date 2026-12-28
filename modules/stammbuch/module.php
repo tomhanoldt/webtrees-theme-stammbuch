@@ -77,7 +77,9 @@ class StammbuchTheme extends AbstractModule implements ModuleCustomInterface, Mo
     {
         return '<link rel="apple-touch-icon" sizes="180x180" href="' . e($this->assetUrl('icons/apple-touch-icon.png')) . '">'
             . '<link rel="icon" type="image/png" sizes="32x32" href="' . e($this->assetUrl('icons/favicon-32.png')) . '">'
-            . '<link rel="icon" type="image/svg+xml" sizes="any" href="' . e($this->assetUrl('icons/favicon.svg')) . '">';
+            . '<link rel="icon" type="image/svg+xml" sizes="any" href="' . e($this->assetUrl('icons/favicon.svg')) . '">'
+            // the one place a page's scripts ask the instance for data (it is there before any of them runs)
+            . '<script src="' . e($this->assetUrl('js/data.js')) . '"></script>';
     }
 
     /**

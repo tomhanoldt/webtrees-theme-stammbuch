@@ -151,8 +151,10 @@ class PersonenModule extends AbstractModule implements ModuleCustomInterface, Mo
         }
 
         $config = json_encode([
-            'names' => route('module', ['module' => $this->name(), 'action' => 'Names', 'tree' => $tree->name()]),
-            'i18n'  => $this->scriptTranslations(),
+            'names'  => route('module', ['module' => $this->name(), 'action' => 'Names', 'tree' => $tree->name()]),
+            // the People page, which shows all matches (a static export goes there itself: it has no form to send)
+            'people' => route(static::class, ['tree' => $tree->name()]),
+            'i18n'   => $this->scriptTranslations(),
         ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
         return '<script src="' . e($this->assetUrl('js/suggest.js')) . '"></script>'

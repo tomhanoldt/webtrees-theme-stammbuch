@@ -115,7 +115,7 @@
       tb.tabIndex = on ? 0 : -1;
       $(tb.getAttribute('aria-controls')).hidden = !on;
     }
-    if (remember) history.replaceState(null, '', location.pathname + location.search + (tab.id === 'au-tab-docs' ? '#dokumente' : ''));
+    if (remember) try { history.replaceState(null, '', location.pathname + location.search + (tab.id === 'au-tab-docs' ? '#dokumente' : '')); } catch (e) { /* a page opened from a folder may be refused */ }
   }
   tabs.forEach((tb, i) => {
     tb.addEventListener('click', () => selectTab(tb));

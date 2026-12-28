@@ -28,9 +28,7 @@
   // person beyond that (notes, events with their notes and sources, pictures) is fetched when
   // someone looks at them: resting on them, or opening them. Each person once.
   const DETAILS = G.once(async id => {
-    const res = await fetch(RAW.urls.details.replace('__XREF__', encodeURIComponent(id)), { credentials: 'same-origin', headers: { accept: 'application/json' } });
-    if (!res.ok) throw new Error(String(res.status));
-    const details = await res.json();
+    const details = await window.StammbuchData.load(RAW.urls.details.replace('__XREF__', encodeURIComponent(id)));
     G.addDetails(model, details);
     // (an empty list of pictures arrives as [])
     if (details.media && !Array.isArray(details.media)) Object.assign(MEDIA, details.media);
@@ -102,7 +100,10 @@
     set(key, value) { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
   };
 
-  const START = RAW.anchor;
+  // Whom the page is about: the person of its address. In a static export the tree is one file
+  // for everyone, and who is meant stands in the query (?person=I12).
+  const NAMED = window.StammbuchData.frozen ? new URLSearchParams(location.search).get('person') : null;
+  const START = NAMED && people.has(NAMED) ? NAMED : RAW.anchor;
   let anchor = START;
   // Two switches, both off at the start: a first look shows the anchor's direct
   // line with partners alone, which is the clearest. "Siblings" adds the
@@ -212,7 +213,10 @@
   // (the third view, the journey through time, is drawn by zeit.js; without that script it is not offered)
   const timeEl = $('lupe-time');
   const MODES = ['tree', 'lens', ...(window.LupeTime ? ['time'] : [])];
-  let mode = MODES.includes(rootEl.dataset.view) ? rootEl.dataset.view
+  // (the view the address names; the server reads the same word, but a page of a static export
+  // is written once and opened with whatever address)
+  const NAMED_VIEW = { baum: 'tree', lupe: 'lens', zeit: 'time' }[new URLSearchParams(location.search).get('ansicht')] || rootEl.dataset.view;
+  let mode = MODES.includes(NAMED_VIEW) ? NAMED_VIEW
     : MODES.includes(store.get('lupe.view')) ? store.get('lupe.view') : 'tree';
   let zoom = 0.85;
   const ZOOM_MIN = 0.15, ZOOM_MAX = 1.8;
@@ -1459,8 +1463,7 @@
   const TEXTS = new Map();
   function loadStory(key) {
     TEXTS.set(key, 'loading');
-    fetch(RAW.urls.storyText.replace('__KEY__', encodeURIComponent(key)), { credentials: 'same-origin', headers: { accept: 'application/json' } })
-      .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+    window.StammbuchData.load(RAW.urls.storyText.replace('__KEY__', encodeURIComponent(key)))
       .then(text => TEXTS.set(key, text), () => TEXTS.set(key, 'failed'))
       .then(() => { if (sheet && sheet.kind === 'story' && sheet.key === key) renderSheet(); });
   }

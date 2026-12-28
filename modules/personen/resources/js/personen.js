@@ -159,7 +159,7 @@
       t.tabIndex = on ? 0 : -1;
       $(t.getAttribute('aria-controls')).hidden = !on;
     }
-    if (remember) history.replaceState(null, '', location.pathname + location.search + HASH[tab.id]);
+    if (remember) try { history.replaceState(null, '', location.pathname + location.search + HASH[tab.id]); } catch (e) { /* a page opened from a folder may be refused */ }
   }
   const start = tabs.find(tb => HASH[tb.id] && HASH[tb.id] === location.hash);
   if (start) select(start, false);

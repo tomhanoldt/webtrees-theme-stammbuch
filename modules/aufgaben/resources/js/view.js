@@ -41,11 +41,13 @@
     };
     const kindLabel = task => KIND[R.kindOf(task)];
 
+    // (a static export says nothing about accounts: there a taken task has '*' for who took it)
+    const someone = task => task.user === '*';
     function statusLabel(task) {
       switch (R.status(task)) {
         case 'free': return t('Free');
-        case 'taken': return task.user === RAW.me ? t('Taken by you') : t('Taken by %s', userName(task.user));
-        case 'waiting': return task.user === RAW.me ? t('You are waiting for an answer') : t('%s is waiting for an answer', userName(task.user));
+        case 'taken': return someone(task) ? t('Taken by someone') : task.user === RAW.me ? t('Taken by you') : t('Taken by %s', userName(task.user));
+        case 'waiting': return someone(task) ? t('Someone is waiting for an answer') : task.user === RAW.me ? t('You are waiting for an answer') : t('%s is waiting for an answer', userName(task.user));
         case 'done': return t('Done');
         default: return t('Not possible');
       }
