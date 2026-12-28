@@ -1,7 +1,8 @@
 # Spec: Static export — V1
 
-Status: proposed; the open questions were answered by Tom on 28 December 2026 (see "Decisions"),
-the specification as a whole waits for his word. The intent it serves: `docs/intent/static-export.md`.
+Status: being built. Tom answered the open questions on 28 December 2026 (see "Decisions") and asked
+for it to be built; a review by a fresh reader before building changed several points (see "What
+the review changed"). The intent it serves: `docs/intent/static-export.md`.
 
 ## Objective
 
@@ -14,7 +15,7 @@ suggesting a change.
 
 Acceptance, in the words of whoever opens it:
 
-- I double-click `index.html` and see the Start page; every menu entry works.
+- I double-click `index.html` in the folder and see the Start page; every menu entry works.
 - On the tree I can choose people, open what stands behind them, read a story beside the tree,
   switch between Baum, Lupe and Zeit, search and filter the list.
 - "Details ansehen" opens that person's page; from there I reach the other people of the page.
@@ -53,6 +54,10 @@ Corrected before building if one of them is wrong.
   pictures wider than 2400 px, which lose most.
 - The webtrees image brings what is needed: PHP 8.4 with Imagick (WebP and JPEG) and ZipArchive
   (the simple zip password and AES). No new tool is needed for pictures or the zip.
+- The tree grows while this is built: in the night of 28 December 720 of 758 people were connected
+  and 38 stood outside. Of 82 stories none is about someone outside and two name one; no task is at
+  someone outside or meant for one; no record names an associate (a witness, a godparent). So the
+  rules below for those cases are tried on the made-up family, not on the family's own.
 
 ## Capability map
 
@@ -82,8 +87,17 @@ After `freeze` there is an export one can open; each later part adds to it.
   at one of them; a picture, source or note that one of them, their families or their stories use.
 - Whoever is outside is in no file of the export: no page, no data file, no search list, no
   picture, no GEDCOM record, and no name inside a text that the app builds from records.
-  (A name written out in the prose of a story or a note is text and stays.)
-- X must be a person the account may see; otherwise the command stops and says so.
+  (A name written out in the prose of a story or a note is text and stays.) Where a story or a
+  word of the lexicon names someone outside by their record, the text says "someone who is not part
+  of this export" in their place; a task meant for someone outside loses that; a person's page
+  does not list someone outside who is named there as, or who names them as, an associate.
+- This holds for webtrees' own pages too, which do not read through the app's code: for the
+  process that makes an export, webtrees does not find the records of whoever is outside.
+- Accounts are not part of an export: no login name, no real name of an account, no address. A
+  task that somebody has taken says that it is taken, not by whom; the foot of the page does not
+  name whom to contact.
+- An export shows the tree as it is accepted: a change that waits to be checked is not in it.
+- X must be a person of the tree; otherwise the command stops and says so.
 
 ### freeze
 
@@ -91,14 +105,19 @@ After `freeze` there is an export one can open; each later part adds to it.
   export is what the site shows and cannot drift from it.
 - They are read as a made-up member of the family who is linked to X: someone with a member's
   rights and X as their own person, who exists only while the export runs. Nothing is written to
-  the database for it: no account is created, changed or signed in. (The first thing built in this
-  part proves that webtrees can be asked this way. Should it turn out that it cannot, the fallback
-  Tom allowed is a real account made for the export and removed after it: with a member's rights,
-  linked to X, with a password that is drawn at random and that nobody learns, removed also when
-  the export fails, and a leftover of an earlier run removed before a new one starts. That way
-  writes to the database, so `make backup` comes first, as for every such change.)
-- Every address in a page and in its data becomes a path inside the folder or is taken away. An
-  export in which an address of the instance is left is an error, and the command fails.
+  the database for it: no account is created, changed or signed in. (This was the first thing
+  built, and it works; the fallback Tom allowed, a real account made for the export and removed
+  after it, is not needed.) The member may read and not edit: the accounts of a real family can
+  usually suggest changes, so a page of the export shows a little less than they see, which is
+  what an export is meant to show.
+- Making a page must leave the database as it was. webtrees writes while it makes one (it counts
+  visits, and a tree gets its blocks on its first visit), so every page is made inside a
+  transaction that is rolled back.
+- Every address in a page and in its data becomes a path inside the folder or is taken away. So
+  that none is missed, the instance is asked under an address that no real page has: what is left
+  of it in a file, however it is escaped, is an error, and the command fails.
+- All pages of the export lie in one folder, so that a path means the same from every page, also
+  inside a data file that several pages load.
 - A page opened from a folder may not fetch. Whatever a page fetches today (a person's details, a
   story's text, the names for the search in the header) is written as a file that hands its content
   to the page when loaded as a script. The scripts ask one place for such data; that place fetches
@@ -144,8 +163,8 @@ After `freeze` there is an export one can open; each later part adds to it.
 
 ### package
 
-- The folder holds `index.html` (the Start page) and everything else under a few folders with plain
-  names; nothing outside the folder is needed except the map tiles.
+- The folder holds `index.html`, which opens the Start page, and everything else under a few
+  folders with plain names; nothing outside the folder is needed except the map tiles.
 - The foot of every page: for whom the export was made and when, a link to the repository of the
   app and to the research framework, and the GEDCOM.
 - `ZIP=1` writes a zip beside the folder. `PASSWORD=1` gives it the simple zip password: the command
@@ -192,6 +211,11 @@ tools/export/                     plain classes with assert tests, no webtrees n
   Scope.php                         who is in, from the people and families
   Addresses.php                     every address of a page or its data: a path in the folder, or gone
   GedcomPart.php                    the part of a GEDCOM for a set of people
+  and what needs webtrees, tried by `make export-test`:
+  Member.php                        the made-up member the pages are read as
+  Instance.php                      how the instance is asked: under an address of its own, and rolled back
+  Limit.php                         for webtrees, who is outside is not there
+modules/stammbaum/Export.php      what the modules know of an export: that one is made, and who is outside
 tools/tests/*Test.php             their tests (run by `make test`, as the other tools' tests)
 modules/stammbuch/resources/js/data.js   the one place the scripts ask for data: fetch on the site, a file in an export
 modules/*/resources/js/*.js       ask data.js instead of fetching themselves
@@ -203,11 +227,13 @@ docs/operations.md                how to make an export, and what it holds
 The export itself (the folder a relative gets):
 
 ```
-index.html            Start
-stammbaum.html        the tree, for everyone (?person=I12&ansicht=lupe)
-personen.html  geschichten.html  lexikon.html  aufgaben.html
-geschichte/<key>.html person/<xref>.html  aufgabe/<id>.html
-daten/                what the pages load: person/<xref>.js, geschichte/<key>.js, namen.js
+index.html            what one double-clicks: it leads to seiten/index.html
+seiten/               every page, side by side:
+  index.html            Start
+  stammbaum.html        the tree, for everyone (?person=I12&ansicht=lupe)
+  personen.html  geschichten.html  lexikon.html  aufgaben.html
+  geschichte-<key>.html  person-<xref>.html  aufgabe-<xref>-<id>.html
+daten/                what the pages load: person-<xref>.js, geschichte-<key>.js, namen.js
 bilder/               the reduced pictures
 assets/               the styles and scripts of the app and of webtrees
 familie.ged           the GEDCOM of this export
@@ -250,10 +276,8 @@ const load = STATIC
   a story beside the tree, a search, a filter, the picture viewer; the console free of errors.
   Should the hand check keep finding what the folder checks miss, a browser in the tests is
   proposed then.
-- **No account, nothing written:** the number of accounts and the rows of the tables that hold
-  accounts, their settings and sessions are the same before and after an export (with the
-  fallback of Decision 2: the same after it as before it, also when the export was made to fail
-  half way).
+- **Nothing written:** the database is the same before and after an export, compared as a whole
+  (every row of every table), not by counting.
 - `make export-test` is not part of `make test` (it needs Docker and takes a minute or two); it is
   run before every commit that touches the export.
 
@@ -280,9 +304,10 @@ const load = STATIC
    not in a data file, not in the GEDCOM.
 4. The site itself is unchanged for its members, except that the person page has the evidence
    section. `make test` and `make i18n-check` pass.
-5. For the family's own tree: the export for the anchor holds 683 of 758 people, is smaller than
-   150 MB with the two widths, and is made in under ten minutes.
-6. An export leaves the database as it was: no account, no setting and no session more or changed.
+5. For the family's own tree: the export for the anchor holds everyone connected to them (720 of
+   758 when this was written), is smaller than 150 MB with the two widths, and is made in under
+   ten minutes.
+6. An export leaves the database as it was, to the last row.
 
 ## Out of scope (deferred)
 
@@ -306,17 +331,39 @@ Answered by Tom on 28 December 2026.
    (in the family's tree 625 of 757 pictures; the other 132 hang only at a person, a family or an
    event). Not measured yet: the size of the whole export with these widths.
 2. **No real account.** The pages are read as if X had one: a made-up member linked to X, in
-   memory only. From reading webtrees' code this works (what an account may see comes from its
-   role in the tree, which the export can supply without the database); it has not been tried.
-   If it does not work: an account made for the export and deleted after it ("sonst leg halt nen
-   fake account an, wenn das hilft und dann wieder löschen nach dem export").
+   memory only. It works. It reaches into how webtrees works inside in four places (where the
+   signed-in user is noted, two entries of webtrees' cache, one private property of a tree), so
+   the export runs only with a version of webtrees it was tried with and says so otherwise. The
+   fallback Tom allowed ("sonst leg halt nen fake account an, wenn das hilft und dann wieder
+   löschen nach dem export") is not built.
 3. **No browser in the tests** for now; the pages are opened by hand.
 4. **The evidence section** of the person page is on the server too.
 5. **A task's own page** is in the export, read-only.
 6. **Map data** for the outline map may be added to the repository as a new file.
 
+## What the review changed
+
+A fresh reader went through intent, specification and plan against the code before building
+(28 December 2026). What changed because of it:
+
+- Reading a page wrote to the database (visit counter, blocks): every page is rolled back, and the
+  test compares the whole database.
+- "Everyone reads through GraphExtractor" was not enough to keep outsiders out: webtrees' own
+  person page, the texts of stories and the lexicon, tasks meant for someone, associates. The
+  limit now sits where webtrees gets its records from, and the modules can ask who is outside.
+- Accounts leaked: the names of who took a task, the contact in the foot of the page. Accounts are
+  not part of an export.
+- A data file that several pages load cannot hold paths "relative to the page": all pages lie in
+  one folder.
+- An address can hide from a search by being escaped (in JSON, in an attribute, in a query): the
+  instance is asked under an address of its own that is found as one word.
+- The test family had strangers nothing pointed at; it now ties them to the family in every way
+  that is not a family link.
+- The plan's tasks were cut differently (see the plan).
+
 ## Open questions
 
-None at the moment. What is still unknown and will be found out while building, each reported
-when known: whether webtrees can be asked as a made-up member (Decision 2), whether the map
-service answers a page opened from a folder, and how large an export of the family's tree is.
+None at the moment. Found out so far: webtrees can be asked as a made-up member. Still unknown,
+each reported when known: whether the map service answers a page opened from a folder, how
+large an export of the family's tree is, and how the pages behave in Safari and Firefox (they are
+tried in Chrome).
