@@ -470,7 +470,10 @@ is what the instance answers, made by the same handlers and views, changed in fo
   (the map is so close that it is out of sight, or a place's name lies on it), the map's lower
   left corner says it (`countryAt()`). The land and the names are two layers, both under the
   tiles. A pin's name comes and goes with its pin: webtrees' own map on a person's page gathers
-  pins that lie close into one. The data is Natural Earth 1:110m, public domain, reduced to
+  pins that lie close into one, and glides them to their places; so where a name stands is
+  worked out from the map's own arithmetic (`boxAt()`), not read off the screen, where it may be
+  on its way. `make export-test` gives the made-up family's places coordinates
+  (`tools/export/fixture-places.geojson`) so that its person pages have that map. The data is Natural Earth 1:110m, public domain, reduced to
   shapes rounded to a hundredth of a degree and names in German, English and Spanish
   (`modules/stammbuch/resources/map/outline.json`, 198 KB; the file says where it is from). At
   that scale small islands and the smallest countries are missing, and close up a border is a

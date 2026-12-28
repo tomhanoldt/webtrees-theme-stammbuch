@@ -4,7 +4,7 @@
 # it there as its own compose project on its own port, so the instance of this folder, its ./data
 # and its container are never touched: the copy has its own data folder and its own mounts. It
 # loads the family of docs/screenshots/ with the people nothing connects to it (demo-gedcom.js
-# strangers pictures), the files of its pictures (fixture-pictures.php), the demo stories with some
+# strangers pictures), where its places lie (fixture-places.geojson), the files of its pictures (fixture-pictures.php), the demo stories with some
 # that name those people (fixture-stories.js), and a change to the export's person that waits to
 # be checked. Then it runs the command it is given
 # inside the copy, and takes everything down again, also when a step fails.
@@ -56,6 +56,8 @@ up || { echo "export-test: the instance did not come up" >&2; exit 1; }
 
 make configure TITLE="Familie Muster" LANGUAGE=de > "$WORK/configure.log" 2>&1 || { cat "$WORK/configure.log" >&2; exit 1; }
 make tree-import GED="$WORK/demo.ged" > "$WORK/import.log" 2>&1 || { cat "$WORK/import.log" >&2; exit 1; }
+# where the family's places lie: a person's page then has webtrees' own map of their places
+make places-import GEOJSON="$APP/tools/export/fixture-places.geojson" > "$WORK/places.log" 2>&1 || { cat "$WORK/places.log" >&2; exit 1; }
 # the files of the family's media objects, drawn with the image's own Imagick
 docker compose exec -T -u www-data webtrees sh -c 'mkdir -p /var/www/webtrees/data/media && php /opt/familienbuch/export/fixture-pictures.php /var/www/webtrees/data/media' \
   || { echo "export-test: the pictures could not be drawn" >&2; exit 1; }

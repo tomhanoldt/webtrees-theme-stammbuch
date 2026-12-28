@@ -1,0 +1,122 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.9,
+     52.0
+    ]
+   },
+   "properties": {
+    "name": "Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.05,
+     52.15
+    ]
+   },
+   "properties": {
+    "name": "Hollerbach, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.74,
+     51.93
+    ]
+   },
+   "properties": {
+    "name": "Eichental, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.98,
+     51.71
+    ]
+   },
+   "properties": {
+    "name": "Mühlbach, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.42,
+     52.21
+    ]
+   },
+   "properties": {
+    "name": "Lindenberg, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.31,
+     52.02
+    ]
+   },
+   "properties": {
+    "name": "Rosenau, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.6,
+     51.78
+    ]
+   },
+   "properties": {
+    "name": "Weidenfeld, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.2,
+     51.85
+    ]
+   },
+   "properties": {
+    "name": "Birkenhain, Musterland"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.9,
+     52.08
+    ]
+   },
+   "properties": {
+    "name": "Steinbrück, Musterland"
+   }
+  }
+ ]
+}
