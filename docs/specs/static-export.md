@@ -1,6 +1,7 @@
 # Spec: Static export — V1
 
-Status: proposed, waiting for Tom's review. The intent it serves: `docs/intent/static-export.md`.
+Status: proposed; the open questions were answered by Tom on 28 December 2026 (see "Decisions"),
+the specification as a whole waits for his word. The intent it serves: `docs/intent/static-export.md`.
 
 ## Objective
 
@@ -28,8 +29,8 @@ Corrected before building if one of them is wrong.
 2. It is opened from a folder on a computer (`file://`), in a current Chrome, Safari, Firefox or
    Edge. It also works when the folder is put on a web server, but that is not the aim.
 3. X is a person of the tree. What X "can see" is what a member of the family sees on the site
-   (the living in full), narrowed to the people X can reach over family links. Which account the
-   pages are read as is Open Question 2.
+   (the living in full), narrowed to the people X can reach over family links. X needs no account:
+   the pages are read as a made-up member who is linked to X (Decision 2).
 4. One language per export: the language the pages are read in.
 5. What is added to webtrees' person page for the export (the evidence with facsimiles) is added
    on the live site as well: one code.
@@ -86,8 +87,13 @@ After `freeze` there is an export one can open; each later part adds to it.
 
 ### freeze
 
-- The pages are made by the app's own request handlers, read as one account, one request per
-  page, so a page of the export is what the site shows and cannot drift from it.
+- The pages are made by the app's own request handlers, one request per page, so a page of the
+  export is what the site shows and cannot drift from it.
+- They are read as a made-up member of the family who is linked to X: someone with a member's
+  rights and X as their own person, who exists only while the export runs. Nothing is written to
+  the database for it: no account is created, changed or signed in. (The first thing built in this
+  part proves that webtrees can be asked this way; should it turn out that it cannot, the fallback
+  is to read as an existing account named with `AS=`, and that is asked before it is built.)
 - Every address in a page and in its data becomes a path inside the folder or is taken away. An
   export in which an address of the instance is left is an error, and the command fails.
 - A page opened from a folder may not fetch. Whatever a page fetches today (a person's details, a
@@ -96,8 +102,8 @@ After `freeze` there is an export one can open; each later part adds to it.
   on the site and loads the file in an export. Nothing else in the scripts knows the difference.
 - The tree is one page for everyone; who is chosen and which view is shown stands in the query of
   the address (a folder allows changing the query, not the path).
-- Read-only: the list of tasks and a task's page show everything they show today except what
-  writes (take on, done, upload). The Dokumente page (uploads) is not in the export, nor is its
+- Read-only: the list of tasks and a task's own page (Decision 5) show everything they show today
+  except what writes (take on, done, upload). The Dokumente page (uploads) is not in the export, nor is its
   menu entry. The Account menu is not there.
 - The Start page, with what is new and the tasks suggested for X, is frozen as it is for the
   account at the time of the export.
@@ -106,9 +112,12 @@ After `freeze` there is an export one can open; each later part adds to it.
 
 ### pictures
 
-- Every picture the exported pages use is written once, reduced: at most `WIDTH` pixels wide
-  (1024 unless said otherwise), never enlarged, turned upright, without metadata, as WebP. A small
-  version for lists and cards is written beside it.
+- Every picture the exported pages use is written once, reduced, never enlarged, turned upright,
+  without metadata, as WebP. A small version for lists and cards is written beside it.
+- Two widths (Decision 1): a picture that serves as evidence, which is one that hangs at a source
+  or under a citation, is at most 1600 pixels wide, because handwriting has to stay readable;
+  every other picture (a photograph at a person, a picture of a story) at most 1024. `WIDTH` and
+  `WIDTH_EVIDENCE` change the two.
 - A PDF or another document is copied as it is.
 - The picture viewer opens the reduced picture; it offers no "original" to load or save beyond it.
 
@@ -116,8 +125,9 @@ After `freeze` there is an export one can open; each later part adds to it.
 
 - For every person of the export, webtrees' person page as the theme shows it, as one file.
 - Taken out: everything that edits or adds, the tab of tasks, the sidebars that need the server.
-- Added, on the site as in the export: a section with the evidence as the tree's sheet shows it
-  (how sure, the chains of evidence, the sources with where they are cited and their facsimiles).
+- Added, on the site as in the export (Decision 4: members see it on the server as soon as it is
+  built): a section with the evidence as the tree's sheet shows it (how sure, the chains of
+  evidence, the sources with where they are cited and their facsimiles).
 - A link to a person of the export leads to their frozen page; "Details ansehen" on the tree leads
   there too. Every other link into webtrees (a source, a note, a family, a media object, a place)
   is taken away; its words stay.
@@ -146,14 +156,16 @@ After `freeze` there is an export one can open; each later part adds to it.
 - With a connection the maps are those of the site. Without one, the place of a map shows a plain
   outline map (borders, coasts, large rivers) with the places as points and names; it can be
   zoomed and moved.
-- The outline data is free to pass on with the export and lies in it.
+- The outline data is free to pass on with the export and lies in it. It is a new data file in the
+  repository (Decision 6); which one and how large is said, with its licence, before it is added.
 
 ## Tech stack
 
 - The export runs inside the webtrees container, as the other tools do (`tools/*.php`, started by
   `make`): PHP 8.4, webtrees 2.2 API, Imagick and ZipArchive from the image.
 - The pages keep their scripts and styles as they are (plain scripts, no modules, no build step).
-- No new PHP or JS dependency. A headless browser for testing would be one: Open Question 3.
+- No new PHP or JS dependency. A headless browser for testing would be one; it is not used
+  (Decision 3).
 
 ## Commands
 
@@ -161,7 +173,7 @@ After `freeze` there is an export one can open; each later part adds to it.
 make export PERSON=I12 OUT=/abs/folder                 # the folder
 make export PERSON=I12 OUT=/abs/folder ZIP=1           # and a zip beside it
 make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1  # the zip with a password, written to a file
-make export PERSON=I12 OUT=/abs/folder AS=<account> WIDTH=1600
+make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the two widths, as they are without saying
 
 make test          # as today, plus the export's logic (scope, addresses, GEDCOM part, data source)
 make export-test   # the made-up family in a throwaway instance, exported and checked (see below)
@@ -172,7 +184,7 @@ make export-test   # the made-up family in a throwaway instance, exported and ch
 ## Project structure
 
 ```
-tools/export.php                  started by `make export` inside the container: reads the pages as one account
+tools/export.php                  started by `make export` inside the container: reads the pages as a made-up member linked to X
 tools/export/                     plain classes with assert tests, no webtrees needed to test them:
   Scope.php                         who is in, from the people and families
   Addresses.php                     every address of a page or its data: a path in the folder, or gone
@@ -231,9 +243,12 @@ const load = STATIC
   - the GEDCOM is read back and names exactly the people of the export;
   - with `PASSWORD=1`: the zip needs the password, the password file exists, and the command's
     output does not contain the password.
-- **In a browser, by hand** until Open Question 3 is decided: each page opened from the folder,
-  the tree's three views, a story beside the tree, a search, a filter, the picture viewer; the
-  console free of errors.
+- **In a browser, by hand** (Decision 3): each page opened from the folder, the tree's three views,
+  a story beside the tree, a search, a filter, the picture viewer; the console free of errors.
+  Should the hand check keep finding what the folder checks miss, a browser in the tests is
+  proposed then.
+- **No account, nothing written:** the number of accounts and the rows of the tables that hold
+  accounts, their settings and sessions are the same before and after an export.
 - `make export-test` is not part of `make test` (it needs Docker and takes a minute or two); it is
   run before every commit that touches the export.
 
@@ -261,7 +276,8 @@ const load = STATIC
 4. The site itself is unchanged for its members, except that the person page has the evidence
    section. `make test` and `make i18n-check` pass.
 5. For the family's own tree: the export for the anchor holds 683 of 758 people, is smaller than
-   150 MB with pictures at 1024 px, and is made in under ten minutes.
+   150 MB with the two widths, and is made in under ten minutes.
+6. An export leaves the database as it was: no account, no setting and no session more or changed.
 
 ## Out of scope (deferred)
 
@@ -276,26 +292,24 @@ const load = STATIC
   on the person page.
 - **Several languages in one export.**
 
+## Decisions
+
+Answered by Tom on 28 December 2026.
+
+1. **Two widths for pictures:** 1024 px for photographs, 1600 px for cut-outs of registers and
+   newspapers. Told apart by use: a picture that hangs at a source or under a citation is evidence
+   (in the family's tree 625 of 757 pictures; the other 132 hang only at a person, a family or an
+   event). Not measured yet: the size of the whole export with these widths.
+2. **No real account.** The pages are read as if X had one: a made-up member linked to X, in
+   memory only. From reading webtrees' code this works (what an account may see comes from its
+   role in the tree, which the export can supply without the database); it has not been tried.
+3. **No browser in the tests** for now; the pages are opened by hand.
+4. **The evidence section** of the person page is on the server too.
+5. **A task's own page** is in the export, read-only.
+6. **Map data** for the outline map may be added to the repository as a new file.
+
 ## Open questions
 
-1. **How wide are the pictures?** You said about 1024 px. Seven of ten pictures are wider than
-   that and would be reduced, the 122 widest to less than half. On the one cut-out I looked at,
-   1024 px is softer but readable, 1600 px reads like the original, at roughly twice the size
-   (estimated 70 MB against 40 MB for the whole tree; only the 1600 figure rests on a sample).
-   Recommendation: 1024 for photographs, 1600 for cut-outs of registers and newspapers; or one
-   width for all, which is simpler. Your choice.
-2. **Read as whom?** "What X can see" needs an account whose rights the pages are read with.
-   Recommendation: the account linked to X when there is one; otherwise the command asks for
-   `AS=<account>` and names the member accounts that exist. It never reads as an administrator
-   without being told to.
-3. **A browser in the tests?** Without one, "the page loads without an error" is checked by hand
-   and by me in Chrome. An automatic check needs a headless browser in a container, which is a new
-   tool for this repository. Recommendation: start without, add it if the hand check finds what
-   the folder checks miss.
-4. **The evidence section on the live person page:** it would appear for every member on the site
-   as soon as it is built. Is that wanted now, or only in exports? (Only in exports is possible,
-   but then the live page and the frozen one differ in that one section.)
-5. **A task's own page** (the letter to an archive, its result, its pictures): in the export,
-   read-only, along with the list? I assumed yes.
-6. **The outline map** needs free map data in the repository (a few megabytes, to be measured).
-   That is a new data file to decide on when the second step begins.
+None at the moment. What is still unknown and will be found out while building, each reported
+when known: whether webtrees can be asked as a made-up member (Decision 2), whether the map
+service answers a page opened from a folder, and how large an export of the family's tree is.
