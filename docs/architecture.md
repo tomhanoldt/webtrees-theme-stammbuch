@@ -267,8 +267,11 @@ anywhere else puts it away as well, as a popover goes. From one person to the ne
 changes hands calmly (`renderPerson()`): what it showed fades, it waits a moment for the new
 person's details so that it is drawn once and not twice, then comes in. The research
 writes for itself, so its texts are taken apart for a reader in `graph.js` (tested):
-`chainOf()` reads a chain (the claim, the status word the tools read, the people, the sections
-with the family's own labels), `richText()` turns the people a line names into links that walk
+`chainOf()` reads a chain (the claim; the status line with its status word and the day it stands
+as of; the people; the sections with the family's own labels). The words of that format are the
+family's language's: the status words and the three labels the page reads (status, people, as
+of) are known in German, English and Spanish, as the research tools' language pack has them
+("Format words"), and the page shows its own word for a status. `richText()` turns the people a line names into links that walk
 on and drops paths into the research folder and bare references to sources, `noteHead()` takes
 the word in capitals a note opens with as its heading, `evidence()` lists the sources of a
 record, the best first. A story opens in the same sheet, from its line in the card or from its
