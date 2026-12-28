@@ -18,6 +18,7 @@ use function is_string;
 use function json_decode;
 use function json_encode;
 use function parse_url;
+use function preg_match;
 use function preg_quote;
 use function preg_replace_callback;
 use function preg_split;
@@ -106,7 +107,12 @@ final class Html
     private function document(HTMLDocument $document, array $remove): void
     {
         foreach ($remove as $selector) {
-            foreach ($document->querySelectorAll($selector) as $element) {
+            foreach ([...$document->querySelectorAll($selector)] as $element) {
+                // a dash or a dot that set it apart from what stands before it goes with it
+                $before = $element->previousSibling;
+                if ($before instanceof Text && preg_match('/^\s*[—–·|-]\s*$/u', $before->data) === 1) {
+                    $before->remove();
+                }
                 $element->remove();
             }
         }

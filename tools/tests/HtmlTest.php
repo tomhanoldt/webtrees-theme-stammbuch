@@ -153,6 +153,11 @@ check('what an export does not show is taken out by its selector', function (): 
     same('<nav><a href="index.html">Start</a></nav>', frozen('<nav><a href="' . TREE . '">Start</a><li class="menu-account"><a href="' . BASE . '/logout">Out</a></li></nav><meta name="csrf" content="abc">', ['.menu-account', 'meta[name=csrf]']));
 });
 
+check('a dash that set apart what is taken out goes with it', function (): void {
+    same('<div><a href="person-I5.html">Clara</a></div>', frozen('<div><a href="' . TREE . '/individual/I5/Clara">Clara</a> — <a class="fam" href="' . TREE . '/family/F2/x">View this family</a></div>', ['a[href*="/family/"]']));
+    same('<p>a — b</p>', frozen('<p>a — b<i class="x"></i></p>', ['.x']));
+});
+
 check('the script that sets up the editor goes; another script that names the instance is an error', function (): void {
     same('<p>x</p>', frozen('<p>x</p><script>const CKEDITOR_BASEPATH = "http:\/\/export.invalid\/public\/ckeditor\/";</script>'));
     same('<script>console.log(1)</script>', frozen('<script>console.log(1)</script>'));

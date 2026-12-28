@@ -65,6 +65,13 @@ final class Pages
         'meta[name=csrf]',
         'input[name=_csrf]',
         'meta[name=msapplication-config]',
+        // a person's page: passing its address on, the menu of who may edit, the link to a family's page
+        // (which an export does not have), and the research tasks among the facts (they have their own page)
+        '#wt-shares-modal',
+        '[data-bs-target="#wt-shares-modal"]',
+        '.wt-page-menu',
+        '.wt-fact-record a[href*="/family/"]',
+        'tr:has(.wt-fact-icon-_TODO)',
         // a task's page: the questions asked when a task is finished or given up
         '#au-done',
         '#au-fail',

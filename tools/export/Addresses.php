@@ -58,7 +58,8 @@ final class Addresses
     /** The same, inside the tree. */
     private const array NOT_THERE_IN_TREE = [
         'message-compose', 'search-quick', 'dokumente', 'source/', 'media/', 'note/', 'family/', 'repository/', 'submitter/', 'location/',
-        'place-list',
+        // from a person's page: the place in webtrees' list of places, the day in its calendar, an anniversary for one's own calendar
+        'place-list', 'calendar', 'anniversary-ics',
     ];
 
     /** The pages that are one file each: their path inside the tree => the file. */

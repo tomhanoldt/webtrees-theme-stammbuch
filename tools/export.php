@@ -54,6 +54,7 @@ use Stammbaum\Export;
 require '/var/www/webtrees/vendor/autoload.php';
 require __DIR__ . '/export/Scope.php';
 require __DIR__ . '/export/Instance.php';
+require __DIR__ . '/export/GedcomPart.php';
 require __DIR__ . '/export/Limit.php';
 require __DIR__ . '/export/Member.php';
 require __DIR__ . '/export/Addresses.php';
@@ -239,10 +240,12 @@ try {
         $pages->page('aufgabe-' . $task->record . '-' . $task->id . '.html', $tree . '/aufgaben/' . rawurlencode($task->record) . '/' . rawurlencode($task->id));
     }
 
-    // What the tree fetches about one person, and the names for the search in the header.
+    // What the tree fetches about one person, and that person's own page: webtrees' page of them, as the theme shows it.
     foreach ($map->people as $person) {
         if (!$person->private) {
             $pages->data('person-' . $person->id . '.js', $tree . '/stammbaum-person/' . rawurlencode($person->id));
+            // (webtrees answers only at the address it gives the page itself, with the name in it)
+            $pages->page('person-' . $person->id . '.html', substr($person->url, strlen(Instance::BASE)));
         }
     }
     $pages->data('namen.js', '/module/_personen_/Names/' . rawurlencode($name));

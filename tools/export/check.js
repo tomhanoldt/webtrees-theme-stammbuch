@@ -31,7 +31,7 @@ const word = id => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`);
 const tree = () => data(read('seiten/stammbaum.html'), 'lupe-data');
 
 // What a later step of the build brings (docs/specs/static-export-plan.md): until then a page may name it.
-const LATER = [/^person-/];
+const LATER = [];
 
 // How large a WebP picture is, from its first bytes (the simple, the lossless and the extended kind).
 const size = file => {
@@ -144,6 +144,20 @@ test('what the tree fetched about a person is a file per person, and the names f
   assert.ok(names.every(n => /^stammbaum\.html\?person=I\d+$/.test(n.url)), 'each opens on the tree');
 });
 
+test('every person has a page of their own: webtrees\' page of them, without tasks and without what edits', () => {
+  const people = tree().people;
+  for (const p of people) assert.ok(there(`seiten/person-${p.id}.html`), p.id);
+  assert.equal(files('seiten').filter(f => /person-/.test(f)).length, people.length);
+  const page = read('seiten/person-I4.html');
+  assert.match(page, /<h1[^>]*>[\s\S]*?Fritz[\s\S]*?Becker/);
+  assert.match(page, /href="person-I5\.html"/, 'a relative leads to their page');
+  assert.doesNotMatch(page, /_TODO|Forschungsaufgabe|Fotoalbum/, 'the tasks have their own page');
+  assert.doesNotMatch(page, /wt-page-menu|wt-shares-modal|edit-fact|add-fact|Diese Familie ansehen/);
+  assert.match(page, /<img[^>]* src="\.\.\/bilder\/M1-[0-9a-f]{8}[^"]*\.webp"/, 'their picture is the reduced one');
+  // "Details ansehen" on the tree leads here
+  assert.equal(given('daten/person-I4.js').value.person.url, 'person-I4.html');
+});
+
 test('nothing names the instance any more', () => {
   for (const file of texts()) {
     const text = read(file);
@@ -215,7 +229,7 @@ test('nothing about accounts: no menu of one, no contact, a task that is taken d
   assert.equal(tasks.me, '');
   for (const file of made()) {
     const text = read(file);
-    for (const said of ['Demo Verwalter', 'demo@example.org', '"demo"', 'wt-user-menu', 'my-account', 'logout']) {
+    for (const said of ['Demo Verwalter', 'demo@example.org', '"demo"', '_WT_USER', ': demo', 'wt-user-menu', 'my-account', 'logout']) {
       assert.ok(!text.includes(said), `${file} says ${said}`);
     }
   }

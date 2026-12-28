@@ -185,7 +185,8 @@ check('what an export does not have is gone', function (): void {
         BASE . '/public/ckeditor-4.15.1-custom/', BASE . '/public/ckeditor-4.15.1-custom/ckeditor.js',
         TREE . '/message-compose?to=someone&url=http%3A%2F%2Fexport.invalid%2Ftree%2Ffamilie', TREE . '/search-quick', TREE . '/dokumente',
         TREE . '/source/S2/Civil-register', TREE . '/media/M4/A-picture', TREE . '/note/N1/A-note', TREE . '/family/F1/A-family',
-        TREE . '/repository/R1/An-archive', TREE . '/place-list?place_id=3',
+        TREE . '/repository/R1/An-archive', TREE . '/place-list?place_id=3', TREE . '/place-list/27565',
+        TREE . '/calendar/day?cal=%40%23DGREGORIAN%40&year=1984&month=DEC&day=19', TREE . '/calendar/year?year=1984', TREE . '/anniversary-ics/I4/0357b5fcf753',
     ] as $address) {
         same(null, $a->path($address));
     }

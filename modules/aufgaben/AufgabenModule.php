@@ -414,7 +414,8 @@ class AufgabenModule extends AbstractModule implements ModuleCustomInterface, Mo
 
     public function hasTabContent(Individual $individual): bool
     {
-        return Auth::isMember($individual->tree());
+        // (a static export keeps the tasks on their own page: a person's page there is about the person)
+        return Auth::isMember($individual->tree()) && !Export::on();
     }
 
     public function isGrayedOut(Individual $individual): bool
