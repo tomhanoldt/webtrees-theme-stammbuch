@@ -288,6 +288,55 @@ test('lineOfMine: ancestors, siblings of ancestors and descendants, along FAMC o
   assert.equal(T.linesOfMine(m, '').size, 0);
 });
 
+test('since: the day a task came to stand as it does, as far as it is known', () => {
+  // the day of the last action, where the task notes it
+  assert.equal(T.since(task('a', { user: 'erika', updated: '19. Dezember 2026' })), '19. Dezember 2026');
+  assert.equal(T.since(task('a', { user: 'erika', sent: '1. Dezember 2026', updated: '3. Dezember 2026' })), '3. Dezember 2026');
+  // a task from before that was noted: what its state itself says
+  assert.equal(T.since(task('a', { user: 'erika', sent: '1. Dezember 2026' })), '1. Dezember 2026');
+  assert.equal(T.since(task('a', { stat: 'completed', data: 'ok', cdate: '5. Dezember 2026', sent: '1. Dezember 2026' })), '5. Dezember 2026');
+  assert.equal(T.since(task('a', { user: 'erika' })), '', 'taken over on an unknown day');
+  assert.equal(T.since(task('a')), '');
+});
+
+test('own: what a member has taken over and not finished, by where it stands: still to do, or sent and waiting', () => {
+  const tasks = [
+    task('a', { user: 'erika', priority: 6 }),
+    task('b', { user: 'erika', priority: 1 }),
+    task('c', { user: 'erika', sent: '1 DEC 2026', priority: 5 }),
+    task('d', { user: 'erika', sent: '3 DEC 2026', priority: 2 }),
+    task('e', { user: 'erika', stat: 'completed', data: 'ok' }),
+    task('f', { user: 'erika', stat: 'completed', fail: 'no' }),
+    task('g', { user: 'hans' }),
+    task('h', { user: 'hans', sent: '1 DEC 2026' }),
+    task('i'),
+  ];
+  const own = T.own(tasks, 'erika');
+  assert.deepEqual(Object.keys(own), ['todo', 'waiting']);
+  assert.deepEqual(own.todo.map(t => t.id), ['b', 'a'], 'the most important first');
+  assert.deepEqual(own.waiting.map(t => t.id), ['d', 'c']);
+  // someone who is not signed in, or a static export (where nobody is), has none
+  assert.deepEqual(T.own(tasks, ''), { todo: [], waiting: [] });
+  assert.deepEqual(T.own(tasks, 'nobody'), { todo: [], waiting: [] });
+});
+
+test('personal without what is taken: what is meant for me, filled up to three with free tasks', () => {
+  const m = bigFamily();
+  const tasks = [
+    task('t1', { people: ['XX'], user: 'erika' }),
+    task('t2', { people: ['XX'], user: 'erika', sent: '1 DEC 2026' }),
+    task('t3', { people: ['XX'], user: 'erika' }),
+    task('f1', { people: ['XX'], for: ['ME'], priority: 5 }),
+    task('l1', { people: ['UV'], priority: 6 }),
+    task('l2', { people: ['ON'], priority: 1 }),
+    task('x1', { people: ['NE'] }),
+  ];
+  const mine = T.personal(tasks, { model: m, me: 'ME', user: 'erika', taken: false });
+  assert.deepEqual(mine.map(s => [s.task.id, s.reason]), [['f1', 'for'], ['l2', 'line'], ['x1', 'free']], 'three taken ones do not use up the three places');
+  // with them, as everywhere else: all of mine, and then nothing is added
+  assert.deepEqual(T.personal(tasks, { model: m, me: 'ME', user: 'erika' }).map(s => s.task.id), ['t1', 't2', 't3', 'f1']);
+});
+
 test('personal: what I took over and what is meant for me; fewer than three are filled up with free tasks, the most important first', () => {
   const m = bigFamily();
   const tasks = [

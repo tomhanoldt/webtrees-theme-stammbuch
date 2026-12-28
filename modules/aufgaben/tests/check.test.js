@@ -77,6 +77,15 @@ test('warnings: allowed, but worth a look', () => {
   assert.deepEqual(w(`1 _TODO ${'x'.repeat(130)}\n2 _CAT photo\n2 NOTE Warum: x`), ['the title is long (130 characters); one sentence is enough']);
 });
 
+test('a letter that is one long block is worth a look: it is read in a mail program as it is written', () => {
+  const w = text => C.check(one(`1 _TODO Titel\n2 _CAT archive\n2 NOTE Warum: x\n3 CONT An: Archiv\n3 CONT Text: ${text}`)).filter(p => p.level === 'warning').map(p => p.message);
+  const long = 'Sehr geehrte Damen und Herren, ' + 'ich suche einen Eintrag und bitte um einen Scan. '.repeat(9);
+  assert.deepEqual(w(long), [`the first way: the letter is one block of ${long.trim().length} characters; set it out in paragraphs (an empty line between them), with a list ("- ") where several things are named`]);
+  // set out in paragraphs, or short: fine
+  assert.deepEqual(w(long.replace('Herren, ', 'Herren,\n3 CONT\n3 CONT ')), []);
+  assert.deepEqual(w('Guten Tag, bitte um eine Kopie.'), []);
+});
+
 test('every problem names record, line and level', () => {
   const [p] = C.check(one('1 _TODO Titel\n2 _CAT archiv\n2 NOTE Warum: x'));
   assert.deepEqual({ record: p.record, line: p.line, level: p.level }, { record: 'I9', line: 3, level: 'error' });
@@ -92,5 +101,5 @@ test('_FOR: the people a task is meant for, each one an existing person', () => 
 });
 
 test('tasks the family has worked on stay fine', () => {
-  assert.deepEqual(problems('1 _TODO Titel\n2 _CAT photo\n2 NOTE Warum: x\n2 _WT_USER erika\n2 STAT completed\n2 _SENT 1 DEC 2026\n2 _CDATE 21 DEC 2026\n2 DATA Gefunden.\n3 CONT Mehr.\n2 _WAY 1\n2 _FAIL\n2 OBJE @M1@\n2 _COST 10 EUR'), []);
+  assert.deepEqual(problems('1 _TODO Titel\n2 _CAT photo\n2 NOTE Warum: x\n2 _WT_USER erika\n2 STAT completed\n2 _SENT 1 DEC 2026\n2 _UPDT 21 DEC 2026\n2 _CDATE 21 DEC 2026\n2 DATA Gefunden.\n3 CONT Mehr.\n2 _WAY 1\n2 _FAIL\n2 OBJE @M1@\n2 _COST 10 EUR'), []);
 });

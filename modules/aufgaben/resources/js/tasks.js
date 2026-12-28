@@ -122,6 +122,15 @@
     return t.user ? 'taken' : 'free';
   }
 
+  // The day a task came to stand as it does, as the page writes a day: the day of the last
+  // action where the task notes it (_UPDT), else what its state says of itself (finished on,
+  // sent on). '' when it is not known: a task taken over before the day was noted.
+  function since(t) {
+    if (t.updated) return t.updated;
+    const s = status(t);
+    return (s === 'done' || s === 'failed' ? t.cdate : s === 'waiting' ? t.sent : '') || '';
+  }
+
   // GEDCOM-L _PRTY: 0 = high … 8 = low, in three steps
   function importance(t) {
     if (t.priority == null || t.priority === '') return 'medium';
@@ -257,17 +266,37 @@
   }
 
   /**
+   * What a member has taken over and not finished, by where it stands: `todo` (theirs to do),
+   * `waiting` (sent, waiting for an answer); each the most important first. `user`: their login
+   * name; without one (nobody signed in, a static export) there is nothing.
+   */
+  function own(tasks, user) {
+    const mine = { todo: [], waiting: [] };
+    for (const t of user ? tasks : []) {
+      if (t.user !== user) continue;
+      const s = status(t);
+      if (s === 'taken') mine.todo.push(t);
+      else if (s === 'waiting') mine.waiting.push(t);
+    }
+    mine.todo.sort(byUrgency);
+    mine.waiting.sort(byUrgency);
+    return mine;
+  }
+
+  /**
    * The few tasks put before the signed-in member, open ones only: what they took over, then
    * what is meant for them, all of it. When these are fewer than `fill`, free tasks fill up to
    * that number: the most important first, of equal importance those about their own lines.
-   * {task, reason: 'taken' | 'for' | 'line' | 'free', person}.
+   * {task, reason: 'taken' | 'for' | 'line' | 'free', person}. With `taken: false` what they
+   * took over is left out, for a page that shows it by itself (own()): then the suggestions are
+   * what is meant for them, filled up.
    */
-  function personal(tasks, { model, me, user }, fill = 3) {
+  function personal(tasks, { model, me, user, taken = true }, fill = 3) {
     const who = { lines: linesOfMine(model, me), me, user };
     const open = tasks.filter(t => !['done', 'failed'].includes(status(t)))
       .map(t => ({ task: t, ...(concern(t, who) || { reason: (t.for || []).length ? 'others' : 'free' }) }));
     const order = (a, b) => byUrgency(a.task, b.task);
-    const fixed = ['taken', 'for'].flatMap(reason => open.filter(s => s.reason === reason).sort(order));
+    const fixed = [...(taken ? ['taken'] : []), 'for'].flatMap(reason => open.filter(s => s.reason === reason).sort(order));
     const own = s => (s.reason === 'line' ? 0 : 1);
     const free = open.filter(s => ['line', 'free'].includes(s.reason) && status(s.task) === 'free')
       .sort((a, b) => rank(a.task) - rank(b.task) || own(a) - own(b) || order(a, b));
@@ -296,5 +325,5 @@
     return true;
   }
 
-  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, taskMail, letter, plainLetter, status, importance, groups, byKind, outcome, tally, lines, lineOf, matches, concern, linesOfMine, personal };
+  return { KINDS, kindOf, sections, refs, emailOf, addressLines, mailto, taskMail, letter, plainLetter, status, since, importance, groups, own, byKind, outcome, tally, lines, lineOf, matches, concern, linesOfMine, personal };
 });

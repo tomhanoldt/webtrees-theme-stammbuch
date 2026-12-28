@@ -376,8 +376,11 @@ its own copy that adds the section). `resources/views/at.phtml` draws all three.
 
 ## Aufgaben (`modules/aufgaben/`)
 
-The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). The page shows no task twice: above, "Für dich", the few tasks put before the member as cards
-(`personal()`); below, every other task under what there is to do (`byKind()`: ask the family,
+The family's research tasks (format and workflow: docs/operations.md, "Aufgaben"). The page shows no task twice: first "Meine Aufgaben", what the member has taken over and not
+finished (`own()`), each row with where it stands (taken over, or sent and waiting for an answer)
+and since when (`since()`: the day of the last action, which every action notes in the task as
+`_UPDT`), narrowed to one of the two with a chip; then "Für dich", the few tasks put before the
+member as cards (`personal()` without what they took over); below, every other task under what there is to do (`byKind()`: ask the family,
 write to an archive, ...), one state at a time (free, with others, waiting, finished: chips from
 `groups()`), narrowed by importance, the user's four grandparent lines (`lines()`/`lineOf()`)
 and search while typing. Only the cards carry a filled button; a row's action is quiet; a task view with the

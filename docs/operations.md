@@ -514,6 +514,9 @@ written by the family (through the module):
 2 DATA <result>                  what came of it (GEDCOM-L "the solution"); multi-line with CONT
 2 _FAIL <reason>                 not possible, why; with STAT completed
 2 _WAY <n>                       done by alternative n (missing: the first way)
+2 _UPDT <date>                   the day of the last action on the task, whichever it was (taken over,
+                                 sent, done, not possible, released, opened again): the pages say
+                                 since when a task stands as it does
 2 OBJE @…@                       the answer's files the member uploaded (new media objects,
                                  pending; the files lie in data/media/aufgaben/)
 ```
@@ -601,13 +604,15 @@ and exits with 1 on errors. `make tree-import` runs it first and stops on errors
 is copied. Errors: no title, `_CAT` missing or not one of the six kinds, `_PRTY` not 0–8, `STAT`
 not `open`/`completed`, no `NOTE` or a `NOTE @N@` that does not exist, a letter (`Text:`) without an
 address (`An:`), an `Alternativ:` without a name, a `_FOR` that is not `@I…@` or names no person in the file. Warnings: no `Warum:`, a `DATE` that is no GEDCOM
-date, a title over 120 characters, an unknown tag (`_RESULT`: the result belongs in `DATA`).
+date, a title over 120 characters, an unknown tag (`_RESULT`: the result belongs in `DATA`), a letter
+of more than 400 characters without an empty line (a letter is plain text and is read as written:
+paragraphs, and a list with "- " where several things are named).
 The check: `modules/aufgaben/tools/check.js` (tested).
 
 ### Back into the research repo
 
 The family's task changes arrive with `make pending` like every suggestion. They are actions, not
-claims: status, user and dates (`_WT_USER STAT _SENT _CDATE _FAIL _WAY`) are taken over as they
+claims: status, user and dates (`_WT_USER STAT _SENT _CDATE _FAIL _WAY _UPDT`) are taken over as they
 are. The result (`DATA`) and uploaded answers are statements and get checked like any other
 (source "Mündliche Auskunft …" or the uploaded document itself). Uploaded files are in
 `data/media/aufgaben/` (named by date and random letters, no family data); `tree-import` keeps

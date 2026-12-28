@@ -63,6 +63,7 @@
     const status = R.status(task);
     const parts = [h('p', { class: 'au-state-line' }, h('strong', {}, V.statusLabel(task)),
       task.sent && status === 'waiting' ? h('span', {}, ` · ${t('sent on %s', task.sent)}`) : null,
+      status === 'taken' && R.since(task) ? h('span', {}, ` · ${t('since %s', R.since(task))}`) : null,
       task.cdate && (status === 'done' || status === 'failed') ? h('span', {}, ` · ${task.cdate}`) : null)];
     if (task.pending) parts.push(h('p', { class: 'au-state-note' }, t('This change is being checked. Everyone already sees it.')));
     if (status === 'done' && task.data) {
@@ -153,6 +154,15 @@
           f.video ? h('a', { href: f.full, 'data-video': f.video, 'data-video-title': f.title }, f.title) : h('a', { href: f.full, download: '' }, f.title))))) : null,
     ].filter(Boolean));
   }
+
+  // What is copied from this page is copied as plain text. A letter stands on a tinted ground
+  // here, and a mail program that is handed the page's formatting keeps that ground.
+  $('au').addEventListener('copy', e => {
+    const text = String(getSelection());
+    if (!text || !e.clipboardData) return;
+    e.clipboardData.setData('text/plain', text);
+    e.preventDefault();
+  });
 
   /* ---------- the dialogs: done and not possible ---------- */
 

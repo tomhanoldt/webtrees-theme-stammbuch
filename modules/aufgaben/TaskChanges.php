@@ -29,26 +29,28 @@ use function strtoupper;
  *
  * Tags (docs/operations.md, "Aufgaben"): webtrees' _WT_USER; GEDCOM-L's
  * STAT (open | completed), _CDATE (completed on) and DATA (the result); our
- * own _SENT (sent on), _FAIL (not possible, why) and _WAY (which alternative).
+ * own _SENT (sent on), _FAIL (not possible, why), _WAY (which alternative) and
+ * _UPDT (the day of the last action, whichever it was: so a task says since
+ * when it stands as it does, also one that was only taken over).
  * Whoever acts has the task afterwards (_WT_USER).
  */
 final class TaskChanges
 {
     private const array FINISHED = ['_CDATE', 'DATA', '_FAIL', '_WAY'];
 
-    public static function take(string $task, string $user): string
+    public static function take(string $task, string $user, string $date): string
     {
-        return self::write(self::blocks($task), ['_WT_USER' => self::user($user), 'STAT' => 'open']);
+        return self::stamp(self::write(self::blocks($task), ['_WT_USER' => self::user($user), 'STAT' => 'open']), $date);
     }
 
-    public static function release(string $task): string
+    public static function release(string $task, string $date): string
     {
-        return self::write(self::without(self::blocks($task), ['_WT_USER', '_SENT']), ['STAT' => 'open']);
+        return self::stamp(self::write(self::without(self::blocks($task), ['_WT_USER', '_SENT']), ['STAT' => 'open']), $date);
     }
 
     public static function sent(string $task, string $user, string $date): string
     {
-        return self::write(self::blocks($task), ['_WT_USER' => self::user($user), 'STAT' => 'open', '_SENT' => $date]);
+        return self::stamp(self::write(self::blocks($task), ['_WT_USER' => self::user($user), 'STAT' => 'open', '_SENT' => $date]), $date);
     }
 
     /**
@@ -63,19 +65,29 @@ final class TaskChanges
             $blocks[] = '2 _WAY ' . $way;
         }
 
-        return self::withMedia($blocks, $media);
+        return self::stamp(self::withMedia($blocks, $media), $date);
     }
 
     public static function fail(string $task, string $user, string $reason, string $date): string
     {
         $blocks = self::without(self::blocks($task), ['DATA', '_WAY']);
 
-        return self::write($blocks, ['_WT_USER' => self::user($user), 'STAT' => 'completed', '_CDATE' => $date, '_FAIL' => $reason]);
+        return self::stamp(self::write($blocks, ['_WT_USER' => self::user($user), 'STAT' => 'completed', '_CDATE' => $date, '_FAIL' => $reason]), $date);
     }
 
-    public static function reopen(string $task): string
+    public static function reopen(string $task, string $date): string
     {
-        return self::write(self::without(self::blocks($task), ['_WT_USER', '_SENT', ...self::FINISHED]), ['STAT' => 'open']);
+        return self::stamp(self::write(self::without(self::blocks($task), ['_WT_USER', '_SENT', ...self::FINISHED]), ['STAT' => 'open']), $date);
+    }
+
+    /** The day of this action (as GEDCOM writes a day: 21 DEC 2026), noted in the task. */
+    private static function stamp(string $task, string $date): string
+    {
+        if (preg_match('/^\d{1,2} [A-Z]{3} \d{4}$/', $date) !== 1) {
+            throw new InvalidArgumentException('Not a day');
+        }
+
+        return self::write($task, ['_UPDT' => $date]);
     }
 
     public static function gedcomDate(DateTimeInterface $date): string

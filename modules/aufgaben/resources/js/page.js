@@ -1,9 +1,11 @@
 /*
- * Aufgaben, the page. Above: the few tasks put before the member ("for you":
- * what they took over, what is meant for them, filled up to three with the
- * most important free ones), as cards. Below: every other task, once, under
- * what there is to do (ask the family, write to an archive, ...), narrowed
- * with one click or while typing. No task stands on the page twice.
+ * Aufgaben, the page. First what the member has taken over and not finished
+ * ("my tasks"), each with where it stands (theirs to do, or sent and waiting
+ * for an answer), narrowed to one of the two with a click. Then the few tasks
+ * put before them ("for you": what is meant for them, filled up to three with
+ * the most important free ones), as cards. Below: every other task, once,
+ * under what there is to do (ask the family, write to an archive, ...),
+ * narrowed with one click or while typing. No task stands on the page twice.
  */
 (function () {
   'use strict';
@@ -15,8 +17,9 @@
   const lines = R.lines(V.model, RAW.myself);
   const ctx = { model: V.model, lines, names: V.names };
   // which of the other tasks are shown: by what has become of them, and narrowed further
-  const STATES = [['free', t('Free')], ['mine', t('Mine')], ['others', t('Taken by others')], ['waiting', t('Waiting for an answer')], ['finished', t('Finished')]];
-  const state = { status: 'free', lines: new Set(), important: false, text: '' };
+  const STATES = [['free', t('Free')], ['others', t('Taken by others')], ['waiting', t('Waiting for an answer')], ['finished', t('Finished')]];
+  // `own`: which of the member's own tasks are shown (all of them, or those that stand one way)
+  const state = { status: 'free', lines: new Set(), important: false, text: '', own: 'all' };
   // the address may ask for one of them (#finished, from "3 done")
   if (STATES.some(([key]) => key === location.hash.slice(1))) state.status = location.hash.slice(1);
 
@@ -51,6 +54,27 @@
         : h('a', { class: 'au-btn au-btn-small au-btn-quiet', href: V.taskUrl(task) }, s.reason === 'taken' ? t('Carry on') : t('Open the task')));
   }
 
+  // "My tasks": what the member has taken over, with where each stands, and a way to see one kind only
+  function drawOwn(own) {
+    const all = [...own.todo, ...own.waiting];
+    $('au-mine').hidden = !all.length;
+    if (!all.length) { $('au-mine').replaceChildren(); return; }
+    if (!(own[state.own] || []).length) state.own = 'all';
+    const choose = key => () => { state.own = key; update(); };
+    const shown = state.own === 'all' ? all : own[state.own];
+    $('au-mine').replaceChildren(
+      h('h3', { class: 'au-part' }, t('My tasks')),
+      // (with one kind only there is nothing to choose between)
+      own.todo.length && own.waiting.length ? h('div', { class: 'au-chips au-own-states', role: 'group', 'aria-label': t('Where my tasks stand') },
+        chip(t('All of them'), state.own === 'all', choose('all'), all.length),
+        chip(t('Taken over'), state.own === 'todo', choose('todo'), own.todo.length),
+        chip(t('Waiting for an answer'), state.own === 'waiting', choose('waiting'), own.waiting.length)) : null,
+      h('ol', { class: 'au-list' }, ...shown.map(task => V.row(task, {
+        own: true,
+        action: h('a', { class: 'au-btn au-btn-small au-btn-quiet', href: V.taskUrl(task) }, R.status(task) === 'waiting' ? t('Open the task') : t('Carry on')),
+      }))));
+  }
+
   function drawForYou(mine) {
     $('au-foryou').hidden = !mine.length;
     $('au-foryou').replaceChildren(...(!mine.length ? [] : [
@@ -61,10 +85,12 @@
   }
 
   function update() {
-    const mine = V.suggestions();
+    const own = R.own(RAW.tasks, RAW.me);
+    drawOwn(own);
+    const mine = V.suggestions({ taken: false });
     drawForYou(mine);
     // everything else, once
-    const above = new Set(mine.map(s => s.task));
+    const above = new Set([...own.todo, ...own.waiting, ...mine.map(s => s.task)]);
     const rest = RAW.tasks.filter(task => !above.has(task));
     const fits = rest.filter(task => R.matches(task, state, ctx));
     const groups = R.groups(fits, RAW.me);
@@ -77,7 +103,7 @@
     ].filter(Boolean)));
 
     $('au-rest').hidden = !rest.length;
-    $('au-rest-title').textContent = mine.length ? t('More tasks') : t('All tasks');
+    $('au-rest-title').textContent = above.size ? t('More tasks') : t('All tasks');
     // what there is to choose: the states that have tasks (free always), the important ones, the lines
     const states = STATES.filter(([key]) => key === 'free' || groups[key].length);
     if (!states.some(([key]) => key === state.status)) state.status = 'free';
@@ -130,4 +156,6 @@
   if (tabs.length > 1 && location.hash.startsWith('#dokumente')) selectTab(tabs[1], false);
   update();
   if (state.status !== 'free') $('au-rest').scrollIntoView({ block: 'start' });
+  // ("My tasks" in the account menu leads here)
+  else if (location.hash === '#mine' && !$('au-mine').hidden) $('au-mine').scrollIntoView({ block: 'start' });
 })();

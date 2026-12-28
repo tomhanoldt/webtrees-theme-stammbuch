@@ -149,6 +149,12 @@
 .au-badge-why { color: var(--au-text); background: var(--au-surface-2); font-weight: 500; }
 .au-why { margin: 8px 0 0; font-weight: 600; color: var(--au-accent); }
 .au-why:empty { display: none; }
+/* among one's own tasks, where a task stands: one's own to do (filled), or sent and waiting (outlined) */
+.au-badge-taken { color: var(--au-on-accent); background: var(--au-accent); }
+.au-badge-waiting { color: var(--au-accent); background: transparent; box-shadow: inset 0 0 0 1px var(--au-accent); }
+.au-own-states { margin-bottom: 12px; }
+#au-mine > .au-part { margin-top: 0; }
+#au-mine:not([hidden]) + #au-foryou > .au-part { margin-top: 28px; }
 .au-badge-pending { color: var(--au-muted); background: transparent; border: 1px dashed var(--au-line); font-weight: 500; }
 .au-empty { margin: 8px 4px; color: var(--au-muted); }
 @media (max-width: 575.98px) {

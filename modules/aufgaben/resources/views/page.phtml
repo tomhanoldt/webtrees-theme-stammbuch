@@ -50,6 +50,8 @@ use Stammbaum\Export;
         : I18N::translate('The research needs help it cannot get online: a letter to an archive, a photo of a grave, a question to the family. Every task is written out; take one over and report back.')) ?></p>
 
     <p class="visually-hidden" role="status" aria-live="polite" id="au-status"></p>
+    <?php /* what the member has taken over, with where each stands (page.js) */ ?>
+    <div id="au-mine" hidden></div>
     <?php /* the few tasks put before the member, as cards (page.js) */ ?>
     <div id="au-foryou" hidden></div>
 
