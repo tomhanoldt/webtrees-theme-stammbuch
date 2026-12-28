@@ -701,6 +701,7 @@ make export PERSON=I12 OUT=/abs/folder ZIP=1              # and /abs/folder.zip,
 make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1   # the zip locked; its password in /abs/folder-passwort.txt
 make export PERSON=I12 OUT=/abs/folder CONTACT=name@example.org   # whom its readers write to
 make export PERSON=I12 OUT=/abs/folder LANGUAGE=es TITLE="Familia Ejemplo"   # read in Spanish, under a title in that language
+make export PERSON=I12 OUT=/abs/folder SCOPE=kin         # one branch: only the person's relatives
 make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the widths of the pictures (these are the ones without saying)
 ```
 
@@ -715,6 +716,18 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
   record. Where a text someone wrote (a story, a note, what a task says) names such a person by
   their record (`@I12@`), their name stands there as words, without a link. The command says how
   many people are in and how many are left out.
+- **One branch (`SCOPE=kin`).** A family is several families joined by marriages, and "everyone
+  `PERSON` can reach" follows every marriage into the next family: in a large tree that is nearly
+  everybody. `SCOPE=kin` gives the export of one branch instead: the person's relatives by blood
+  (their ancestors and everyone who descends from one of those: brothers and sisters, uncles and
+  aunts, cousins, their own children) and the partner of each of them. A partner's own parents,
+  brothers and sisters are that partner's relatives and are not in it; a descent the research has
+  disproven (`2 STAT disproven` under the `FAMC`) makes nobody a relative. Two things follow.
+  A story is in an export only if everyone at its centre and beside it (`rolle: haupt`, `neben`)
+  is: a story that gathers people of several lines is missing from the export of each single
+  line, which is why a story stands on one line (the research's rule "one strand per story").
+  And someone outside who is named in a text is still named, as words: the export of a branch
+  hides the records of the other branches, not every mention of their people.
 - **What it leaves alone.** The database: nothing is written, no account is made. Where somebody
   else is writing at that moment (an import, a reader), the export waits and goes on. Where an
   import replaces the tree or the stories while it runs, its pages would not show one state: it

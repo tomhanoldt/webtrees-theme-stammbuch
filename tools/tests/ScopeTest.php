@@ -92,5 +92,42 @@ check('who is left out: every person and family of the tree that is not in the g
     same(['A', 'B', 'C', 'D', 'E', 'F', 'F1', 'F10', 'F2', 'F3', 'F4', 'G', 'H', 'I', 'J', 'K'], Scope::outside('Z', $links, $people, $families));
 });
 
+// The same people, with who is a child and who a partner in each family (a person's own record says it).
+$children = [['C', 'F1'], ['E', 'F2'], ['D', 'F3'], ['H', 'F3'], ['J', 'F4'], ['Z', 'F9']];
+$partners = [['A', 'F1'], ['B', 'F1'], ['C', 'F2'], ['D', 'F2'], ['F', 'F3'], ['G', 'F3'], ['B', 'F4'], ['I', 'F4'], ['X', 'F9'], ['Y', 'F9']];
+
+check('a person\'s relatives: their ancestors, everyone who descends from those, and the partners of all of them', function () use ($children, $partners): void {
+    // Cleo: her parents Anna and Bert, her child Emil, her half-brother Jost; by marriage her partner Dora
+    // and Bert's second wife Ilse. Dora's parents and brother are Dora's relatives, not Cleo's.
+    same(['blood' => ['A', 'B', 'C', 'E', 'J'], 'partners' => ['D', 'I']], Scope::kin('C', $children, $partners));
+    // Hans, Dora's brother: his parents, his sister, his nephew Emil; by marriage Cleo. Not Cleo's parents.
+    same(['blood' => ['D', 'E', 'F', 'G', 'H'], 'partners' => ['C']], Scope::kin('H', $children, $partners));
+    // Emil descends from both sides: everyone of the two families is his relative, and Ilse by marriage
+    same(['blood' => ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J'], 'partners' => ['I']], Scope::kin('E', $children, $partners));
+    // Ilse: her child, and Bert by marriage; nobody of Bert's first family
+    same(['blood' => ['I', 'J'], 'partners' => ['B']], Scope::kin('I', $children, $partners));
+    // someone in no family has themselves
+    same(['blood' => ['K'], 'partners' => []], Scope::kin('K', $children, $partners));
+});
+
+check('the families of a person\'s relatives are those a relative by blood belongs to: not the one a partner was born in', function () use ($children, $partners, $links): void {
+    $kin = Scope::kin('C', $children, $partners);
+    same(['F1', 'F2', 'F4'], Scope::families($kin['blood'], $links));
+    $people   = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'X', 'Y', 'Z'];
+    $families = ['F1', 'F2', 'F3', 'F4', 'F9'];
+    same(['F', 'F3', 'F9', 'G', 'H', 'K', 'X', 'Y', 'Z'], Scope::left([...$kin['blood'], ...$kin['partners']], Scope::families($kin['blood'], $links), $people, $families));
+});
+
+check('who is a child and who a partner where, read from the records; a descent that is disproven is none', function (): void {
+    same(
+        ['children' => [['C', 'F7'], ['E', 'F2']], 'partners' => [['C', 'F2'], ['D', 'F2']]],
+        Scope::linksOf([
+            'C' => "0 @C@ INDI\n1 NAME Cleo /Muster/\n1 FAMC @F1@\n2 PEDI birth\n2 STAT disproven\n1 FAMC @F7@\n2 STAT proven\n1 FAMS @F2@",
+            'D' => "0 @D@ INDI\r\n1 FAMS @F2@\r\n1 NOTE 1 FAMC @F99@ in a text is no link",
+            'E' => "0 @E@ INDI\n1 FAMC @F2@\n2 STAT challenged",
+        ])
+    );
+});
+
 echo "\n$tests tests, $failed failed\n";
 exit($failed > 0 ? 1 : 0);

@@ -225,7 +225,7 @@ EXPORT_TO       = $(OUT)-$(EXPORT_DATE)-$(EXPORT_VERSION)
 # The stream is unpacked beside that folder first (….part) and moved into place when it is whole, so
 # a run that fails leaves no half export where one is looked for.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [LANGUAGE=es] [TITLE="…"] [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [LANGUAGE=es] [TITLE="…"] [CONTACT=name@example.org] [SCOPE=kin] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
 	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [CONTACT=<an e-mail address>] [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
@@ -244,7 +244,7 @@ export: ## The app for one person as a folder that opens without a server: make 
 			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
 			$(if $(ZIP),"--zip=$(notdir $(EXPORT_TO))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
 			$(if $(filter command line,$(origin LANGUAGE)),"--language=$(LANGUAGE)") $(if $(TITLE),"--title=$(TITLE)") \
-			--made=$(EXPORT_DATE) "--version=$(EXPORT_VERSION)" \
+			$(if $(SCOPE),"--scope=$(SCOPE)") --made=$(EXPORT_DATE) "--version=$(EXPORT_VERSION)" \
 		| tar -x -C "$(EXPORT_TO).part" \
 		|| { find "$(EXPORT_TO).part" -depth -delete; exit 1; }
 	@{ [ ! -d "$(EXPORT_TO)" ] || rmdir "$(EXPORT_TO)"; } && mv "$(EXPORT_TO).part/folder" "$(EXPORT_TO)"

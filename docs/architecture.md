@@ -437,7 +437,10 @@ is what the instance answers, made by the same handlers and views, changed in fo
   they may open and their role in it are put where webtrees looks them up. That relies on how
   webtrees works inside, so the tool runs only with a version it was tried with.
 - **Who is outside is not there.** `Scope.php` works out from who belongs to which family whom the
-  person can reach, and so who is left out. `Stammbaum\Export` (in the module) holds that for the
+  person can reach, and so who is left out; for one branch (`SCOPE=kin`) it takes the person's
+  relatives instead (`kin()`: ancestors, everyone who descends from them, the partner of each;
+  `linksOf()` reads who is a child and who a partner from the records, without a disproven
+  descent), and the families a relative by blood belongs to. `Stammbaum\Export` (in the module) holds that for the
   process: `GraphExtractor` drops those rows before it makes anything of them, and the modules ask
   it where they name records themselves. For webtrees' own code the places it gets records from
   are replaced (`Limit.php`): someone outside is not found, and a record of the export is handed

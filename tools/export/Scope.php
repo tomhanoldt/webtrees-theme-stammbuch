@@ -10,11 +10,15 @@ use function array_keys;
 use function array_map;
 use function array_pop;
 use function preg_match;
+use function preg_match_all;
 use function preg_replace;
 use function str_replace;
 use function trim;
 use function array_values;
 use function sort;
+use function strval;
+
+use const PREG_SET_ORDER;
 
 /**
  * Who is in an export for one person: everyone who can be reached from them over family links,
@@ -108,10 +112,121 @@ final class Scope
      */
     public static function outside(string $from, array $links, array $people, array $families): array
     {
-        $in      = self::reachable($from, $links);
-        $outside = [...array_diff($people, $in), ...array_diff($families, self::families($in, $links))];
+        $in = self::reachable($from, $links);
+
+        return self::left($in, self::families($in, $links), $people, $families);
+    }
+
+    /**
+     * Who an export leaves out when these people and these families are in it.
+     *
+     * @param list<string> $in         the people of the export
+     * @param list<string> $familiesIn its families
+     * @param list<string> $people     everyone in the tree
+     * @param list<string> $families   every family in the tree
+     *
+     * @return list<string> the ids of the people and families left out, in order
+     */
+    public static function left(array $in, array $familiesIn, array $people, array $families): array
+    {
+        $outside = [...array_diff($people, $in), ...array_diff($families, $familiesIn)];
         sort($outside);
 
         return array_values($outside);
+    }
+
+    /**
+     * A person's relatives, for an export of one branch of a family: by blood their ancestors and
+     * everyone who descends from one of those (brothers and sisters, uncles and aunts, cousins,
+     * their own children), and by marriage the partner of each of them. A partner's own parents,
+     * brothers and sisters are that partner's relatives and are not in it.
+     *
+     * @param list<array{0:string,1:string}> $children who is a child in which family: [person, family]
+     * @param list<array{0:string,1:string}> $partners who is a partner in which family: [person, family]
+     *
+     * @return array{blood: list<string>, partners: list<string>} each in the order of the ids
+     */
+    public static function kin(string $from, array $children, array $partners): array
+    {
+        $bornIn = $parentsOf = $marriedIn = $childrenOf = [];
+        foreach ($children as [$person, $family]) {
+            $bornIn[$person][$family]     = true;
+            $childrenOf[$family][$person] = true;
+        }
+        foreach ($partners as [$person, $family]) {
+            $marriedIn[$person][$family] = true;
+            $parentsOf[$family][$person] = true;
+        }
+        // up: the ancestors
+        $ancestors = [$from => true];
+        $open      = [$from];
+        while ($open !== []) {
+            foreach (array_keys($bornIn[array_pop($open)] ?? []) as $family) {
+                foreach (array_keys($parentsOf[$family] ?? []) as $parent) {
+                    $parent = (string) $parent;
+                    if (!isset($ancestors[$parent])) {
+                        $ancestors[$parent] = true;
+                        $open[]             = $parent;
+                    }
+                }
+            }
+        }
+        // down from each of them: everyone of their blood
+        $blood = $ancestors;
+        $open  = array_map(strval(...), array_keys($ancestors));
+        while ($open !== []) {
+            foreach (array_keys($marriedIn[array_pop($open)] ?? []) as $family) {
+                foreach (array_keys($childrenOf[$family] ?? []) as $child) {
+                    $child = (string) $child;
+                    if (!isset($blood[$child])) {
+                        $blood[$child] = true;
+                        $open[]        = $child;
+                    }
+                }
+            }
+        }
+        // beside each of them: who they married
+        $beside = [];
+        foreach (array_keys($blood) as $person) {
+            foreach (array_keys($marriedIn[(string) $person] ?? []) as $family) {
+                foreach (array_keys($parentsOf[$family]) as $partner) {
+                    if (!isset($blood[$partner])) {
+                        $beside[(string) $partner] = true;
+                    }
+                }
+            }
+        }
+        $blood  = array_map(strval(...), array_keys($blood));
+        $beside = array_map(strval(...), array_keys($beside));
+        sort($blood);
+        sort($beside);
+
+        return ['blood' => $blood, 'partners' => $beside];
+    }
+
+    /**
+     * Who is a child and who a partner in which family, as the people's own records say it
+     * (`1 FAMC`, `1 FAMS`). A descent the research has disproven (`2 STAT disproven` under the
+     * `FAMC`) is none: it makes nobody a relative.
+     *
+     * @param array<string,string> $records a person's id => their GEDCOM
+     *
+     * @return array{children: list<array{0:string,1:string}>, partners: list<array{0:string,1:string}>}
+     */
+    public static function linksOf(array $records): array
+    {
+        $children = $partners = [];
+        foreach ($records as $id => $gedcom) {
+            preg_match_all('/^1 (FAMC|FAMS) @([^@\r\n]+)@[^\r\n]*((?:\r?\n[2-9] [^\r\n]*)*)/m', (string) $gedcom, $found, PREG_SET_ORDER);
+            foreach ($found as [, $tag, $family, $below]) {
+                if ($tag === 'FAMS') {
+                    $partners[] = [(string) $id, $family];
+                } elseif (preg_match('/^2 STAT disproven\s*$/mi', $below) !== 1) {
+                    $children[] = [(string) $id, $family];
+                }
+            }
+        }
+
+        return ['children' => $children, 'partners' => $partners];
     }
 }
