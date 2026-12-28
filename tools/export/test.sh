@@ -8,6 +8,7 @@
 #   - its pages work when they are opened from the folder, in Chromium, Firefox and WebKit
 #     (browser.test.js; the browsers come in one image, the library that drives them is fetched
 #     once into a volume of its own and kept there);
+#   - read in Spanish, the pages come in Spanish, and a language webtrees does not have is refused;
 #   - the zip holds the same files, opens with the password from its file and not without it;
 #   - the password is nowhere in what the export said.
 set -euo pipefail
@@ -26,6 +27,24 @@ docker run --rm -v "stammbuch-export-test-playwright-$PLAYWRIGHT_VERSION:/pw" -v
   -e NODE_PATH=/pw/node_modules -e PLAYWRIGHT_VERSION="$PLAYWRIGHT_VERSION" "$BROWSER_IMAGE" sh -c '
     [ -d /pw/node_modules/playwright-core ] || (cd /pw && npm install --silent --no-audit --no-fund "playwright-core@$PLAYWRIGHT_VERSION") || exit 1
     node --test --test-concurrency=1 /t/browser.test.js'
+
+# The same family read in Spanish: the app's own words and webtrees' come in that language (what the
+# family wrote stays as it was written), and a language webtrees does not have is refused.
+make --no-print-directory export PERSON=I4 OUT="$OUT-es" LANGUAGE=es > "$LOG.es" 2>&1 || { cat "$LOG.es" >&2; exit 1; }
+spanish() { grep -q -- "$2" "$OUT-es/$1" || { echo "export-test: $1 of the Spanish export lacks: $2" >&2; exit 1; }; }
+spanish index.html '<html lang="es">'
+spanish seiten/index.html '<html[^>]* lang="es"'
+spanish seiten/index.html 'Una exportación estática del árbol genealógico para Fritz Becker, creada el '
+spanish seiten/index.html 'Tareas en las que podrías ayudar'
+spanish seiten/aufgaben.html 'díselo a quien te dio esta exportación'
+spanish seiten/stammbaum.html '"Chains of evidence":"Cadenas de prueba"'
+spanish seiten/person-I4.html 'Hechos y eventos'
+! grep -q 'Stammbaum öffnen\|Weitere Aufgaben\|Tatsachen und Ereignisse' "$OUT-es/seiten/index.html" "$OUT-es/seiten/aufgaben.html" "$OUT-es/seiten/person-I4.html" \
+  || { echo "export-test: the Spanish export still shows German words of the app" >&2; exit 1; }
+! make --no-print-directory export PERSON=I4 OUT="$OUT-xx" LANGUAGE=tlh > "$LOG.xx" 2>&1 && grep -q 'webtrees has no language of that tag' "$LOG.xx" \
+  || { echo "export-test: a language webtrees does not have was not refused" >&2; cat "$LOG.xx" >&2; exit 1; }
+[ ! -e "$OUT-xx" ] || { echo "export-test: a refused export left a folder" >&2; exit 1; }
+echo "export-test: read in Spanish, the pages come in Spanish"
 
 [ -f "$OUT.zip" ] && [ -f "$OUT-passwort.txt" ] || { echo "export-test: the zip or its password file is missing" >&2; exit 1; }
 [ "$(stat -f %Lp "$OUT-passwort.txt" 2>/dev/null || stat -c %a "$OUT-passwort.txt")" = "600" ] || { echo "export-test: the password file can be read by others" >&2; exit 1; }

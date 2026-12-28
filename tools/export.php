@@ -4,12 +4,14 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>]  >  a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>]  >  a tar stream
  *
  * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
  * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
  * that is drawn here and handed over in a file of its own, never said: export/Package.php. --contact: the address a
- * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.)
+ * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.
+ * --language: the language the export is read in, one that webtrees has switched on; without it the language the
+ * instance shows to someone who has chosen none.)
  *
  * The stream holds `folder/` (the export), and with --zip `folder.zip`, with --password `folder-passwort.txt`.
  *
@@ -37,6 +39,7 @@ use Fisharebest\Webtrees\Auth;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\GedcomRecord;
 use Fisharebest\Webtrees\Http\Dispatcher;
+use Fisharebest\Webtrees\I18N;
 use Fisharebest\Webtrees\Media;
 use Fisharebest\Webtrees\MediaFile;
 use Fisharebest\Webtrees\Http\Middleware\BaseUrl;
@@ -110,6 +113,7 @@ $widths = ['width' => 1024, 'width-evidence' => 1600];
 $zip    = null;  // the name of the folder inside the zip, when one is asked for
 $locked = false; // whether the zip gets a password
 $contact = '';   // the address a reader of the export writes to
+$language = '';  // the language the pages are read in; '' for the one the instance shows by itself
 foreach (array_slice($argv, 3) as $option) {
     if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
         $widths[$m[1]] = (int) $m[2];
@@ -119,12 +123,14 @@ foreach (array_slice($argv, 3) as $option) {
         $locked = true;
     } elseif (preg_match('/^--contact=(.+)$/', $option, $m) === 1 && filter_var($m[1], FILTER_VALIDATE_EMAIL) !== false) {
         $contact = $m[1];
+    } elseif (preg_match('/^--language=([a-z]{2,3}(?:-[A-Za-z]{2,8})*)$/', $option, $m) === 1) {
+        $language = $m[1];
     } else {
-        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>)');
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>, --language=<a language of webtrees, as de or es>)');
     }
 }
 if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
-    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>]');
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>]');
 }
 if ($locked && $zip === null) {
     $fail('--password locks the zip: it needs --zip=<name>');
@@ -210,7 +216,7 @@ try {
         ReadConfigIni::class,
         new Instance(),
         BaseUrl::class,
-        new Member($name, $xref),
+        new Member($name, $xref, $language),
         UseLanguage::class,
         UseTheme::class,
         LoadRoutes::class,
@@ -268,6 +274,9 @@ try {
 
     // The pages everyone has.
     $pages->page('index.html', $tree);
+    if ($language !== '' && I18N::languageTag() !== $language) {
+        throw new RuntimeException('the pages come in "' . I18N::languageTag() . '", not in "' . $language . '": webtrees has no language of that tag switched on (Control panel, Languages)');
+    }
     $map     = Pages::carried($pages->page('stammbaum.html', $tree . '/stammbaum/' . rawurlencode($xref)), 'lupe-data');
     $pages->page('personen.html', $tree . '/personen');
     $stories = Pages::carried($pages->page('geschichten.html', $tree . '/geschichten'), 'gs-data')->stories;
@@ -385,7 +394,7 @@ try {
 
     // What one double-clicks: it leads to the Start page.
     $title = htmlspecialchars($family()->title());
-    $pages->add('index.html', '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    $pages->add('index.html', '<!DOCTYPE html><html lang="' . htmlspecialchars(I18N::languageTag()) . '"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta http-equiv="refresh" content="0; url=' . Addresses::PAGES . '/index.html"><title>' . $title . '</title></head>'
         . '<body><p><a href="' . Addresses::PAGES . '/index.html">' . $title . "</a></p></body></html>\n");
 

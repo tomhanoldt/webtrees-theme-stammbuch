@@ -50,13 +50,20 @@ final class Member implements MiddlewareInterface
     /** An id no account has: the accounts of an instance count up from 1. */
     public const int ID = 2000000000;
 
-    public function __construct(private readonly string $tree, private readonly string $xref)
+    /**
+     * @param string $language the language the member reads the pages in (a tag of webtrees, as `es`); '' for the one the instance shows by itself
+     */
+    public function __construct(private readonly string $tree, private readonly string $xref, private readonly string $language = '')
     {
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         Session::put('wt_user', self::ID);
+        // (the language a reader chose last is where webtrees looks first)
+        if ($this->language !== '') {
+            Session::put('language', $this->language);
+        }
         // (no name and no address: where a page would show the reader's own, it has nothing to show)
         $user = Registry::cache()->array()->remember('user-' . self::ID, static fn (): User => new User(self::ID, '', '', ''));
         // (what webtrees' own session middleware hands on, without its session and without noting when the user was last seen)

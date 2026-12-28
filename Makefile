@@ -145,13 +145,16 @@ gedcom-l: ## Switch on webtrees' GEDCOM-L tags (needed by the research tasks)
 	$(DC) exec -T -u www-data webtrees php index.php site-setting CUSTOM_GEDCOM_L_TAGS 1
 
 # Module translations are global in webtrees: a source text that webtrees itself also uses would
-# change webtrees' own German. Lists every such clash (needs the server running); keep it empty.
+# change webtrees' own translation of it. Lists every such clash, for each language the modules
+# bring (German, Spanish), against webtrees' own texts in that language (needs the server running);
+# keep it empty: give the text webtrees' own translation, or pick a more specific English text.
 .PHONY: i18n-check
-i18n-check: ## List module texts that clash with webtrees' own German translations
-	@$(DC) exec -T webtrees php -r '$$core = require "/var/www/webtrees/resources/lang/de/messages.php"; $$n = 0; \
-		foreach (glob("/var/www/webtrees/modules_v4/*/resources/lang/de.json") as $$f) \
+i18n-check: ## List module texts that clash with webtrees' own translations (each language the modules bring)
+	@$(DC) exec -T webtrees php -r '$$n = 0; \
+		foreach (glob("/var/www/webtrees/modules_v4/*/resources/lang/??.json") as $$f) { \
+		$$lang = basename($$f, ".json"); $$core = require "/var/www/webtrees/resources/lang/$$lang/messages.php"; \
 		foreach (json_decode(file_get_contents($$f), true) as $$k => $$v) \
-		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), ": \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } \
+		if (isset($$core[$$k]) && $$core[$$k] !== $$v) { echo basename(dirname($$f, 3)), " ($$lang): \"", $$k, "\" webtrees: ", $$core[$$k], ", ours: ", $$v, PHP_EOL; $$n++; } } \
 		exit($$n > 0 ? 1 : 0);' && echo "no clashes"
 
 # The stories (docs/operations.md, "Geschichten"): the research repo writes a folder with all of them
@@ -204,11 +207,15 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 # CONTACT=<an e-mail address>: whom a reader of the export writes to. A task's page then offers to
 # hand the task in and to ask about it, and the foot of every page to ask: each opens the reader's
 # own mail program. Without it the pages offer no way to write.
+# LANGUAGE=<tag>: the language the export is read in (de, es, …: one webtrees has switched on; the
+# app's own texts exist in English, German and Spanish). Without it the language the instance shows
+# to someone who has chosen none. Only the command line counts: in the environment LANGUAGE belongs
+# to the shell.
 #
 # The stream is unpacked beside OUT first (OUT.part) and moved into place when it is whole, so a run
 # that fails leaves no half export where one is looked for.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [LANGUAGE=es] [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
 	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [CONTACT=<an e-mail address>] [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
@@ -226,6 +233,7 @@ export: ## The app for one person as a folder that opens without a server: make 
 	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" \
 			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
 			$(if $(ZIP),"--zip=$(notdir $(OUT))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
+			$(if $(filter command line,$(origin LANGUAGE)),"--language=$(LANGUAGE)") \
 		| tar -x -C "$(OUT).part" \
 		|| { find "$(OUT).part" -depth -delete; exit 1; }
 	@{ [ ! -d "$(OUT)" ] || rmdir "$(OUT)"; } && mv "$(OUT).part/folder" "$(OUT)"

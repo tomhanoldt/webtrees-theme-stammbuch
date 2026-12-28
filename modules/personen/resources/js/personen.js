@@ -32,8 +32,10 @@
   const t = (s, ...a) => { let i = 0; return (s in T ? T[s] : s.replace(/%%/g, "%")).replace(/%s/g, () => a[i++]); };
   const num = new Intl.NumberFormat(RAW.lang || undefined);
   // "19." in German, "19th" in English
+  // (the nth century: German writes a dot, English an ending, any other language the number as it is)
   const ordinal = n => {
-    if (!/^en/i.test(RAW.lang || '')) return `${n}.`;
+    if (/^de/i.test(RAW.lang || '')) return `${n}.`;
+    if (!/^en/i.test(RAW.lang || '')) return String(n);
     const s = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
     return `${n}${s}`;
   };

@@ -1,8 +1,8 @@
 /*
  * Kinship names per language, for relationship() in graph.js. graph.js works
  * out how two people are related as a description without words; this file
- * turns it into the name a speaker of the language would use. A language
- * without its own rules gets English.
+ * turns it into the name a speaker of the language would use (German, English,
+ * Spanish). A language without its own rules gets English.
  *
  * Descriptions (sex: 'M' | 'F' | other):
  *   { type: 'blood', u, d, sex, half }  u steps up to the common ancestor, d down
@@ -81,7 +81,44 @@
     married: () => 'Related by marriage',
   };
 
-  const LANGUAGES = { de, en };
+  /* ---------- Spanish ---------- */
+
+  // Every name has a form for him and one for her; someone whose sex is not known gets both.
+  const both = (sex, m, f) => pick(sex, m, f, `${m} o ${f}`);
+  const UP = [null, ['padre', 'madre'], ['abuelo', 'abuela'], ['bisabuelo', 'bisabuela'], ['tatarabuelo', 'tatarabuela'], ['trastatarabuelo', 'trastatarabuela']];
+  const DOWN = [null, ['hijo', 'hija'], ['nieto', 'nieta'], ['bisnieto', 'bisnieta'], ['tataranieto', 'tataranieta'], ['chozno', 'chozna']];
+  const NTH = [null, null, ['segundo', 'segunda'], ['tercero', 'tercera'], ['cuarto', 'cuarta'], ['quinto', 'quinta'], ['sexto', 'sexta'], ['séptimo', 'séptima'], ['octavo', 'octava'], ['noveno', 'novena']];
+  // "tío abuelo", "sobrina nieta": the uncle's or niece's word, then the ancestor's or descendant's of one step less
+  const beside = (sex, m, f, steps) => (steps ? both(sex, `${m} ${steps[0]}`, `${f} ${steps[1]}`) : both(sex, m, f));
+
+  const es = {
+    blood({ u, d, sex, half }) {
+      if (u === 0 && d === 0) return 'La misma persona';
+      if (u === 0) return cap(DOWN[d] ? both(sex, ...DOWN[d]) : `descendiente de ${d}.ª generación`);
+      if (d === 0) return cap(UP[u] ? both(sex, ...UP[u]) : `${pick(sex, 'antepasado', 'antepasada', 'antepasado')} de ${u}.ª generación`);
+      if (u === 1 && d === 1) return cap(half ? both(sex, 'medio hermano', 'media hermana') : both(sex, 'hermano', 'hermana'));
+      if (d === 1) return cap(u === 2 ? both(sex, 'tío', 'tía') : UP[u - 1] ? beside(sex, 'tío', 'tía', UP[u - 1]) : `${both(sex, 'tío', 'tía')} de ${u - 1}.ª generación`);
+      if (u === 1) return cap(d === 2 ? both(sex, 'sobrino', 'sobrina') : DOWN[d - 1] ? beside(sex, 'sobrino', 'sobrina', DOWN[d - 1]) : `${both(sex, 'sobrino', 'sobrina')} de ${d - 1}.ª generación`);
+      const degree = Math.min(u, d) - 1, diff = u - d, n = Math.abs(diff);
+      let name = degree === 1 ? both(sex, 'primo', 'prima')
+        : NTH[degree] ? beside(sex, 'primo', 'prima', NTH[degree]) : `${both(sex, 'primo', 'prima')} de ${degree}.º grado`;
+      if (diff) name += `, ${n === 1 ? 'una generación' : `${n} generaciones`} ${diff > 0 ? 'antes' : 'después'}`;
+      return cap(name);
+    },
+    partner: ({ sex, married }) => (married ? pick(sex, 'Esposo', 'Esposa', 'Cónyuge') : 'Pareja'),
+    parentInLaw: ({ sex }) => cap(both(sex, 'suegro', 'suegra')),
+    siblingInLaw: ({ sex }) => cap(both(sex, 'cuñado', 'cuñada')),
+    stepParent: ({ sex }) => cap(both(sex, 'padrastro', 'madrastra')),
+    childInLaw: ({ sex }) => cap(both(sex, 'yerno', 'nuera')),
+    byMarriage({ blood }) { return `${this.blood(blood)} (por matrimonio)`; },
+    // "de la prima Ana", "del hermano Luis": the article goes by whom it names
+    de: (sex, name) => `${pick(sex, 'del', 'de la', 'de')} ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
+    of({ who, blood, label }) { return `${this.partner(who)} ${this.de(blood.sex, this.blood(blood))} ${label}`; },
+    partnersRelative({ blood, who, label }) { return `${this.blood(blood)} ${this.de(who.married ? who.sex : 'F', this.partner(who))} ${label}`; },
+    married: () => 'Parentesco por matrimonio',
+  };
+
+  const LANGUAGES = { de, en, es };
 
   // The name for a description in a language ('de', 'en-GB', ...).
   function name(description, language) {
@@ -90,7 +127,11 @@
   }
 
   // A relationship as "your ...": German needs dein or deine, after the person's sex.
-  const YOURS = { de: (n, sex) => `${sex === 'F' ? 'deine' : 'dein'} ${n}`, en: n => `your ${n}` };
+  const YOURS = {
+    de: (n, sex) => `${sex === 'F' ? 'deine' : 'dein'} ${n}`,
+    en: n => `your ${n}`,
+    es: n => `tu ${n.charAt(0).toLowerCase()}${n.slice(1)}`,
+  };
   function yours(nameOfRelation, sex, language) {
     return (YOURS[String(language || '').slice(0, 2).toLowerCase()] || YOURS.en)(nameOfRelation, sex);
   }
