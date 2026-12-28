@@ -278,7 +278,8 @@ Scripts, styles, frames and
 forms go with all they hold; unknown tags go, their words stay; no other attribute survives. The
 title is the page's: a heading at the very top of a text is dropped, later `h1` become `h2`.
 `@I21@` becomes the person's name and link (a protected person: the name webtrees gives, no
-link), `K<n>` and `METHODIK` link to the shared note with that REFN, a picture alone in its
+link), `K<n>` and the mark of a paper of the research (a word in capitals of six letters or more, the name
+of its file: `METHODIK`, `METHODS`, `TIME-PICTURES`) link to the shared note with that REFN, a picture alone in its
 paragraph becomes a figure with its `alt` text as the caption, footnotes (`class="footnotes"`,
 `footnote-ref`, `footnote-backref`) are set small at the end.
 

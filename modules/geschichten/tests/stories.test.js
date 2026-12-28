@@ -265,6 +265,15 @@ test('pinLabel: the numbers on a pin, three at most, then how many more', () => 
 
 const REFS = { K3: '/note/N1', K23: '/note/N2', METHODIK: '/note/N9' };
 
+test('linkRefs: a paper of the research is linked by its mark, whatever its file is called', () => {
+  const refs = { METHODS: '/note/N9', 'TIME-PICTURES': '/note/N8' };
+  assert.deepEqual(S.linkRefs('See METHODS and TIME-PICTURES.', refs), [
+    { text: 'See ' }, { text: 'METHODS', href: '/note/N9' }, { text: ' and ' }, { text: 'TIME-PICTURES', href: '/note/N8' }, { text: '.' },
+  ]);
+  // a word in capitals that is no note stays a word, and so does a part of a longer one
+  assert.deepEqual(S.linkRefs('METHODSX, PRE-METHODS and DEUTSCHLAND.', refs), [{ text: 'METHODSX, PRE-METHODS and DEUTSCHLAND.' }]);
+});
+
 test('linkRefs: chain numbers and METHODIK become links, the rest stays text', () => {
   assert.deepEqual(S.linkRefs('Siehe K23 und K3, dazu METHODIK.', REFS), [
     { text: 'Siehe ' }, { text: 'K23', href: '/note/N2' }, { text: ' und ' }, { text: 'K3', href: '/note/N1' },

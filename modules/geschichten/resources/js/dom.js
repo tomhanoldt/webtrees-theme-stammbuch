@@ -143,7 +143,7 @@
     return box;
   }
 
-  // K23 / METHODIK in the running text become links (StoryCore.linkRefs); not inside links or code
+  // K23 and the mark of a paper of the research (METHODIK, METHODS) in the running text become links (StoryCore.linkRefs); not inside links or code
   function refLinks(root, refs) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode: n => (n.parentElement.closest('a, code, pre') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
