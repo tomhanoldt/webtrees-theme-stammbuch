@@ -58,6 +58,7 @@ use Fisharebest\Webtrees\Services\TreeService;
 use Fisharebest\Webtrees\Site;
 use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Webtrees;
+use Illuminate\Database\QueryException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -82,6 +83,10 @@ require_once Webtrees::MODULES_DIR . 'stammbaum/Export.php';
 /** Where the app and the research method it shows come from: named at the foot of every page. */
 const APP       = 'https://github.com/tomhanoldt/webtrees-theme-stammbuch';
 const FRAMEWORK = 'https://github.com/tomhanoldt/stammbuch-research-framework';
+
+/** How often a page is asked for while somebody else is writing to the database, and how many seconds lie between two tries. */
+const BUSY_ATTEMPTS = 8;
+const BUSY_WAIT     = 3;
 
 /** The versions of webtrees the made-up member was tried with (`make export-test`): it relies on how webtrees works inside. */
 const TRIED_WITH = ['2.2.6'];
@@ -230,8 +235,22 @@ try {
     ];
 
     /** What the instance answers at a path, as the made-up member gets it. Anything but an answer in full is an error: an export has no half pages. */
-    $page = static function (string $path) use ($way, $ask): string {
-        $response = $ask($way, $path);
+    $page = static function (string $path) use ($way, $ask, $say): string {
+        // On a server that is in use somebody else may be writing at this moment (an import, a
+        // reader's visit), and the little a page writes while it is made (and that is rolled back)
+        // finds the database locked. That passes: the page is asked for again, a few times.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $response = $ask($way, $path);
+                break;
+            } catch (QueryException $busy) {
+                if ($attempt === BUSY_ATTEMPTS || !str_contains($busy->getMessage(), 'database is locked')) {
+                    throw $busy;
+                }
+                $say('The database is in use by someone else; waiting to read ' . $path . ' again (' . $attempt . ').');
+                sleep(BUSY_WAIT);
+            }
+        }
         if ($response->getStatusCode() !== 200) {
             throw new RuntimeException($path . ' answered ' . $response->getStatusCode() . ' ' . $response->getHeaderLine('location'));
         }

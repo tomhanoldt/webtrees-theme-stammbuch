@@ -9,6 +9,7 @@
 #     (browser.test.js; the browsers come in one image, the library that drives them is fetched
 #     once into a volume of its own and kept there);
 #   - read in Spanish, the pages come in Spanish, and a language webtrees does not have is refused;
+#   - an export waits while somebody else writes to the database;
 #   - the zip holds the same files, opens with the password from its file and not without it;
 #   - the password is nowhere in what the export said.
 set -euo pipefail
@@ -31,7 +32,19 @@ docker run --rm -v "stammbuch-export-test-playwright-$PLAYWRIGHT_VERSION:/pw" -v
 # The same family read in Spanish, under a Spanish title: the app's own words and webtrees' come in
 # that language (what the family wrote stays as it was written), and a language webtrees does not
 # have is refused.
+# While it runs, somebody else writes to the database for a few seconds, as an import or a reader does
+# on a server in use: the export waits and goes on.
+docker compose exec -T -u www-data webtrees php -r '
+    $db = new PDO("sqlite:/var/www/webtrees/data/webtrees.sqlite");
+    $db->exec("BEGIN IMMEDIATE");
+    sleep(7);
+    $db->exec("ROLLBACK");' &
+busy=$!
+sleep 1
 make --no-print-directory export PERSON=I4 OUT="$OUT-es" LANGUAGE=es TITLE="Familia Ejemplo" CONTACT=kontakt@example.org > "$LOG.es" 2>&1 || { cat "$LOG.es" >&2; exit 1; }
+wait "$busy"
+grep -q 'The database is in use by someone else' "$LOG.es" || { echo "export-test: the export never met the locked database it was to wait for" >&2; exit 1; }
+echo "export-test: the export waited while somebody else wrote to the database"
 spanish() { grep -q -- "$2" "$OUT-es/$1" || { echo "export-test: $1 of the Spanish export lacks: $2" >&2; exit 1; }; }
 spanish index.html '<html lang="es">'
 spanish index.html '<a href="seiten/index.html">Familia Ejemplo</a>'
