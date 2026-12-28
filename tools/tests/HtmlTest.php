@@ -170,6 +170,18 @@ check('what an export does not show is taken out by its selector', function (): 
     same('<nav><a href="index.html">Start</a></nav>', frozen('<nav><a href="' . TREE . '">Start</a><li class="menu-account"><a href="' . BASE . '/logout">Out</a></li></nav><meta name="csrf" content="abc">', ['.menu-account', 'meta[name=csrf]']));
 });
 
+check('a row is taken out by what its head cell says: the note of a research task among a person\'s notes', function (): void {
+    same(
+        '<table><tbody><tr class="n"><th>Geburt</th><td>a</td></tr></tbody></table>',
+        frozen('<table><tbody><tr class="n"><th>Geburt</th><td>a</td></tr><tr class="n"><th> Forschungsaufgabe <span></span></th><td>Warum: x</td></tr></tbody></table>', [['tr.n', 'Forschungsaufgabe']])
+    );
+    // what stands after it in the list sees the page without the row: a section that is empty now goes too
+    same(
+        '<p>x</p>',
+        frozen('<p>x</p><section id="s"><table><tbody><tr><td>all</td></tr><tr class="n"><th>Forschungsaufgabe</th><td>y</td></tr></tbody></table></section>', [['tr.n', 'Forschungsaufgabe'], 'section#s:not(:has(tr + tr))'])
+    );
+});
+
 check('a dash that set apart what is taken out goes with it', function (): void {
     same('<div><a href="person-I5.html">Clara</a></div>', frozen('<div><a href="' . TREE . '/individual/I5/Clara">Clara</a> — <a class="fam" href="' . TREE . '/family/F2/x">View this family</a></div>', ['a[href*="/family/"]']));
     same('<p>a — b</p>', frozen('<p>a — b<i class="x"></i></p>', ['.x']));

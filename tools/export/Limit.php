@@ -86,6 +86,15 @@ final class Limit
 
         // (a note, a source or a media object is not left out, but its text may name someone who is)
         Registry::noteFactory(new class () extends NoteFactory {
+            // (webtrees makes a note without asking new(), unlike a source or a media object: its text is
+            // taken in hand where the record is made)
+            public function make(string $xref, Tree $tree, string|null $gedcom = null): Note|null
+            {
+                $gedcom ??= $this->gedcom($xref, $tree);
+
+                return parent::make($xref, $tree, $gedcom === null ? null : Limit::record($gedcom));
+            }
+
             public function new(string $xref, string $gedcom, string|null $pending, Tree $tree): Note
             {
                 return parent::new($xref, Limit::record($gedcom), $pending, $tree);

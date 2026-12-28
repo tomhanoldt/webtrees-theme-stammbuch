@@ -454,6 +454,14 @@ is what the instance answers, made by the same handlers and views, changed in fo
   know is an error. `Html.php` applies that to a page read as a document: attributes, the data a
   page carries for its scripts (also inside an attribute), texts inside that data, code written
   into the page. A link that goes keeps its words.
+- **One process, many pages.** webtrees is written for one page per process, and an export makes
+  every page in one. Two tabs of a person's page (notes, sources) keep the facts of the first
+  person they are asked for; `Fresh.php` makes them forget before each page. Until 28 December
+  2026 it did not exist, and every person's page of an export showed the notes and sources of the
+  first person. `make export-test` holds each person's page to that person's own notes. A new
+  version of webtrees may keep something else between pages: one more reason the tool runs only
+  with a version it was tried with. A note's text is limited where webtrees really makes the
+  record (`NoteFactory::make()`, which does not ask `new()` as the other factories do).
 - **Data without requests.** What a page fetched (a person's details, a story's text, the names
   for the search) is written as a file that hands its content over, and the scripts ask
   `modules/stammbuch/resources/js/data.js` for it: it fetches on the site and loads the file on

@@ -26,6 +26,7 @@ use function preg_replace_callback;
 use function preg_split;
 use function str_replace;
 use function str_contains;
+use function str_starts_with;
 use function strtolower;
 use function substr;
 use function trim;
@@ -69,7 +70,9 @@ final class Html
     }
 
     /**
-     * @param list<string>         $remove CSS selectors of what a page of an export does not show
+     * @param list<string|array{0:string,1:string}> $remove CSS selectors of what a page of an export does not show, in
+     *                                     order; a pair [selector, text] takes out the elements of that selector whose
+     *                                     head cell (th) begins with the text (a row webtrees gives no class of its own)
      * @param array<string,string> $mark   attributes for the page's root element (how a page says that it is one of an export)
      * @param array<string,string> $fill   a CSS selector => the HTML that element holds in an export (the foot of the page)
      * @param array<string,string> $after  a CSS selector => HTML put right after that element before the page is read: a script of
@@ -126,7 +129,11 @@ final class Html
     private function document(HTMLDocument $document, array $remove): void
     {
         foreach ($remove as $selector) {
+            [$selector, $says] = is_array($selector) ? $selector : [$selector, null];
             foreach ([...$document->querySelectorAll($selector)] as $element) {
+                if ($says !== null && !str_starts_with(trim($element->querySelector('th')?->textContent ?? ''), $says)) {
+                    continue;
+                }
                 // a dash or a dot that set it apart from what stands before it goes with it
                 $before = $element->previousSibling;
                 if ($before instanceof Text && preg_match('/^\s*[—–·|-]\s*$/u', $before->data) === 1) {
