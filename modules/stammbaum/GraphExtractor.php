@@ -99,9 +99,11 @@ final class GraphExtractor
      * is read as a life story), with the families they are a partner in (their marriages are
      * part of that story), the names of the sources these name, the facsimiles that lie at
      * those sources (`sourceMedia`) and the pictures. A person the member may not see comes as
-     * everywhere: name and place in the family, nothing else.
+     * everywhere: name and place in the family, nothing else. `names`: the people the texts name
+     * (`@I12@`, as the research writes it) whom the member may see, each with their name and
+     * their own page, for a page that does not have the whole family to look them up in.
      *
-     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, sourceMedia: array<string,list<string>>, media: array<string,mixed>}
+     * @return array{person: array<string,mixed>, families: list<array<string,mixed>>, sources: array<string,string>, sourceMedia: array<string,list<string>>, media: array<string,mixed>, names: array<string,array{label:string,url:string}>}
      */
     public function details(Individual $individual): array
     {
@@ -110,7 +112,15 @@ final class GraphExtractor
             ? $individual->spouseFamilies()->filter(static fn (Family $f): bool => $f->canShow())->map(fn (Family $f): array => $this->family($f, true, true))->values()->all()
             : [];
 
-        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'sourceMedia' => $this->sourceMedia, 'media' => $this->media];
+        $names = [];
+        foreach (GedcomText::named([$person, $families]) as $id) {
+            $named = Registry::individualFactory()->make($id, $this->tree);
+            if ($named instanceof Individual && $named->canShowName()) {
+                $names[$id] = ['label' => self::name($this->text($named->fullName())), 'url' => $named->url()];
+            }
+        }
+
+        return ['person' => $person, 'families' => $families, 'sources' => $this->sources, 'sourceMedia' => $this->sourceMedia, 'media' => $this->media, 'names' => $names];
     }
 
     /**

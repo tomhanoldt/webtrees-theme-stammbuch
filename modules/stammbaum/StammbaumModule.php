@@ -17,6 +17,8 @@ use Fisharebest\Webtrees\Module\ModuleCustomInterface;
 use Fisharebest\Webtrees\Module\ModuleCustomTrait;
 use Fisharebest\Webtrees\Module\ModuleMenuInterface;
 use Fisharebest\Webtrees\Module\ModuleMenuTrait;
+use Fisharebest\Webtrees\Module\ModuleTabInterface;
+use Fisharebest\Webtrees\Module\ModuleTabTrait;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Services\LeafletJsService;
 use Fisharebest\Webtrees\Services\ModuleService;
@@ -28,9 +30,15 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
+use function array_intersect_key;
+use function array_map;
+use function file_get_contents;
 use function json_encode;
+use function preg_match_all;
 use function response;
 use function route;
+use function stripslashes;
+use function view;
 
 /**
  * The family tree, as a replacement for webtrees' pedigree chart: the whole
@@ -39,10 +47,11 @@ use function route;
  * 'Baum' shows cards on a plane you zoom and pan freely, 'Lupe' a fisheye lens
  * that follows the person you look at.
  */
-class StammbaumModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, ModuleMenuInterface, RequestHandlerInterface
+class StammbaumModule extends AbstractModule implements ModuleCustomInterface, ModuleChartInterface, ModuleMenuInterface, ModuleTabInterface, RequestHandlerInterface
 {
     use ModuleChartTrait;
     use ModuleMenuTrait;
+    use ModuleTabTrait;
     use ModuleCustomTrait, ModuleTranslations {
         ModuleTranslations::customTranslations insteadof ModuleCustomTrait;
     }
@@ -120,6 +129,76 @@ class StammbaumModule extends AbstractModule implements ModuleCustomInterface, M
             'tree' => $individual->tree()->name(),
             'xref' => $individual->xref(),
         ] + $parameters);
+    }
+
+    /* ---------- a person's own page: the section "Belege" ---------- */
+
+    // What stands behind a person, on their own page as in the sheet beside the tree: how the
+    // link to the parents stands, the chains of evidence, the sources with where they are cited
+    // and their facsimiles, the notes of the research. Drawn by the same script (belege.js) from
+    // the same details the tree fetches; the page carries only where they are.
+
+    public function tabTitle(): string
+    {
+        return I18N::translate('Proof');
+    }
+
+    public function defaultTabOrder(): int
+    {
+        return 3;
+    }
+
+    public function hasTabContent(Individual $individual): bool
+    {
+        return Auth::isMember($individual->tree()) && $individual->canShow();
+    }
+
+    /** Without a source, a chain or a note the section has nothing to show but that. */
+    public function isGrayedOut(Individual $individual): bool
+    {
+        $person = (new GraphExtractor($individual->tree()))->details($individual)['person'];
+
+        return ($person['cited'] ?? []) === [] && ($person['chains'] ?? []) === [] && ($person['notes'] ?? []) === [];
+    }
+
+    public function canLoadAjax(): bool
+    {
+        return false;
+    }
+
+    public function getTabContent(Individual $individual): string
+    {
+        $scripts = ['js/belege.js', 'js/person-evidence.js'];
+
+        return view($this->name() . '::person-evidence', [
+            'json' => json_encode([
+                'details' => route(static::class . self::ROUTE_DETAILS, ['tree' => $individual->tree()->name(), 'xref' => $individual->xref()]),
+                'i18n'    => $this->textsOf($scripts),
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'css'  => $this->assetUrl('css/belege.css'),
+            'js'   => array_map($this->assetUrl(...), ['js/graph.js', ...$scripts]),
+        ]);
+    }
+
+    /**
+     * The module's texts that these scripts show (what they hand to `t('…')`), translated: a
+     * person's page does not carry the texts of the whole tree.
+     *
+     * @param list<string> $scripts
+     *
+     * @return array<string,string>
+     */
+    private function textsOf(array $scripts): array
+    {
+        $used = [];
+        foreach ($scripts as $script) {
+            preg_match_all("/\\bt\\('((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($this->resourcesFolder() . $script), $m);
+            foreach ($m[1] as $text) {
+                $used[stripslashes($text)] = true;
+            }
+        }
+
+        return array_intersect_key($this->scriptTranslations(), $used);
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
