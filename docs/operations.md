@@ -715,7 +715,10 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
   their record (`@I12@`), their name stands there as words, without a link. The command says how
   many people are in and how many are left out.
 - **What it leaves alone.** The database: nothing is written, no account is made. Where somebody
-  else is writing at that moment (an import, a reader), the export waits and goes on. The folder
+  else is writing at that moment (an import, a reader), the export waits and goes on. Where an
+  import replaces the tree or the stories while it runs, its pages would not show one state: it
+  notices at its end (it compares the tree's records and the stories' files with what they were
+  at its start), says so and hands nothing over. Run it again when the import is through. The folder
   must be empty or not there, and it must not be inside a repository: an export is the family's data.
 - **Accounts are not in it.** A task that somebody has taken says that it is taken, not by whom.
   A change that waits to be checked is not shown: an export is the tree as it is accepted.

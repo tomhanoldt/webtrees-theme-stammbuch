@@ -10,6 +10,7 @@
 #     once into a volume of its own and kept there);
 #   - read in Spanish, the pages come in Spanish, and a language webtrees does not have is refused;
 #   - an export waits while somebody else writes to the database;
+#   - an export during which the tree changes (an import) hands nothing over;
 #   - the zip holds the same files, opens with the password from its file and not without it;
 #   - the password is nowhere in what the export said.
 set -euo pipefail
@@ -68,6 +69,19 @@ spanish seiten/person-I4.html 'Hechos y eventos'
   || { echo "export-test: a language webtrees does not have was not refused" >&2; cat "$LOG.xx" >&2; exit 1; }
 [ ! -e "$BASE-xx-$STAMP" ] && [ ! -e "$BASE-xx-$STAMP.part" ] || { echo "export-test: a refused export left a folder" >&2; exit 1; }
 echo "export-test: read in Spanish, the pages come in Spanish"
+
+# While an export runs, an import replaces the tree: the pages read before it and the pages read after it
+# would not show one family. The export notices at its end and hands nothing over.
+( until grep -q 'The export is for' "$LOG.moved" 2> /dev/null; do sleep 0.2; done
+  sqlite3 -cmd '.timeout 30000' data/webtrees.sqlite "update wt_individuals set i_gedcom = i_gedcom || char(10) || '1 NOTE WAEHRENDDESSEN' where i_id = 'I9'" ) &
+moved=$!
+: > "$LOG.moved"
+! make --no-print-directory export PERSON=I4 OUT="$BASE-moved" EXPORT_VERSION=$VERSION > "$LOG.moved" 2>&1 && grep -q 'changed while the export ran' "$LOG.moved" \
+  || { echo "export-test: the tree changed during an export, and the export was handed over all the same" >&2; cat "$LOG.moved" >&2; exit 1; }
+wait "$moved"
+[ ! -e "$BASE-moved-$STAMP" ] && [ ! -e "$BASE-moved-$STAMP.part" ] || { echo "export-test: an export that was not handed over left a folder" >&2; exit 1; }
+sqlite3 data/webtrees.sqlite "update wt_individuals set i_gedcom = replace(i_gedcom, char(10) || '1 NOTE WAEHRENDDESSEN', '') where i_id = 'I9'"
+echo "export-test: an export during which the tree changed was not handed over"
 
 [ -f "$OUT.zip" ] && [ -f "$OUT-passwort.txt" ] || { echo "export-test: the zip or its password file is missing" >&2; exit 1; }
 [ "$(stat -f %Lp "$OUT-passwort.txt" 2>/dev/null || stat -c %a "$OUT-passwort.txt")" = "600" ] || { echo "export-test: the password file can be read by others" >&2; exit 1; }

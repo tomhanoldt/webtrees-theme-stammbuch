@@ -178,15 +178,41 @@ try {
         Registry::container()->get(ServerRequestFactoryInterface::class)->createServerRequest('GET', Instance::BASE . $path, ['REMOTE_ADDR' => '127.0.0.1']),
     );
 
+    // What the export is made from, as one word: the records of the tree and the stories' own files. An
+    // export reads for minutes, and an import in that time replaces both: pages read before it and pages
+    // read after it would not show one family. Asked at the start and at the end; if the two differ,
+    // nothing is handed over. (What visitors write meanwhile, a session, a count, is none of it.)
+    $state = static function () use ($name): string {
+        $tree = DB::table('gedcom')->where('gedcom_name', '=', $name)->value('gedcom_id');
+        $hash = hash_init('xxh128');
+        foreach ([['individuals', 'i_file', 'i_id', 'i_gedcom'], ['families', 'f_file', 'f_id', 'f_gedcom'], ['sources', 's_file', 's_id', 's_gedcom'], ['media', 'm_file', 'm_id', 'm_gedcom'], ['other', 'o_file', 'o_id', 'o_gedcom']] as [$table, $file, $id, $gedcom]) {
+            foreach (DB::table($table)->where($file, '=', $tree)->orderBy($id)->cursor() as $row) {
+                hash_update($hash, $row->$id . "\0" . $row->$gedcom . "\0");
+            }
+        }
+        foreach (['geschichten.json', 'epochen.json', 'lexikon.json'] as $file) {
+            $at = Webtrees::DATA_DIR . 'geschichten/' . $file;
+            hash_update($hash, $file . "\0" . (is_file($at) ? hash_file('xxh128', $at) : '') . "\0");
+        }
+
+        return hash_final($hash);
+    };
+    $before = null;
+    // (taken as the first thing once there is a database: before anything of the export is read)
+    $mark = static function () use (&$before, $state): void {
+        $before = $state();
+    };
+
     // First: the database, and who the export leaves out. Everything after this sees only the others.
     Export::writeTo($contact);
-    $ask([ReadConfigIni::class, UseDatabase::class, new class ($name, $xref, $say) implements MiddlewareInterface {
-        public function __construct(private readonly string $name, private readonly string $xref, private readonly Closure $say)
+    $ask([ReadConfigIni::class, UseDatabase::class, new class ($name, $xref, $say, $mark) implements MiddlewareInterface {
+        public function __construct(private readonly string $name, private readonly string $xref, private readonly Closure $say, private readonly Closure $mark)
         {
         }
 
         public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
         {
+            ($this->mark)();
             $tree = DB::table('gedcom')->where('gedcom_name', '=', $this->name)->value('gedcom_id');
             if ($tree === null) {
                 throw new RuntimeException('there is no tree "' . $this->name . '"');
@@ -453,6 +479,10 @@ try {
         count($pages->written()),
         $size / 1e6,
     ));
+
+    if ($state() !== $before) {
+        throw new RuntimeException('the tree or the stories changed while the export ran (an import?): its pages would not show one state, so nothing is handed over. Run it again.');
+    }
 
     // The export as one file to pass on, locked when asked for. The password is drawn here and
     // written to a file of its own: it is never said, not here and not by whoever runs this.
