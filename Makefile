@@ -194,14 +194,14 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 # and hands it over as one stream, which is unpacked into OUT: nothing is left in the container, and
 # ./data is never written to.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [WIDTH=1024] [WIDTH_EVIDENCE=1600]
 	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder>' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ ! -e "$(OUT)" ] || [ -z "$$(find "$(OUT)" -mindepth 1 -print -quit)" ] \
 		|| { echo 'ERROR: $(OUT) holds something already: an export is only written into a folder that is empty or not there' >&2; exit 1; }
 	@$(MAKE) --no-print-directory mounts-check
 	@mkdir -p "$(OUT)"
-	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" | tar -x -C "$(OUT)"
+	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" $(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) | tar -x -C "$(OUT)"
 	@echo "The export is in $(OUT)"
 
 # The static export tried as a whole (docs/specs/static-export.md): the made-up family, with a second

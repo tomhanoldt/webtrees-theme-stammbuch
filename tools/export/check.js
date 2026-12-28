@@ -31,7 +31,17 @@ const word = id => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`);
 const tree = () => data(read('seiten/stammbaum.html'), 'lupe-data');
 
 // What a later step of the build brings (docs/specs/static-export-plan.md): until then a page may name it.
-const LATER = [/^\.\.\/bilder\//, /^person-/];
+const LATER = [/^person-/];
+
+// How large a WebP picture is, from its first bytes (the simple, the lossless and the extended kind).
+const size = file => {
+  const b = fs.readFileSync(path.join(ROOT, file));
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', `${file} is a WebP picture`);
+  const kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  if (kind === 'VP8L') { const n = b.readUInt32LE(21); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
+  return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+};
 
 test('one opens index.html, and it leads to the Start page', () => {
   assert.match(read('index.html'), /<meta http-equiv="refresh" content="0; url=seiten\/index\.html">/);
@@ -153,6 +163,35 @@ test('every page, script, style and data file a page names is in the folder', ()
       assert.ok(!file.startsWith('..') && there(file), `${page} names ${address}`);
     }
   }
+});
+
+test('the pictures: each reduced, a facsimile wider than a photograph, a small one for lists, a document as it is', () => {
+  const media = given('daten/person-I4.js').value.media;
+  const [photo] = media.M1.files, [facsimile] = media.M2.files, [document] = media.M4.files, [atSource] = media.M5.files;
+  assert.match(photo.full, /^\.\.\/bilder\/M1-[0-9a-f]{8}\.webp$/);
+  assert.equal(photo.original, photo.full, 'what the viewer saves is the reduced picture: the original stays with the instance');
+  assert.match(photo.thumb, /^\.\.\/bilder\/M1-[0-9a-f]{8}\.klein\.webp$/);
+  const at = address => path.join('seiten', address);
+  assert.deepEqual(size(at(photo.full)), [1024, 683], 'a photograph: 1024 wide');
+  assert.deepEqual(size(at(photo.thumb)), [480, 320], 'its small version fits 480');
+  assert.deepEqual(size(at(facsimile.full)), [1600, 1067], 'under a citation: 1600 wide');
+  assert.deepEqual(size(at(atSource.full)), [1600, 2400], 'at a source: 1600 wide');
+  assert.match(document.full, /^\.\.\/bilder\/M4-[0-9a-f]{8}\.pdf$/);
+  assert.match(read(at(document.full)), /^%PDF-1\.4/);
+  assert.equal(document.thumb, '');
+  for (const file of files('bilder')) {
+    assert.ok(!fs.readFileSync(path.join(ROOT, file)).includes('KAMERAVERMERK'), `${file} carries what the camera noted`);
+  }
+});
+
+test('the pictures: one of a story, and none of someone outside', () => {
+  assert.deepEqual(size('bilder/geschichten/brief-1926.webp').map(n => n > 0), [true, true]);
+  assert.match(read('seiten/geschichte-der-brief-aus-der-backstube.html'), /src="\.\.\/bilder\/geschichten\/brief-1926\.webp"/);
+  assert.deepEqual(files('bilder').filter(f => /M3/.test(f)), []);
+  for (const file of made()) assert.ok(!read(file).includes('Konrad in der'), file);
+  // every picture in the folder is one a page or its data names
+  const named = new Set(made().flatMap(f => [...read(f).matchAll(/\.\.\/(bilder\/[^"'\\ )]+)/g)].map(m => decodeURIComponent(m[1]))));
+  assert.deepEqual(files('bilder').filter(f => !named.has(f)), []);
 });
 
 test('nothing writes: no form that posts, no token for one, no page for uploads', () => {

@@ -4,7 +4,9 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person>  >  the folder, as a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600]  >  the folder, as a tar stream
+ *
+ * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php)
  *
  * It reads the pages as the app's own handlers make them, as a member of the family who is
  * linked to that person and who is made up for the run (export/Member.php), with everyone
@@ -22,9 +24,12 @@ use Familienbuch\Export\Instance;
 use Familienbuch\Export\Limit;
 use Familienbuch\Export\Member;
 use Familienbuch\Export\Pages;
+use Familienbuch\Export\Pictures;
 use Familienbuch\Export\Scope;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Http\Dispatcher;
+use Fisharebest\Webtrees\Media;
+use Fisharebest\Webtrees\MediaFile;
 use Fisharebest\Webtrees\Http\Middleware\BaseUrl;
 use Fisharebest\Webtrees\Http\Middleware\BootModules;
 use Fisharebest\Webtrees\Http\Middleware\LoadRoutes;
@@ -36,6 +41,8 @@ use Fisharebest\Webtrees\Http\Middleware\UseLanguage;
 use Fisharebest\Webtrees\Http\Middleware\UseTheme;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Services\TreeService;
+use Fisharebest\Webtrees\Site;
+use Fisharebest\Webtrees\Tree;
 use Fisharebest\Webtrees\Webtrees;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -52,6 +59,7 @@ require __DIR__ . '/export/Member.php';
 require __DIR__ . '/export/Addresses.php';
 require __DIR__ . '/export/Html.php';
 require __DIR__ . '/export/Pages.php';
+require __DIR__ . '/export/Pictures.php';
 // (the module itself loads it too, later, when webtrees boots its modules: the scope is needed before)
 require_once Webtrees::MODULES_DIR . 'stammbaum/Export.php';
 
@@ -82,8 +90,15 @@ $fail = static function (string $why) use ($say): never {
 };
 
 [, $name, $xref] = $argv + [1 => '', 2 => ''];
-if ($name === '' || $xref === '') {
-    $fail('usage: export.php <tree> <xref of the person>');
+$widths = ['width' => 1024, 'width-evidence' => 1600];
+foreach (array_slice($argv, 3) as $option) {
+    if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) !== 1) {
+        $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, 100 to 9999)');
+    }
+    $widths[$m[1]] = (int) $m[2];
+}
+if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
+    $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>]');
 }
 
 // the folder of this run, removed again whatever happens
@@ -135,6 +150,13 @@ try {
                 ...DB::table('link')->where('l_file', '=', $tree)->whereIn('l_type', ['HUSB', 'WIFE', 'CHIL'])->get(['l_from', 'l_to'])
                     ->map(static fn (object $row): array => [(string) $row->l_to, (string) $row->l_from])->all(),
             ];
+            // webtrees signs the address of a picture with a key it makes, and stores, when the first
+            // picture is asked for. An instance that has shown none yet would store it now, with a line
+            // in its log that names the reader, who is in no table. The addresses of this run are thrown
+            // away with it: it gets a key of its own, in memory.
+            if (Site::getPreference('glide-key') === '') {
+                Site::$preferences['glide-key'] = bin2hex(random_bytes(32));
+            }
             $outside = Scope::outside($this->xref, $links, $people, $families);
             Export::leavingOut($outside);
             Limit::install();
@@ -169,8 +191,26 @@ try {
         return (string) $response->getBody();
     };
 
-    // (no picture yet: a page shows none)
-    $addresses = new Addresses(Instance::BASE, $name, static fn (string $media, string $fact): array|null => null);
+    // A file of a media object as the made-up member may see it, and as the export can hold it:
+    // one that lies with the instance (a video elsewhere is only an address). `$fact`: which file, '' for the first.
+    // (the tree is asked for when the first page has been read: before that webtrees knows no reader, and would remember that there is no tree for nobody)
+    $family = static fn (): Tree => Registry::container()->get(TreeService::class)->all()->get($name) ?? throw new RuntimeException('there is no tree "' . $name . '"');
+    $fileOf = static function (string $media, string $fact) use ($family): MediaFile|null {
+        $object = Registry::mediaFactory()->make($media, $family());
+        foreach ($object instanceof Media && $object->canShow() ? $object->mediaFiles() : [] as $file) {
+            if (($fact === '' || $file->factId() === $fact) && !$file->isExternal() && $file->fileExists()) {
+                return $file;
+            }
+        }
+
+        return null;
+    };
+    $addresses = new Addresses(Instance::BASE, $name, static function (string $media, string $fact) use ($fileOf): array|null {
+        $file = $fileOf($media, $fact);
+        $type = $file === null ? '' : ($file->isImage() ? 'webp' : strtolower(pathinfo($file->filename(), PATHINFO_EXTENSION)));
+
+        return preg_match('/^[a-z0-9]{1,8}$/', $type) === 1 ? ['id' => substr($file->factId(), 0, 8), 'type' => $type] : null;
+    });
     $pages     = new Pages($out, $addresses, $page, Export::left());
     $tree      = '/tree/' . rawurlencode($name);
 
@@ -207,10 +247,52 @@ try {
     }
     $pages->data('namen.js', '/module/_personen_/Names/' . rawurlencode($name));
 
+    // The pictures the pages named: each once, reduced. One that serves as evidence (it hangs at a
+    // source, or under a citation at someone of the export) keeps more of its width; so does a
+    // picture of a story, which may be either and cannot be told apart.
+    $evidence = [];
+    foreach (DB::table('sources')->where('s_file', '=', $family()->id())->pluck('s_gedcom') as $record) {
+        $evidence += array_fill_keys(Pictures::named((string) $record), true);
+    }
+    foreach ([DB::table('individuals')->where('i_file', '=', $family()->id())->pluck('i_gedcom', 'i_id'), DB::table('families')->where('f_file', '=', $family()->id())->pluck('f_gedcom', 'f_id')] as $records) {
+        foreach ($records as $id => $record) {
+            if (!Export::outside((string) $id)) {
+                $evidence += array_fill_keys(Pictures::cited((string) $record), true);
+            }
+        }
+    }
+    $media   = Webtrees::DATA_DIR . $family()->getPreference('MEDIA_DIRECTORY', 'media/');
+    $missing = [];
+    foreach ($addresses->media() as $file => $which) {
+        $from = $media . $fileOf($which['xref'], $which['fact'])?->filename();
+        try {
+            match (true) {
+                !str_ends_with($file, '.webp') => $pages->document($file, $from),
+                $which['small']                => $pages->picture($file, $from, Pictures::SMALL, Pictures::SMALL),
+                default                        => $pages->picture($file, $from, isset($evidence[$which['xref']]) ? $widths['width-evidence'] : $widths['width']),
+            };
+        } catch (RuntimeException $unreadable) {
+            $missing[] = $which['xref'] . ': ' . $unreadable->getMessage();
+        }
+    }
+    foreach ($addresses->storyPictures() as $file => $path) {
+        try {
+            str_ends_with($file, '.webp')
+                ? $pages->picture($file, Webtrees::DATA_DIR . 'geschichten/' . $path, $widths['width-evidence'])
+                : $pages->document($file, Webtrees::DATA_DIR . 'geschichten/' . $path);
+        } catch (RuntimeException $unreadable) {
+            $missing[] = $path . ': ' . $unreadable->getMessage();
+        }
+    }
+    if ($missing !== []) {
+        $say(count($missing) . ' pictures could not be read and are missing in the export:');
+        array_map($say, $missing);
+    }
+
     $pages->assets();
 
     // What one double-clicks: it leads to the Start page.
-    $title = htmlspecialchars((string) Registry::container()->get(TreeService::class)->all()->get($name)?->title());
+    $title = htmlspecialchars($family()->title());
     $pages->add('index.html', '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta http-equiv="refresh" content="0; url=' . Addresses::PAGES . '/index.html"><title>' . $title . '</title></head>'
         . '<body><p><a href="' . Addresses::PAGES . '/index.html">' . $title . "</a></p></body></html>\n");

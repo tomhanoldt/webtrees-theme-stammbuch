@@ -186,6 +186,42 @@ final class Pages
         return implode('/', $parts);
     }
 
+    /**
+     * A picture of the instance, reduced (Pictures::reduce()).
+     *
+     * @throws RuntimeException when it cannot be read as a picture
+     */
+    public function picture(string $file, string $from, int $width, int $height = 0): void
+    {
+        if (!is_file($from)) {
+            throw new RuntimeException('the file is not there');
+        }
+        $this->folder($file);
+        Pictures::reduce($from, $this->out . '/' . $file, $width, $height);
+        $this->written[$file] = true;
+    }
+
+    /**
+     * A document of the instance (not a picture), as it is.
+     *
+     * @throws RuntimeException when it is not there
+     */
+    public function document(string $file, string $from): void
+    {
+        if (!is_file($from)) {
+            throw new RuntimeException('the file is not there');
+        }
+        $this->write($file, (string) file_get_contents($from), false);
+    }
+
+    private function folder(string $file): void
+    {
+        $folder = dirname($this->out . '/' . $file);
+        if (!is_dir($folder) && !mkdir($folder, 0o755, true) && !is_dir($folder)) {
+            throw new RuntimeException('cannot make the folder for ' . $file);
+        }
+    }
+
     /** A file of the folder that is made here: the page one opens first, and whatever else the export adds. */
     public function add(string $file, string $content): void
     {
@@ -206,11 +242,8 @@ final class Pages
                 throw new RuntimeException($file . ' names ' . $m[0][0] . ', a record that is outside the export: … ' . $around . ' …');
             }
         }
-        $path = $this->out . '/' . $file;
-        if (!is_dir(dirname($path)) && !mkdir(dirname($path), 0o755, true) && !is_dir(dirname($path))) {
-            throw new RuntimeException('cannot make the folder for ' . $file);
-        }
-        if (file_put_contents($path, $content) !== strlen($content)) {
+        $this->folder($file);
+        if (file_put_contents($this->out . '/' . $file, $content) !== strlen($content)) {
             throw new RuntimeException('cannot write ' . $file);
         }
         $this->written[$file] = true;
