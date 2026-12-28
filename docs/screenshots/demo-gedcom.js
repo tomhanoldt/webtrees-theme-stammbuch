@@ -1,6 +1,10 @@
 // The made-up family (demo-family.js) as a GEDCOM, to load into a test instance for the README's
 // pictures of the other pages: node demo-family.js | node demo-gedcom.js > demo.ged
 // Nothing here is real. A few people get research tasks, so the Aufgaben pages have something to show.
+//
+// `node demo-gedcom.js strangers` adds a second family that no link connects to the first: three
+// people named Fremd (X1 to X3, family FX1), one of them alive, one with a task. An export for
+// someone of the first family must not contain them anywhere (tools/export/, `make export-test`).
 'use strict';
 const data = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -38,6 +42,16 @@ for (const f of data.families) {
   if (f.wife) out.push(`1 WIFE @${f.wife}@`);
   for (const c of f.children) out.push(`1 CHIL @${c}@`);
   if (f.marriage) out.push('1 MARR', `2 DATE ${date(f.marriage)}`, `2 PLAC ${f.marriage.place}, Musterland`);
+}
+if (process.argv.includes('strangers')) {
+  out.push('0 @X1@ INDI', '1 NAME Konrad /Fremd/', '1 SEX M', '1 BIRT', '2 DATE 4 MAR 1890', '2 PLAC Fernstadt, Anderland',
+    '1 DEAT', '2 DATE 9 NOV 1950', '2 PLAC Fernstadt, Anderland', '1 OCCU Uhrmacher',
+    '1 _TODO Das Grab der Familie Fremd in Fernstadt suchen', '2 _CAT photo', '2 _PRTY 2', '2 STAT open', '2 NOTE Warum: Niemand weiß, wo es liegt.',
+    '1 FAMS @FX1@');
+  out.push('0 @X2@ INDI', '1 NAME Hedwig /Fremd/', '1 SEX F', '1 BIRT', '2 DATE 17 JUL 1894', '2 PLAC Fernstadt, Anderland',
+    '1 DEAT', '2 DATE 2 FEB 1961', '2 PLAC Fernstadt, Anderland', '1 FAMS @FX1@');
+  out.push('0 @X3@ INDI', '1 NAME Egon /Fremd/', '1 SEX M', '1 BIRT', '2 DATE 23 MAY 1990', '2 PLAC Fernstadt, Anderland', '1 FAMC @FX1@');
+  out.push('0 @FX1@ FAM', '1 HUSB @X1@', '1 WIFE @X2@', '1 CHIL @X3@', '1 MARR', '2 DATE 12 JUN 1919', '2 PLAC Fernstadt, Anderland');
 }
 for (const [id, title] of Object.entries(data.sources)) out.push(`0 @${id}@ SOUR`, `1 TITL ${title}`);
 // two shared notes with a REFN, as the research repo writes its chains of evidence: the demo book

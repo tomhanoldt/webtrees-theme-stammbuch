@@ -187,6 +187,15 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 		docker run --rm --entrypoint php -v "$(CURDIR)/modules:/app/modules:ro" -v "$(CURDIR)/tools:/app/tools:ro" $(WEBTREES_IMAGE) "/app/$$t" || exit 1; \
 	done
 
+# The static export tried as a whole (docs/specs/static-export.md): the made-up family, with a second
+# family that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:
+# a copy of the app in a temporary folder, its own compose project and port, never this folder's ./data),
+# exported and checked. Not part of `make test`: it needs Docker and takes a minute or two. Run it
+# before every commit that touches the export.
+.PHONY: export-test
+export-test: ## Export the made-up family from a throwaway instance and check the folder (docs/specs/static-export.md)
+	@tools/export/test-instance.sh sh -c 'echo "export-test: nothing to check yet"'
+
 ##@ Inspect
 
 .PHONY: logs
