@@ -6,6 +6,8 @@ namespace Stammbaum;
 
 use function array_fill_keys;
 use function array_filter;
+use function array_keys;
+use function array_map;
 use function array_values;
 
 /**
@@ -36,6 +38,12 @@ final class Export
     public static function leavingOut(array $xrefs): void
     {
         self::$outside = array_fill_keys($xrefs, true);
+    }
+
+    /** @return list<string> the records an export leaves out, [] on the site */
+    public static function left(): array
+    {
+        return array_map(strval(...), array_keys(self::$outside ?? []));
     }
 
     public static function on(): bool

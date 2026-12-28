@@ -580,7 +580,13 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
                 'epochs'  => $this->epochs(),
                 'kin'     => $this->kin($tree),
                 'leaflet' => $map ? Registry::container()->get(LeafletJsService::class)->config() : null,
-                'urls'    => ['story' => $this->storyUrl($tree, '__KEY__'), 'picture' => $this->pictureUrl($tree, '__PATH__')],
+                'urls'    => ['story' => $this->storyUrl($tree, '__KEY__')],
+                // where each story's picture lies (a document is no picture for a tile). The address is given
+                // whole, not as a pattern to fill in: a static export keeps a picture under another name
+                'pictures' => array_map(
+                    fn (array $s): string => $this->pictureUrl($tree, $s['bild']['datei']),
+                    array_column(array_filter($stories, static fn (array $s): bool => $s['bild'] !== null && preg_match('/\.pdf$/i', $s['bild']['datei']) !== 1), null, 'schluessel'),
+                ),
                 'i18n'    => $this->scriptTranslations(),
                 'lang'    => I18N::languageTag(),
             ], self::JSON),

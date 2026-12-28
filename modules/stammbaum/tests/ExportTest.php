@@ -33,6 +33,7 @@ check('on the site there is no export, and nobody is outside', function (): void
     same(false, Export::on());
     same(false, Export::outside('I1'));
     same(['I1', 'X1'], Export::within(['I1', 'X1']));
+    same([], Export::left());
 });
 
 check('an export leaves out the records it is told, people and families alike', function (): void {
@@ -42,6 +43,7 @@ check('an export leaves out the records it is told, people and families alike', 
     same(true, Export::outside('FX1'));
     same(false, Export::outside('I1'));
     same(false, Export::outside('F1'));
+    same(['X1', 'X2', 'FX1'], Export::left());
 });
 
 check('of a list of ids, those inside stay, in their order', function (): void {

@@ -17,9 +17,11 @@
 
 declare(strict_types=1);
 
+use Familienbuch\Export\Addresses;
 use Familienbuch\Export\Instance;
 use Familienbuch\Export\Limit;
 use Familienbuch\Export\Member;
+use Familienbuch\Export\Pages;
 use Familienbuch\Export\Scope;
 use Fisharebest\Webtrees\DB;
 use Fisharebest\Webtrees\Http\Dispatcher;
@@ -33,6 +35,7 @@ use Fisharebest\Webtrees\Http\Middleware\UseDatabase;
 use Fisharebest\Webtrees\Http\Middleware\UseLanguage;
 use Fisharebest\Webtrees\Http\Middleware\UseTheme;
 use Fisharebest\Webtrees\Registry;
+use Fisharebest\Webtrees\Services\TreeService;
 use Fisharebest\Webtrees\Webtrees;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -46,6 +49,9 @@ require __DIR__ . '/export/Scope.php';
 require __DIR__ . '/export/Instance.php';
 require __DIR__ . '/export/Limit.php';
 require __DIR__ . '/export/Member.php';
+require __DIR__ . '/export/Addresses.php';
+require __DIR__ . '/export/Html.php';
+require __DIR__ . '/export/Pages.php';
 // (the module itself loads it too, later, when webtrees boots its modules: the scope is needed before)
 require_once Webtrees::MODULES_DIR . 'stammbaum/Export.php';
 
@@ -153,7 +159,7 @@ try {
         Router::class,
     ];
 
-    /** One page of the instance, as the made-up member gets it. Anything but a page is an error: an export has no half pages. */
+    /** What the instance answers at a path, as the made-up member gets it. Anything but an answer in full is an error: an export has no half pages. */
     $page = static function (string $path) use ($way, $ask): string {
         $response = $ask($way, $path);
         if ($response->getStatusCode() !== 200) {
@@ -163,18 +169,53 @@ try {
         return (string) $response->getBody();
     };
 
-    $tree = '/tree/' . rawurlencode($name);
-    foreach ([
-        'index.html'      => $tree,
-        'stammbaum.html'  => $tree . '/stammbaum/' . rawurlencode($xref),
-        'personen.html'   => $tree . '/personen',
-        'geschichten.html' => $tree . '/geschichten',
-        'lexikon.html'    => $tree . '/lexikon',
-        'aufgaben.html'   => $tree . '/aufgaben',
-        'person.json'     => $tree . '/stammbaum-person/' . rawurlencode($xref),
-    ] as $file => $path) {
-        file_put_contents($out . '/' . $file, $page($path));
+    // (no picture yet: a page shows none)
+    $addresses = new Addresses(Instance::BASE, $name, static fn (string $media, string $fact): array|null => null);
+    $pages     = new Pages($out, $addresses, $page, Export::left());
+    $tree      = '/tree/' . rawurlencode($name);
+
+    // The pages everyone has.
+    $pages->page('index.html', $tree);
+    $map     = Pages::carried($pages->page('stammbaum.html', $tree . '/stammbaum/' . rawurlencode($xref)), 'lupe-data');
+    $pages->page('personen.html', $tree . '/personen');
+    $stories = Pages::carried($pages->page('geschichten.html', $tree . '/geschichten'), 'gs-data')->stories;
+    $pages->page('lexikon.html', $tree . '/lexikon');
+    $tasks   = Pages::carried($pages->page('aufgaben.html', $tree . '/aufgaben'), 'au-data')->tasks;
+
+    // A story has a page, in each language it has, and its text for the sheet beside the tree.
+    foreach ($stories as $story) {
+        $at = $tree . '/geschichten/' . rawurlencode($story->schluessel);
+        $pages->page('geschichte-' . $story->schluessel . '.html', $at);
+        foreach (count($story->sprachen ?? []) > 1 ? $story->sprachen : [] as $language) {
+            $pages->page('geschichte-' . $story->schluessel . '.' . $language . '.html', $at . '?sprache=' . rawurlencode($language));
+        }
     }
+    foreach ($map->stories ?? [] as $story) {
+        $pages->data('geschichte-' . $story->schluessel . '.js', $tree . '/geschichten/' . rawurlencode($story->schluessel) . '/text');
+    }
+
+    // A task has a page.
+    foreach ($tasks as $task) {
+        $pages->page('aufgabe-' . $task->record . '-' . $task->id . '.html', $tree . '/aufgaben/' . rawurlencode($task->record) . '/' . rawurlencode($task->id));
+    }
+
+    // What the tree fetches about one person, and the names for the search in the header.
+    foreach ($map->people as $person) {
+        if (!$person->private) {
+            $pages->data('person-' . $person->id . '.js', $tree . '/stammbaum-person/' . rawurlencode($person->id));
+        }
+    }
+    $pages->data('namen.js', '/module/_personen_/Names/' . rawurlencode($name));
+
+    $pages->assets();
+
+    // What one double-clicks: it leads to the Start page.
+    $title = htmlspecialchars((string) Registry::container()->get(TreeService::class)->all()->get($name)?->title());
+    $pages->add('index.html', '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<meta http-equiv="refresh" content="0; url=' . Addresses::PAGES . '/index.html"><title>' . $title . '</title></head>'
+        . '<body><p><a href="' . Addresses::PAGES . '/index.html">' . $title . "</a></p></body></html>\n");
+
+    $say(count($pages->written()) . ' files written.');
 } catch (Throwable $error) {
     $fail($error->getMessage() . "\n" . $error->getTraceAsString());
 }

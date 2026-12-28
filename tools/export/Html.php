@@ -65,16 +65,30 @@ final class Html
     }
 
     /**
-     * @param list<string> $remove CSS selectors of what a page of an export does not show
+     * @param list<string>         $remove CSS selectors of what a page of an export does not show
+     * @param array<string,string> $mark   attributes for the page's root element (how a page says that it is one of an export)
      *
      * @throws UnknownAddress
      */
-    public static function freeze(string $html, Addresses $addresses, array $remove = []): string
+    public static function freeze(string $html, Addresses $addresses, array $remove = [], array $mark = []): string
     {
         $document = HTMLDocument::createFromString($html, LIBXML_NOERROR, 'UTF-8');
         (new self($addresses))->document($document, $remove);
+        foreach ($mark as $name => $value) {
+            $document->documentElement?->setAttribute($name, $value);
+        }
 
         return $document->saveHtml();
+    }
+
+    /**
+     * Data the instance answers with by itself (what a page fetches), with every address in it turned.
+     *
+     * @throws UnknownAddress
+     */
+    public static function data(string $json, Addresses $addresses): string
+    {
+        return json_encode((new self($addresses))->turn(json_decode($json, false, 512, JSON_THROW_ON_ERROR)), self::JSON);
     }
 
     /** A piece of HTML inside the data of a page (a text with links). */
@@ -149,7 +163,7 @@ final class Html
             } elseif ($value !== '' && ($value[0] === '{' || $value[0] === '[')) {
                 $data = json_decode($value);
                 if ($data !== null) {
-                    $element->setAttribute($name, json_encode($this->data($data), self::JSON));
+                    $element->setAttribute($name, json_encode($this->turn($data), self::JSON));
                 }
             } elseif ($this->names($value)) {
                 throw new UnknownAddress('in the attribute ' . $name . ' of <' . $tag . '>: ' . $value);
@@ -182,7 +196,7 @@ final class Html
         $text = $script->textContent;
         if ($type === 'application/json') {
             $data = json_decode($text, false, 512, JSON_THROW_ON_ERROR);
-            $script->textContent = json_encode($this->data($data), self::JSON);
+            $script->textContent = json_encode($this->turn($data), self::JSON);
         } elseif (str_contains($text, self::EDITOR_SETUP)) {
             $script->remove();
         } elseif ($this->names($text)) {
@@ -191,17 +205,17 @@ final class Html
     }
 
     /** The data of a page, with every address in it turned; objects stay objects and lists stay lists. */
-    private function data(mixed $data): mixed
+    private function turn(mixed $data): mixed
     {
         if ($data instanceof stdClass) {
             foreach ((array) $data as $key => $value) {
-                $data->{$key} = $this->data($value);
+                $data->{$key} = $this->turn($value);
             }
 
             return $data;
         }
         if (is_array($data)) {
-            return array_map($this->data(...), $data);
+            return array_map($this->turn(...), $data);
         }
         if (!is_string($data) || !$this->names($data) && !$this->addresses->ours($data)) {
             return $data;

@@ -141,6 +141,14 @@ check('an address inside a longer text of the data', function (): void {
     same('see lexikon.html#wort now', $back->plain);
 });
 
+check('data the instance answers with by itself', function (): void {
+    same('{"person":{"url":"person-I4.html"},"media":[],"n":1}', Html::data('{"person":{"url":"http:\\/\\/export.invalid\\/tree\\/familie\\/individual\\/I4\\/x"},"media":[],"n":1}', addresses()));
+});
+
+check('a page of an export says that it is one', function (): void {
+    has('<html lang="de" data-export="">', Html::freeze('<!DOCTYPE html><html lang="de"><head><title>T</title></head><body></body></html>', addresses(), [], ['data-export' => '']));
+});
+
 check('what an export does not show is taken out by its selector', function (): void {
     same('<nav><a href="index.html">Start</a></nav>', frozen('<nav><a href="' . TREE . '">Start</a><li class="menu-account"><a href="' . BASE . '/logout">Out</a></li></nav><meta name="csrf" content="abc">', ['.menu-account', 'meta[name=csrf]']));
 });

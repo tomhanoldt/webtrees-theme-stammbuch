@@ -10,34 +10,58 @@ const path = require('node:path');
 
 const ROOT = process.env.EXPORT || '/export';
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const there = file => fs.existsSync(path.join(ROOT, file));
 const files = (dir = '') => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
   .flatMap(e => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 // what is written for people to read or for scripts to load, as text
-const texts = () => files().filter(f => /\.(html|js|json|ged|css|txt)$/.test(f));
+const texts = () => files().filter(f => /\.(html|js|json|ged|css|txt|svg)$/.test(f));
+const pages = () => files('seiten').filter(f => f.endsWith('.html'));
+// what was made from the family's data (the styles and scripts of the app are the same for every family)
+const made = () => texts().filter(f => !f.startsWith('assets/'));
 // the data a page of the app carries: <script id="…" type="application/json">
 const data = (html, id) => JSON.parse(html.match(new RegExp(`<script id="${id}" type="application/json">([\\s\\S]*?)</script>`))[1]);
+// the data a file hands to a page: StammbuchData.give("name", {…});
+const given = file => {
+  const m = read(file).match(/^StammbuchData\.give\(("[^"]+"), ([\s\S]*)\);\n$/);
+  assert.ok(m, `${file} hands its data over`);
+  return { name: JSON.parse(m[1]), value: JSON.parse(m[2]) };
+};
 // an id as a word of its own: X1, not AX1 or X12
 const word = id => new RegExp(`(?<![A-Za-z0-9_])${id}(?![A-Za-z0-9_])`);
+const tree = () => data(read('seiten/stammbaum.html'), 'lupe-data');
 
-test('the Start page and the tree are there', () => {
-  assert.match(read('index.html'), /<title>[^<]+<\/title>/);
-  assert.match(read('stammbaum.html'), /id="lupe-data"/);
+// What a later step of the build brings (docs/specs/static-export-plan.md): until then a page may name it.
+const LATER = [/^\.\.\/bilder\//, /^person-/];
+
+test('one opens index.html, and it leads to the Start page', () => {
+  assert.match(read('index.html'), /<meta http-equiv="refresh" content="0; url=seiten\/index\.html">/);
+  assert.match(read('index.html'), /<a href="seiten\/index\.html">Familie Muster<\/a>/);
+  assert.match(read('seiten/index.html'), /<title>[^<]+<\/title>/);
+});
+
+test('the pages of the app are there, and each says that it is one of an export', () => {
+  for (const page of ['index', 'stammbaum', 'personen', 'geschichten', 'lexikon', 'aufgaben']) {
+    assert.ok(there(`seiten/${page}.html`), page);
+  }
+  for (const page of pages()) {
+    assert.match(read(page), /<html[^>]* data-export=""/, page);
+  }
 });
 
 test('the pages are read as a member of the family: someone alive is shown in full', () => {
-  const ida = data(read('stammbaum.html'), 'lupe-data').people.find(p => p.id === 'I1');
+  const ida = tree().people.find(p => p.id === 'I1');
   assert.equal(ida.private, false, 'a guest would get a protected person');
   assert.equal(ida.birth.year, 1984);
 });
 
 test('who is in: everyone the person can reach over family links, and nobody else', () => {
-  const people = data(read('stammbaum.html'), 'lupe-data').people.map(p => p.id);
+  const people = tree().people.map(p => p.id);
   assert.equal(people.length, 141, 'the family of docs/screenshots/demo-family.js');
   assert.deepEqual(people.filter(id => id.startsWith('X')), []);
 });
 
 test('nobody outside is anywhere: not by id, not by name, place, occupation or source', () => {
-  for (const file of texts()) {
+  for (const file of made()) {
     const text = read(file);
     for (const id of ['X1', 'X2', 'X3', 'X4', 'FX1', 'SX1']) {
       assert.doesNotMatch(text, word(id), `${file} names ${id}`);
@@ -46,33 +70,116 @@ test('nobody outside is anywhere: not by id, not by name, place, occupation or s
       assert.ok(!text.includes(said), `${file} says "${said}"`);
     }
   }
+  assert.deepEqual(files().filter(f => /uhrmacher|X\d/.test(f)), [], 'nor in the name of a file');
 });
 
-test('someone with the name of a person outside is still one person', () => {
-  const fritz = data(read('stammbaum.html'), 'lupe-data').people.filter(p => p.label === 'Fritz Becker');
+test('someone with the name of a person outside is still who they were', () => {
+  const fritz = tree().people.filter(p => p.label === 'Fritz Becker');
   assert.deepEqual(fritz.map(p => p.id), ['I4', 'I15'], 'the two of the family, not X4');
 });
 
 test('a story of the family that names someone outside stays, without them', () => {
-  const stories = data(read('geschichten.html'), 'gs-data').stories;
+  const stories = data(read('seiten/geschichten.html'), 'gs-data').stories;
   const kept = stories.find(s => s.schluessel === 'ein-lehrerhaus');
   assert.ok(kept, 'the story is there');
   assert.deepEqual(kept.personen.map(p => p.id).filter(id => id.startsWith('X')), []);
   assert.equal(stories.some(s => s.schluessel === 'der-uhrmacher-von-fernstadt'), false, 'a story about someone outside is not');
+  // where its text named them, it says so, on its page and in the sheet beside the tree
+  assert.match(read('seiten/geschichte-ein-lehrerhaus.html'), /Die Nachbarin jemand, der nicht Teil dieses Exports ist sah/);
+  assert.match(JSON.stringify(given('daten/geschichte-ein-lehrerhaus.js').value), /jemand, der nicht Teil dieses Exports ist/);
+  assert.match(read('seiten/lexikon.html'), /Auch jemand, der nicht Teil dieses Exports ist besaß einen/);
 });
 
-test('nothing about accounts: a task that is taken does not say by whom', () => {
-  const tasks = data(read('aufgaben.html'), 'au-data');
+test('every story has a page, in each language it has, and its text for the tree', () => {
+  const stories = data(read('seiten/geschichten.html'), 'gs-data').stories;
+  assert.equal(stories.length, 9);
+  let versions = 0;
+  for (const s of stories) {
+    assert.ok(there(`seiten/geschichte-${s.schluessel}.html`), s.schluessel);
+    for (const language of s.sprachen.length > 1 ? s.sprachen : []) {
+      versions++;
+      assert.ok(there(`seiten/geschichte-${s.schluessel}.${language}.html`), `${s.schluessel} in ${language}`);
+    }
+  }
+  for (const s of tree().stories) {
+    assert.equal(given(`daten/geschichte-${s.schluessel}.js`).name, `geschichte-${s.schluessel}`);
+  }
+  assert.equal(files('seiten').filter(f => /geschichte-/.test(f)).length, stories.length + versions, 'and no page of a story that is not in the export');
+});
+
+test('every task has a page', () => {
+  const tasks = data(read('seiten/aufgaben.html'), 'au-data').tasks;
+  assert.equal(tasks.length, 5);
+  for (const t of tasks) {
+    assert.ok(there(`seiten/aufgabe-${t.record}-${t.id}.html`), t.title);
+  }
+  assert.equal(files('seiten').filter(f => /aufgabe-/.test(f)).length, tasks.length);
+});
+
+test('what the tree fetched about a person is a file per person, and the names for the search are one', () => {
+  const people = tree().people;
+  for (const p of people) {
+    const file = given(`daten/person-${p.id}.js`);
+    assert.equal(file.name, `person-${p.id}`);
+    assert.equal(file.value.person.id, p.id);
+  }
+  assert.equal(files('daten').filter(f => /person-/.test(f)).length, people.length);
+  const names = given('daten/namen.js').value;
+  assert.equal(names.length, people.length);
+  assert.ok(names.every(n => /^stammbaum\.html\?person=I\d+$/.test(n.url)), 'each opens on the tree');
+});
+
+test('nothing names the instance any more', () => {
+  for (const file of texts()) {
+    const text = read(file);
+    assert.ok(!text.includes('stammbuch-export.invalid'), `${file}: the address the instance was asked under`);
+    assert.doesNotMatch(text, /localhost:\d|127\.0\.0\.1/, `${file}: the address of an instance`);
+    assert.ok(!text.includes('index.php?route'), `${file}: a route of webtrees`);
+  }
+});
+
+test('every page, script, style and data file a page names is in the folder', () => {
+  for (const page of pages()) {
+    const html = read(page);
+    for (const m of html.matchAll(/<(?:a|link|script|img|source|iframe)\b[^>]*?\s(?:href|src)="([^"]*)"/g)) {
+      const address = m[1].replace(/&amp;/g, '&');
+      if (address === '' || address.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(address) || LATER.some(l => l.test(address))) continue;
+      const file = path.normalize(path.join('seiten', decodeURIComponent(address.split(/[?#]/)[0])));
+      assert.ok(!file.startsWith('..') && there(file), `${page} names ${address}`);
+    }
+  }
+});
+
+test('nothing writes: no form that posts, no token for one, no page for uploads', () => {
+  for (const page of pages()) {
+    const html = read(page);
+    assert.doesNotMatch(html, /<form\b[^>]*\b(?:method|action)=/i, `${page}: a form that sends`);
+    assert.doesNotMatch(html, /name="_?csrf"/i, `${page}: a token`);
+    assert.doesNotMatch(html, /"csrf":"[^"]/, `${page}: a token in its data`);
+  }
+  assert.equal(data(read('seiten/aufgaben.html'), 'au-data').canAct, false);
+  assert.equal(there('seiten/dokumente.html'), false);
+  assert.doesNotMatch(read('seiten/aufgaben.html'), /dk-data|au-tab-docs/, 'no tab for uploads');
+});
+
+test('nothing about accounts: no menu of one, no contact, a task that is taken does not say by whom', () => {
+  const tasks = data(read('seiten/aufgaben.html'), 'au-data');
   const taken = tasks.tasks.find(t => t.title === 'Nach dem alten Fotoalbum fragen');
   assert.equal(taken.user, '*');
   assert.deepEqual(taken.for, [], 'it was meant for someone outside');
   assert.deepEqual(tasks.users, []);
   assert.equal(tasks.me, '');
+  for (const file of made()) {
+    const text = read(file);
+    for (const said of ['Demo Verwalter', 'demo@example.org', '"demo"', 'wt-user-menu', 'my-account', 'logout']) {
+      assert.ok(!text.includes(said), `${file} says ${said}`);
+    }
+  }
 });
 
 test('the tree as it is accepted: nothing that waits to be checked', () => {
-  for (const file of texts()) {
+  for (const file of made()) {
     assert.doesNotMatch(read(file), /WARTETNOCH|WARTENDEAUFGABE/, file);
   }
-  assert.deepEqual(data(read('stammbaum.html'), 'lupe-data').pending, { xrefs: [], mine: [] });
+  assert.deepEqual(tree().pending, { xrefs: [], mine: [] });
 });
