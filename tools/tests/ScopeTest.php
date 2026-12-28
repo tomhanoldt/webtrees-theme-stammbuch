@@ -66,5 +66,19 @@ check('a link named twice, or a family with one person, changes nothing', functi
     same(['A', 'B'], Scope::reachable('A', [['A', 'F1'], ['B', 'F1'], ['A', 'F1'], ['A', 'F2']]));
 });
 
+check('the families of a group: those any of its people belongs to', function () use ($links): void {
+    same(['F1', 'F2', 'F3', 'F4'], Scope::families(Scope::reachable('E', $links), $links));
+    same(['F9'], Scope::families(['X'], $links));
+    same([], Scope::families(['K'], $links));
+});
+
+check('who is left out: every person and family of the tree that is not in the group', function () use ($links): void {
+    $people   = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'X', 'Y', 'Z'];
+    $families = ['F1', 'F2', 'F3', 'F4', 'F9', 'F10'];
+    // (F10 is a family without anyone: it belongs to nobody's group)
+    same(['F10', 'F9', 'K', 'X', 'Y', 'Z'], Scope::outside('E', $links, $people, $families));
+    same(['A', 'B', 'C', 'D', 'E', 'F', 'F1', 'F10', 'F2', 'F3', 'F4', 'G', 'H', 'I', 'J', 'K'], Scope::outside('Z', $links, $people, $families));
+});
+
 echo "\n$tests tests, $failed failed\n";
 exit($failed > 0 ? 1 : 0);

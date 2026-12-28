@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Familienbuch\Export;
 
+use function array_diff;
+use function array_fill_keys;
 use function array_keys;
+use function array_map;
 use function array_pop;
+use function array_values;
 use function sort;
 
 /**
@@ -50,5 +54,45 @@ final class Scope
         sort($people);
 
         return $people;
+    }
+
+    /**
+     * @param list<string>                   $people
+     * @param list<array{0:string,1:string}> $links
+     *
+     * @return list<string> the families any of these people belongs to, in the order of their ids
+     */
+    public static function families(array $people, array $links): array
+    {
+        $in       = array_fill_keys($people, true);
+        $families = [];
+        foreach ($links as [$person, $family]) {
+            if (isset($in[$person])) {
+                $families[$family] = true;
+            }
+        }
+        $families = array_map(strval(...), array_keys($families));
+        sort($families);
+
+        return $families;
+    }
+
+    /**
+     * Who an export for `$from` leaves out: every person and every family of the tree that is
+     * not in their group.
+     *
+     * @param list<array{0:string,1:string}> $links
+     * @param list<string>                   $people   everyone in the tree
+     * @param list<string>                   $families every family in the tree
+     *
+     * @return list<string> the ids of the people and families left out, in order
+     */
+    public static function outside(string $from, array $links, array $people, array $families): array
+    {
+        $in      = self::reachable($from, $links);
+        $outside = [...array_diff($people, $in), ...array_diff($families, self::families($in, $links))];
+        sort($outside);
+
+        return array_values($outside);
     }
 }

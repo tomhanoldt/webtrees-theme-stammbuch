@@ -39,6 +39,7 @@ use Personen\PersonenModule;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Stammbaum\Export;
 use Stammbaum\GraphExtractor;
 use Stammbaum\ModuleTranslations;
 use Stammbaum\StammbaumModule;
@@ -759,11 +760,15 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
 
     /**
      * @I21@ in a text: the record's name and address; no address when the member may not see it.
+     * In a static export, someone outside it has no name: the text says so in their place.
      *
      * @return array{href:string,text:string}|null
      */
     private function record(Tree $tree, string $xref): array|null
     {
+        if (Export::outside($xref)) {
+            return ['href' => '', 'text' => I18N::translate('someone who is not part of this export')];
+        }
         $record = Registry::gedcomRecordFactory()->make($xref, $tree);
         if (!$record instanceof GedcomRecord) {
             return null;
@@ -820,6 +825,9 @@ class GeschichtenModule extends AbstractModule implements ModuleCustomInterface,
     {
         if (isset($refs[$id])) {
             return ['label' => $id, 'href' => $refs[$id]];
+        }
+        if (Export::outside($id)) {
+            return ['label' => I18N::translate('someone who is not part of this export'), 'href' => ''];
         }
         $record = Registry::gedcomRecordFactory()->make($id, $tree);
 

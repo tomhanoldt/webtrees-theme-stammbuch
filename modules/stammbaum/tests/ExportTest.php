@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+// What the modules know about a static export being made. Plain PHP, run by `make test`.
+
+require __DIR__ . '/../Export.php';
+
+use Stammbaum\Export;
+
+$failed = 0;
+$tests  = 0;
+function check(string $name, callable $body): void
+{
+    global $failed, $tests;
+    $tests++;
+    try {
+        $body();
+        echo "✔ $name\n";
+    } catch (Throwable $e) {
+        $failed++;
+        echo "✖ $name\n  " . $e->getMessage() . "\n";
+    }
+}
+function same(mixed $expected, mixed $actual): void
+{
+    if ($expected !== $actual) {
+        throw new AssertionError('expected: ' . var_export($expected, true) . "\nactual:   " . var_export($actual, true));
+    }
+}
+
+check('on the site there is no export, and nobody is outside', function (): void {
+    same(false, Export::on());
+    same(false, Export::outside('I1'));
+    same(['I1', 'X1'], Export::within(['I1', 'X1']));
+});
+
+check('an export leaves out the records it is told, people and families alike', function (): void {
+    Export::leavingOut(['X1', 'X2', 'FX1']);
+    same(true, Export::on());
+    same(true, Export::outside('X1'));
+    same(true, Export::outside('FX1'));
+    same(false, Export::outside('I1'));
+    same(false, Export::outside('F1'));
+});
+
+check('of a list of ids, those inside stay, in their order', function (): void {
+    same(['I2', 'I1'], Export::within(['X1', 'I2', 'X2', 'I1']));
+    same([], Export::within(['X1']));
+});
+
+check('an export that leaves out nobody is still an export', function (): void {
+    Export::leavingOut([]);
+    same(true, Export::on());
+    same(false, Export::outside('X1'));
+});
+
+echo "\n$tests tests, $failed failed\n";
+exit($failed > 0 ? 1 : 0);

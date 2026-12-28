@@ -3,9 +3,10 @@
 # (`make export-test`). It copies the app to a temporary folder outside the repository and starts
 # it there as its own compose project on its own port, so the instance of this folder, its ./data
 # and its container are never touched: the copy has its own data folder and its own mounts. It
-# loads the family of docs/screenshots/ with the second, unconnected family (demo-gedcom.js
-# strangers) and the demo stories, then runs the command it is given inside the copy, and takes
-# everything down again, also when a step fails.
+# loads the family of docs/screenshots/ with the people nothing connects to it (demo-gedcom.js
+# strangers), the demo stories with some that name those people (fixture-stories.js), and a
+# change to the export's person that waits to be checked. Then it runs the command it is given
+# inside the copy, and takes everything down again, also when a step fails.
 #
 #   tools/export/test-instance.sh <command> [arguments]    (from the repository root)
 #
@@ -51,7 +52,12 @@ sleep 3
 
 make configure TITLE="Familie Muster" LANGUAGE=de > "$WORK/configure.log" 2>&1 || { cat "$WORK/configure.log" >&2; exit 1; }
 make tree-import GED="$WORK/demo.ged" > "$WORK/import.log" 2>&1 || { cat "$WORK/import.log" >&2; exit 1; }
-make stories-import DIR="$APP/modules/geschichten/tests/demo-geschichten" > "$WORK/stories.log" 2>&1 || { cat "$WORK/stories.log" >&2; exit 1; }
+cp -R "$APP/modules/geschichten/tests/demo-geschichten" "$WORK/stories"
+docker run --rm -v "$APP/tools/export:/t:ro" -v "$WORK/stories:/stories" node:22-alpine node /t/fixture-stories.js /stories
+make stories-import DIR="$WORK/stories" > "$WORK/stories.log" 2>&1 || { cat "$WORK/stories.log" >&2; exit 1; }
+# a change that waits: an export shows the tree as it is accepted, so neither line may be in it
+sqlite3 data/webtrees.sqlite "insert into wt_change (gedcom_id, xref, old_gedcom, new_gedcom, user_id, status)
+  select i_file, i_id, i_gedcom, i_gedcom || char(10) || '1 NOTE WARTETNOCH' || char(10) || '1 _TODO WARTENDEAUFGABE', 1, 'pending' from wt_individuals where i_id = 'I4'"
 echo "export-test: instance up on port $PORT, $(sqlite3 data/webtrees.sqlite 'select count(*) from wt_individuals') people"
 
 "$@"

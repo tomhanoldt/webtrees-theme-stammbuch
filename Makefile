@@ -207,17 +207,16 @@ export: ## The app for one person as a folder that opens without a server: make 
 # The static export tried as a whole (docs/specs/static-export.md): the made-up family, with a second
 # family that nothing connects to it, in a throwaway instance of its own (tools/export/test-instance.sh:
 # a copy of the app in a temporary folder, its own compose project and port, never this folder's ./data),
-# exported and checked. Not part of `make test`: it needs Docker and takes a minute or two. Run it
-# before every commit that touches the export.
-# (what an export must leave as it was: the accounts, what is set for them, and the sessions)
-EXPORT_UNTOUCHED := select * from wt_user; select * from wt_user_setting; select * from wt_user_gedcom_setting; select session_id, session_time, user_id from wt_session
+# exported and checked: what the folder holds (tools/export/check.js), and that the database is to the
+# last row what it was before. Not part of `make test`: it starts an instance and takes a minute or
+# two. Run it before every commit that touches the export.
 .PHONY: export-test
 export-test: ## Export the made-up family from a throwaway instance and check the folder (docs/specs/static-export.md)
 	@tools/export/test-instance.sh sh -c ' \
-		before=$$(sqlite3 data/webtrees.sqlite "$(EXPORT_UNTOUCHED)" | shasum); \
+		before=$$(sqlite3 data/webtrees.sqlite .dump | shasum); \
 		$(MAKE) --no-print-directory export PERSON=I4 OUT="$$EXPORT_TEST_OUT" || exit 1; \
-		[ "$$(sqlite3 data/webtrees.sqlite "$(EXPORT_UNTOUCHED)" | shasum)" = "$$before" ] \
-			|| { echo "export-test: the export changed the accounts, their settings or the sessions" >&2; exit 1; }; \
+		[ "$$(sqlite3 data/webtrees.sqlite .dump | shasum)" = "$$before" ] \
+			|| { echo "export-test: the export changed the database" >&2; exit 1; }; \
 		docker run --rm -v "$$EXPORT_TEST_OUT:/export:ro" -v "$$PWD/tools/export:/t:ro" $(NODE_IMAGE) node --test /t/check.js'
 
 ##@ Inspect
