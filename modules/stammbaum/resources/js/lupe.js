@@ -116,6 +116,8 @@
   // for everyone, and who is meant stands in the query (?person=I12).
   const NAMED = window.StammbuchData.frozen ? new URLSearchParams(location.search).get('person') : null;
   const START = NAMED && people.has(NAMED) ? NAMED : RAW.anchor;
+  // (the one file of an export was written for one person: its title names whom it is opened for)
+  if (START !== RAW.anchor && people.get(RAW.anchor)) document.title = document.title.replace(people.get(RAW.anchor).label, people.get(START).label);
   let anchor = START;
   // Two switches, both off at the start: a first look shows the anchor's direct
   // line with partners alone, which is the clearest. "Siblings" adds the
