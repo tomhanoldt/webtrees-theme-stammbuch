@@ -211,11 +211,13 @@ test: ## Run the unit tests of all modules and tools: JS with node:test, PHP wit
 # app's own texts exist in English, German and Spanish). Without it the language the instance shows
 # to someone who has chosen none. Only the command line counts: in the environment LANGUAGE belongs
 # to the shell.
+# TITLE="…": what the pages call the tree, where the instance's own title is not what a reader of
+# this export should see (it is in one language; nothing on the instance changes).
 #
 # The stream is unpacked beside OUT first (OUT.part) and moved into place when it is whole, so a run
 # that fails leaves no half export where one is looked for.
 .PHONY: export
-export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [LANGUAGE=es] [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
+export: ## The app for one person as a folder that opens without a server: make export PERSON=I12 OUT=/abs/folder [LANGUAGE=es] [TITLE="…"] [CONTACT=name@example.org] [ZIP=1 [PASSWORD=1]] [WIDTH=1024] [WIDTH_EVIDENCE=1600]
 	@[ -n "$(PERSON)" ] && [ -n "$(OUT)" ] || { echo 'ERROR: make export PERSON=<xref of the person> OUT=</abs/folder> [CONTACT=<an e-mail address>] [ZIP=1 [PASSWORD=1]]' >&2; exit 1; }
 	@case "$(OUT)" in /*) ;; *) echo 'ERROR: OUT must be an absolute path' >&2; exit 1 ;; esac
 	@[ -z "$(PASSWORD)" ] || [ -n "$(ZIP)" ] || { echo 'ERROR: PASSWORD=1 locks the zip: it needs ZIP=1' >&2; exit 1; }
@@ -233,7 +235,7 @@ export: ## The app for one person as a folder that opens without a server: make 
 	@set -o pipefail; $(DC) exec -T -u www-data webtrees php /opt/familienbuch/export.php familie "$(PERSON)" \
 			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
 			$(if $(ZIP),"--zip=$(notdir $(OUT))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
-			$(if $(filter command line,$(origin LANGUAGE)),"--language=$(LANGUAGE)") \
+			$(if $(filter command line,$(origin LANGUAGE)),"--language=$(LANGUAGE)") $(if $(TITLE),"--title=$(TITLE)") \
 		| tar -x -C "$(OUT).part" \
 		|| { find "$(OUT).part" -depth -delete; exit 1; }
 	@{ [ ! -d "$(OUT)" ] || rmdir "$(OUT)"; } && mv "$(OUT).part/folder" "$(OUT)"

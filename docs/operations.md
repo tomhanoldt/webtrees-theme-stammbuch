@@ -686,7 +686,7 @@ make export PERSON=I12 OUT=/abs/folder                    # the folder
 make export PERSON=I12 OUT=/abs/folder ZIP=1              # and /abs/folder.zip, to pass on as one file
 make export PERSON=I12 OUT=/abs/folder ZIP=1 PASSWORD=1   # the zip locked; its password in /abs/folder-passwort.txt
 make export PERSON=I12 OUT=/abs/folder CONTACT=name@example.org   # whom its readers write to
-make export PERSON=I12 OUT=/abs/folder LANGUAGE=es                # read in Spanish
+make export PERSON=I12 OUT=/abs/folder LANGUAGE=es TITLE="Familia Ejemplo"   # read in Spanish, under a title in that language
 make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the widths of the pictures (these are the ones without saying)
 ```
 
@@ -720,7 +720,8 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
   or the one named with `LANGUAGE` (a language webtrees has switched on; the app's own texts exist
   in English, German and Spanish). The app's words and webtrees' come in that language; what the
   family wrote (notes, tasks, sources) stays as it was written, and a story is shown in that
-  language where it has a version in it.
+  language where it has a version in it. The tree's title is the instance's; `TITLE` gives the
+  export another one (nothing on the instance changes).
 - **Maps** need a connection, as on the site.
 - **When webtrees is updated,** the export refuses to run until it was tried with the new version:
   `make export-test`, and when that passes, add the version to `TRIED_WITH` in `tools/export.php`.

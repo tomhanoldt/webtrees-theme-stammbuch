@@ -28,18 +28,21 @@ docker run --rm -v "stammbuch-export-test-playwright-$PLAYWRIGHT_VERSION:/pw" -v
     [ -d /pw/node_modules/playwright-core ] || (cd /pw && npm install --silent --no-audit --no-fund "playwright-core@$PLAYWRIGHT_VERSION") || exit 1
     node --test --test-concurrency=1 /t/browser.test.js'
 
-# The same family read in Spanish: the app's own words and webtrees' come in that language (what the
-# family wrote stays as it was written), and a language webtrees does not have is refused.
-make --no-print-directory export PERSON=I4 OUT="$OUT-es" LANGUAGE=es > "$LOG.es" 2>&1 || { cat "$LOG.es" >&2; exit 1; }
+# The same family read in Spanish, under a Spanish title: the app's own words and webtrees' come in
+# that language (what the family wrote stays as it was written), and a language webtrees does not
+# have is refused.
+make --no-print-directory export PERSON=I4 OUT="$OUT-es" LANGUAGE=es TITLE="Familia Ejemplo" CONTACT=kontakt@example.org > "$LOG.es" 2>&1 || { cat "$LOG.es" >&2; exit 1; }
 spanish() { grep -q -- "$2" "$OUT-es/$1" || { echo "export-test: $1 of the Spanish export lacks: $2" >&2; exit 1; }; }
 spanish index.html '<html lang="es">'
+spanish index.html '<a href="seiten/index.html">Familia Ejemplo</a>'
+spanish seiten/lexikon.html 'mailto:kontakt@example.org?subject=Familia%20Ejemplo">Más información</a>'
 spanish seiten/index.html '<html[^>]* lang="es"'
 spanish seiten/index.html 'Una exportación estática del árbol genealógico para Fritz Becker, creada el '
 spanish seiten/index.html 'Tareas en las que podrías ayudar'
 spanish seiten/aufgaben.html 'díselo a quien te dio esta exportación'
 spanish seiten/stammbaum.html '"Chains of evidence":"Cadenas de prueba"'
 spanish seiten/person-I4.html 'Hechos y eventos'
-! grep -q 'Stammbaum öffnen\|Weitere Aufgaben\|Tatsachen und Ereignisse' "$OUT-es/seiten/index.html" "$OUT-es/seiten/aufgaben.html" "$OUT-es/seiten/person-I4.html" \
+! grep -q 'Stammbaum öffnen\|Weitere Aufgaben\|Tatsachen und Ereignisse\|Familie Muster' "$OUT-es/seiten/index.html" "$OUT-es/seiten/aufgaben.html" "$OUT-es/seiten/person-I4.html" \
   || { echo "export-test: the Spanish export still shows German words of the app" >&2; exit 1; }
 ! make --no-print-directory export PERSON=I4 OUT="$OUT-xx" LANGUAGE=tlh > "$LOG.xx" 2>&1 && grep -q 'webtrees has no language of that tag' "$LOG.xx" \
   || { echo "export-test: a language webtrees does not have was not refused" >&2; cat "$LOG.xx" >&2; exit 1; }

@@ -52,8 +52,9 @@ final class Member implements MiddlewareInterface
 
     /**
      * @param string $language the language the member reads the pages in (a tag of webtrees, as `es`); '' for the one the instance shows by itself
+     * @param string $title    what the pages call the tree; '' for the title the instance gives it
      */
-    public function __construct(private readonly string $tree, private readonly string $xref, private readonly string $language = '')
+    public function __construct(private readonly string $tree, private readonly string $xref, private readonly string $language = '', private readonly string $title = '')
     {
     }
 
@@ -71,6 +72,10 @@ final class Member implements MiddlewareInterface
         $request = $request->withAttribute('user', $user);
 
         $trees = DB::table('gedcom')->where('gedcom_id', '>', 0)->where('gedcom_name', '=', $this->tree)->get()
+            // (the tree as the pages of this run know it: under another title, where the export names one)
+            ->each(function (object $row): void {
+                $row->title = $this->title !== '' ? $this->title : $row->title;
+            })
             ->map(Tree::fromDB(...))
             ->mapWithKeys(static fn (Tree $tree): array => [$tree->name() => $tree]);
         Registry::cache()->array()->remember('all-trees', static fn (): Collection => $trees);
