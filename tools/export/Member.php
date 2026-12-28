@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Stammbuch\Export;
+namespace Familienbuch\Export;
 
 use Fisharebest\Webtrees\Contracts\UserInterface;
 use Fisharebest\Webtrees\DB;

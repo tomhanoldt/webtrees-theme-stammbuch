@@ -29,7 +29,7 @@ use Fisharebest\Webtrees\Http\Middleware\UseTheme;
 use Fisharebest\Webtrees\Registry;
 use Fisharebest\Webtrees\Webtrees;
 use Psr\Http\Message\ServerRequestFactoryInterface;
-use Stammbuch\Export\Member;
+use Familienbuch\Export\Member;
 
 require '/var/www/webtrees/vendor/autoload.php';
 require __DIR__ . '/export/Member.php';
