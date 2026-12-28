@@ -11,6 +11,7 @@ use Fisharebest\Webtrees\I18N;
  *
  * @var string $person    for whom the export was made
  * @var string $date      when, as a reader of the page's language writes a day
+ * @var string $version   the commit of the app that made it, '' when it is not known
  * @var string $gedcom    the GEDCOM file, from a page of the export
  * @var string $app       the app's repository
  * @var string $framework the research framework's repository
@@ -21,7 +22,7 @@ use Fisharebest\Webtrees\I18N;
 ?>
 
 <div class="fb-export-foot">
-    <p><?= e(I18N::translate('A static export of the family tree for %s, made on %s. It opens without a server and without an account.', $person, $date)) ?></p>
+    <p><?= e(I18N::translate('A static export of the family tree for %s, made on %s. It opens without a server and without an account.', $person, $date)) ?><?php if ($version !== '') : ?> <?= e(I18N::translate('Made with version %s of the app.', $version)) ?><?php endif ?></p>
     <ul class="fb-export-links">
         <?php if ($contact !== '') : ?>
         <li><a href="mailto:<?= e($contact) ?>?subject=<?= e(rawurlencode($family)) ?>"><?= e(I18N::translate('Ask for more information')) ?></a></li>

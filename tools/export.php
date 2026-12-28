@@ -4,7 +4,7 @@
  * The static export (docs/specs/static-export.md): the app for one person as a folder that opens
  * without a server. Run inside the container by `make export`:
  *
- *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--title=<text>]  >  a tar stream
+ *   php /opt/familienbuch/export.php <tree> <xref of the person> [--width=1024] [--width-evidence=1600] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--title=<text>] [--made=<yyyy-mm-dd>] [--version=<commit>]  >  a tar stream
  *
  * (the two widths: how wide a picture is at most, in pixels; one that serves as evidence keeps more, see export/Pictures.php.
  * --zip: the export also as one file, a zip that holds it as a folder of that name; --password: the zip locked with a password
@@ -12,7 +12,8 @@
  * reader writes to, to hand a task in or to ask: the pages offer it as links that open the reader's mail program.
  * --language: the language the export is read in, one that webtrees has switched on; without it the language the
  * instance shows to someone who has chosen none. --title: what the pages call the tree (the instance's own title is in
- * one language, and an export may be read in another).)
+ * one language, and an export may be read in another). --made and --version: the day and the commit of the app, which
+ * `make export` puts into the folder's name and which the foot of every page and the GEDCOM's head repeat.)
  *
  * The stream holds `folder/` (the export), and with --zip `folder.zip`, with --password `folder-passwort.txt`.
  *
@@ -121,6 +122,8 @@ $locked = false; // whether the zip gets a password
 $contact = '';   // the address a reader of the export writes to
 $language = '';  // the language the pages are read in; '' for the one the instance shows by itself
 $title = '';     // what the pages call the tree; '' for the title the instance gives it
+$made = date('Y-m-d'); // the day the export is made, as whoever runs it counts the days
+$version = '';   // the commit of the app that makes it; '' when that is not known
 foreach (array_slice($argv, 3) as $option) {
     if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
         $widths[$m[1]] = (int) $m[2];
@@ -134,6 +137,10 @@ foreach (array_slice($argv, 3) as $option) {
         $language = $m[1];
     } elseif (preg_match('/^--title=(.*\S.*)$/u', $option, $m) === 1) {
         $title = trim($m[1]);
+    } elseif (preg_match('/^--made=(\d{4}-\d{2}-\d{2})$/', $option, $m) === 1) {
+        $made = $m[1];
+    } elseif (preg_match('/^--version=([A-Za-z0-9._-]{1,60})$/', $option, $m) === 1) {
+        $version = $m[1];
     } else {
         $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --contact=<an e-mail address>, --language=<a language of webtrees, as de or es>, --title=<the family\'s name on the pages>)');
     }
@@ -279,12 +286,13 @@ try {
         return preg_match('/^[a-z0-9]{1,8}$/', $type) === 1 ? ['id' => substr($file->factId(), 0, 8), 'type' => $type] : null;
     });
     // The foot of every page: for whom and when, the GEDCOM, where the app and the method come from.
-    $foot = static function () use ($family, $xref): string {
-        static $made = null;
+    $foot = static function () use ($family, $xref, $made, $version): string {
+        static $html = null;
 
-        return $made ??= view('_stammbuch_::export-foot', [
+        return $html ??= view('_stammbuch_::export-foot', [
             'person'    => trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
-            'date'      => Registry::timestampFactory()->now()->isoFormat('LL'),
+            'date'      => Registry::timestampFactory()->fromString($made, 'Y-m-d')->isoFormat('LL'),
+            'version'   => $version,
             'gedcom'    => '../familie.ged',
             'app'       => APP,
             'framework' => FRAMEWORK,
@@ -409,7 +417,8 @@ try {
     $pages->add('familie.ged', GedcomPart::file(
         $family()->title(),
         trim(strip_tags((string) Registry::individualFactory()->make($xref, $family())?->fullName())),
-        strtoupper(date('j M Y')),
+        strtoupper(date('j M Y', (int) strtotime($made))),
+        $version,
         $records,
     ));
 

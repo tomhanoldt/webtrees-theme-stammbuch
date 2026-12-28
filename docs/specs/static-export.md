@@ -362,6 +362,9 @@ Answered by Tom on 28 December 2026.
 10. **A language to read it in** (`LANGUAGE=es`): asked for with the export of a second family,
     whose relatives read Spanish. The app's own texts were German and English until then; they
     are in Spanish too now, on the site as in an export.
+11. **An export says when and by what it was made:** the day and the commit of the app are part of
+    the folder's name ("diese 2 Daten sollten mit in den Ordnernamen"), and stand at the foot of
+    every page and in the GEDCOM's head.
 
 ## What the review changed
 

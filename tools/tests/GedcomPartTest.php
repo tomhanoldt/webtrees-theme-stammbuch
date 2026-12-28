@@ -87,8 +87,10 @@ check('a media record names the files as the export holds them', function (): vo
 });
 
 check('the file: a head that says what it is, the records, the end', function (): void {
-    $file = GedcomPart::file('Family Example', 'Example Person', '28 DEC 2026', ["0 @I1@ INDI\n1 NAME A /B/", "0 @F1@ FAM\n1 HUSB @I1@"]);
-    same(true, str_starts_with($file, "0 HEAD\n1 SOUR Stammbuch\n"));
+    $file = GedcomPart::file('Family Example', 'Example Person', '28 DEC 2026', 'abc1234', ["0 @I1@ INDI\n1 NAME A /B/", "0 @F1@ FAM\n1 HUSB @I1@"]);
+    same(true, str_starts_with($file, "0 HEAD\n1 SOUR Stammbuch\n2 VERS abc1234\n2 NAME "));
+    // (made by a copy of the app that does not know its commit: the head says nothing about it)
+    same(true, str_starts_with(GedcomPart::file('F', 'P', '28 DEC 2026', '', []), "0 HEAD\n1 SOUR Stammbuch\n2 NAME "));
     same(true, str_contains($file, "\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n"));
     same(true, str_contains($file, "\n1 DATE 28 DEC 2026\n"));
     same(true, str_contains($file, 'Family Example') && str_contains($file, 'Example Person'));

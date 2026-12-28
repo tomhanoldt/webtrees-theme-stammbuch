@@ -14,12 +14,18 @@
 #   - the password is nowhere in what the export said.
 set -euo pipefail
 
-OUT=$EXPORT_TEST_OUT
-LOG=$(dirname "$OUT")/export.log
+# (the folder an export is written to carries the day and the commit of the app; the copy of the app
+# this runs in is no repository, so the test says which commit to name)
+VERSION=abc1234
+STAMP=$(date +%Y-%m-%d)-$VERSION
+BASE=$EXPORT_TEST_OUT
+OUT=$BASE-$STAMP
+LOG=$(dirname "$BASE")/export.log
 
 before=$(sqlite3 data/webtrees.sqlite .dump | shasum)
-make --no-print-directory export PERSON=I4 OUT="$OUT" ZIP=1 PASSWORD=1 CONTACT=kontakt@example.org > "$LOG" 2>&1 || { cat "$LOG" >&2; exit 1; }
+make --no-print-directory export PERSON=I4 OUT="$BASE" EXPORT_VERSION=$VERSION ZIP=1 PASSWORD=1 CONTACT=kontakt@example.org > "$LOG" 2>&1 || { cat "$LOG" >&2; exit 1; }
 cat "$LOG"
+[ -d "$OUT" ] && [ ! -e "$BASE" ] || { echo "export-test: the folder does not carry the day and the commit: expected $OUT" >&2; exit 1; }
 [ "$(sqlite3 data/webtrees.sqlite .dump | shasum)" = "$before" ] || { echo "export-test: the export changed the database" >&2; exit 1; }
 
 docker run --rm -v "$OUT:/export:ro" -v "$PWD/tools/export:/t:ro" "$NODE_IMAGE" node --test /t/check.js
@@ -41,25 +47,26 @@ docker compose exec -T -u www-data webtrees php -r '
     $db->exec("ROLLBACK");' &
 busy=$!
 sleep 1
-make --no-print-directory export PERSON=I4 OUT="$OUT-es" LANGUAGE=es TITLE="Familia Ejemplo" CONTACT=kontakt@example.org > "$LOG.es" 2>&1 || { cat "$LOG.es" >&2; exit 1; }
+make --no-print-directory export PERSON=I4 OUT="$BASE-es" EXPORT_VERSION=$VERSION LANGUAGE=es TITLE="Familia Ejemplo" CONTACT=kontakt@example.org > "$LOG.es" 2>&1 || { cat "$LOG.es" >&2; exit 1; }
 wait "$busy"
 grep -q 'The database is in use by someone else' "$LOG.es" || { echo "export-test: the export never met the locked database it was to wait for" >&2; exit 1; }
 echo "export-test: the export waited while somebody else wrote to the database"
-spanish() { grep -q -- "$2" "$OUT-es/$1" || { echo "export-test: $1 of the Spanish export lacks: $2" >&2; exit 1; }; }
+spanish() { grep -q -- "$2" "$BASE-es-$STAMP/$1" || { echo "export-test: $1 of the Spanish export lacks: $2" >&2; exit 1; }; }
 spanish index.html '<html lang="es">'
 spanish index.html '<a href="seiten/index.html">Familia Ejemplo</a>'
 spanish seiten/lexikon.html 'mailto:kontakt@example.org?subject=Familia%20Ejemplo">Más información</a>'
 spanish seiten/index.html '<html[^>]* lang="es"'
 spanish seiten/index.html 'Una exportación estática del árbol genealógico para Fritz Becker, creada el '
+spanish seiten/index.html 'Creada con la versión abc1234 de la aplicación.'
 spanish seiten/index.html 'Tareas en las que podrías ayudar'
 spanish seiten/aufgaben.html 'díselo a quien te dio esta exportación'
 spanish seiten/stammbaum.html '"Chains of evidence":"Cadenas de prueba"'
 spanish seiten/person-I4.html 'Hechos y eventos'
-! grep -q 'Stammbaum öffnen\|Weitere Aufgaben\|Tatsachen und Ereignisse\|Familie Muster' "$OUT-es/seiten/index.html" "$OUT-es/seiten/aufgaben.html" "$OUT-es/seiten/person-I4.html" \
+! grep -q 'Stammbaum öffnen\|Weitere Aufgaben\|Tatsachen und Ereignisse\|Familie Muster' "$BASE-es-$STAMP/seiten/index.html" "$BASE-es-$STAMP/seiten/aufgaben.html" "$BASE-es-$STAMP/seiten/person-I4.html" \
   || { echo "export-test: the Spanish export still shows German words of the app" >&2; exit 1; }
-! make --no-print-directory export PERSON=I4 OUT="$OUT-xx" LANGUAGE=tlh > "$LOG.xx" 2>&1 && grep -q 'webtrees has no language of that tag' "$LOG.xx" \
+! make --no-print-directory export PERSON=I4 OUT="$BASE-xx" EXPORT_VERSION=$VERSION LANGUAGE=tlh > "$LOG.xx" 2>&1 && grep -q 'webtrees has no language of that tag' "$LOG.xx" \
   || { echo "export-test: a language webtrees does not have was not refused" >&2; cat "$LOG.xx" >&2; exit 1; }
-[ ! -e "$OUT-xx" ] || { echo "export-test: a refused export left a folder" >&2; exit 1; }
+[ ! -e "$BASE-xx-$STAMP" ] && [ ! -e "$BASE-xx-$STAMP.part" ] || { echo "export-test: a refused export left a folder" >&2; exit 1; }
 echo "export-test: read in Spanish, the pages come in Spanish"
 
 [ -f "$OUT.zip" ] && [ -f "$OUT-passwort.txt" ] || { echo "export-test: the zip or its password file is missing" >&2; exit 1; }
