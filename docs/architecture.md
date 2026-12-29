@@ -455,18 +455,20 @@ is what the instance answers, made by the same handlers and views, changed in fo
   page carries for its scripts (also inside an attribute), texts inside that data, code written
   into the page. A link that goes keeps its words.
 - **One process, many pages.** webtrees is written for one page per process, and an export makes
-  every page in one. Two tabs of a person's page (notes, sources) keep the facts of the first
-  person they are asked for; `Fresh.php` makes them forget before each page. Until 28 December
-  2026 it did not exist, and every person's page of an export showed the notes and sources of the
-  first person. `make export-test` holds each person's page to that person's own notes. A new
-  version of webtrees may keep something else between pages: one more reason the tool runs only
-  with a version it was tried with. Against what is not known to be kept, every export checks
-  itself: it makes a sample of its pages and data files (people, stories, tasks) a second time,
-  in another process and in the opposite order, and compares them, leaving out the ids webtrees
-  draws anew each time (`Order.php`); a page that comes out differently depends on what was made
-  before it, and then nothing is handed over. `make export-test` tries that with the forgetting
-  switched off (`--stale`). A note's text is limited where webtrees really makes the
-  record (`NoteFactory::make()`, which does not ask `new()` as the other factories do).
+  every page in one. What webtrees works out "for this request" it keeps: two tabs of a person's
+  page (notes, sources) in themselves, a third (media) in the cache of the request under a key
+  that does not name the person. Until 28 December 2026 every person's page of an export
+  therefore showed the notes, sources and media of the first person. `Fresh.php` lets each page
+  begin as a request begins: with an empty cache of the request, and with the modules it had
+  (their files can be loaded only once) without what they kept. Against what is not known to be
+  kept, every export checks itself: it makes a sample of its pages and data files (people,
+  stories, tasks) a second time, in another process and in the opposite order, and compares
+  them, leaving out the ids webtrees draws anew each time (`Order.php`); a page that comes out
+  differently depends on what was made before it, and then nothing is handed over. That check
+  found the third tab, on the first real tree it ran on. `make export-test` tries it with the
+  fresh start switched off (`--stale`) and holds each person's page to that person's own notes
+  and media. A note's text is limited where webtrees really makes the record
+  (`NoteFactory::make()`, which does not ask `new()` as the other factories do).
 - **Data without requests.** What a page fetched (a person's details, a story's text, the names
   for the search) is written as a file that hands its content over, and the scripts ask
   `modules/stammbuch/resources/js/data.js` for it: it fetches on the site and loads the file on
