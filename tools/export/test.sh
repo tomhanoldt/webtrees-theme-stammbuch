@@ -10,6 +10,8 @@
 #     once into a volume of its own and kept there);
 #   - read in Spanish, the pages come in Spanish, and a language webtrees does not have is refused;
 #   - an export waits while somebody else writes to the database;
+#   - an export makes a sample of its pages a second time, in another order, and hands nothing over when one
+#     comes out differently: tried with what webtrees keeps between two pages left in (--stale);
 #   - an export of one branch (SCOPE=kin) holds the person's relatives and nobody else (kin-check.js);
 #   - an export during which the tree changes (an import) hands nothing over;
 #   - the zip holds the same files, opens with the password from its file and not without it;
@@ -28,6 +30,7 @@ before=$(sqlite3 data/webtrees.sqlite .dump | shasum)
 make --no-print-directory export PERSON=I4 OUT="$BASE" EXPORT_VERSION=$VERSION ZIP=1 PASSWORD=1 CONTACT=kontakt@example.org > "$LOG" 2>&1 || { cat "$LOG" >&2; exit 1; }
 cat "$LOG"
 [ -d "$OUT" ] && [ ! -e "$BASE" ] || { echo "export-test: the folder does not carry the day and the commit: expected $OUT" >&2; exit 1; }
+grep -q 'made a second time in another order, come out the same' "$LOG" || { echo "export-test: the export did not check its pages against a second making" >&2; exit 1; }
 [ "$(sqlite3 data/webtrees.sqlite .dump | shasum)" = "$before" ] || { echo "export-test: the export changed the database" >&2; exit 1; }
 
 docker run --rm -v "$OUT:/export:ro" -v "$PWD/tools/export:/t:ro" "$NODE_IMAGE" node --test /t/check.js
@@ -70,6 +73,15 @@ spanish seiten/person-I4.html 'Hechos y eventos'
   || { echo "export-test: a language webtrees does not have was not refused" >&2; cat "$LOG.xx" >&2; exit 1; }
 [ ! -e "$BASE-xx-$STAMP" ] && [ ! -e "$BASE-xx-$STAMP.part" ] || { echo "export-test: a refused export left a folder" >&2; exit 1; }
 echo "export-test: read in Spanish, the pages come in Spanish"
+
+# An export makes every page in one process, and what webtrees keeps from one page shows on the next: until
+# 28 December 2026 every person's page carried the notes and the sources of the first person. With what
+# is kept left in (--stale leaves out Fresh.php), the export's check of itself has to find it and stop.
+! make --no-print-directory export PERSON=I4 OUT="$BASE-stale" EXPORT_VERSION=$VERSION EXPORT_OPTIONS=--stale > "$LOG.stale" 2>&1 \
+  && grep -q 'comes out differently when it is made in another order' "$LOG.stale" \
+  || { echo "export-test: with what webtrees keeps between pages left in, the export was handed over all the same" >&2; cat "$LOG.stale" >&2; exit 1; }
+[ ! -e "$BASE-stale-$STAMP" ] && [ ! -e "$BASE-stale-$STAMP.part" ] || { echo "export-test: an export that was not handed over left a folder" >&2; exit 1; }
+echo "export-test: pages that depend on what was made before them are found, and the export is not handed over"
 
 # One branch of the family: the person's relatives by blood and the partner of each of them. Who that is, is
 # worked out once more from the family's whole GEDCOM (kin-check.js) and compared with what the export holds;

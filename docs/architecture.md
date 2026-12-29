@@ -460,7 +460,12 @@ is what the instance answers, made by the same handlers and views, changed in fo
   2026 it did not exist, and every person's page of an export showed the notes and sources of the
   first person. `make export-test` holds each person's page to that person's own notes. A new
   version of webtrees may keep something else between pages: one more reason the tool runs only
-  with a version it was tried with. A note's text is limited where webtrees really makes the
+  with a version it was tried with. Against what is not known to be kept, every export checks
+  itself: it makes a sample of its pages and data files (people, stories, tasks) a second time,
+  in another process and in the opposite order, and compares them, leaving out the ids webtrees
+  draws anew each time (`Order.php`); a page that comes out differently depends on what was made
+  before it, and then nothing is handed over. `make export-test` tries that with the forgetting
+  switched off (`--stale`). A note's text is limited where webtrees really makes the
   record (`NoteFactory::make()`, which does not ask `new()` as the other factories do).
 - **Data without requests.** What a page fetched (a person's details, a story's text, the names
   for the search) is written as a file that hands its content over, and the scripts ask
