@@ -120,8 +120,8 @@ test('where a text names someone outside by their record, their name stands ther
   assert.equal(task.note, 'Warum: Es soll Bilder der Hochzeit enthalten, sagt Konrad Fremd (wie @I1@).');
 });
 
-// (every page of an export is made in one process, and webtrees keeps the notes and the sources of the first
-// person it is asked for: without tools/export/Fresh.php every person's page showed those)
+// (every page of an export is made in one process, and webtrees keeps the notes, the sources and the media of
+// the first person it is asked for: without tools/export/Fresh.php every person's page showed those)
 test('webtrees\' own page of a person shows that person\'s notes and sources, and nobody else\'s', () => {
   const section = (id, name) => (read(`seiten/person-${id}.html`).match(new RegExp(`<section id="section-${name}"[\\s\\S]*?</section>`)) || [''])[0];
   // Fritz (I4) has a note of his own and one of his family, each naming a stranger by his record: both stand
@@ -135,6 +135,10 @@ test('webtrees\' own page of a person shows that person\'s notes and sources, an
   const others = people.filter(id => id !== 'I4' && section(id, 'notes').includes('Kandidat für den Paten'));
   assert.deepEqual(others, [], 'the note of one person on the page of another');
   assert.ok(people.some(id => section(id, 'notes') === ''), 'someone without notes has no notes section');
+  // the media: Fritz has a picture, and whoever has none has no such section (webtrees keeps the first
+  // person's media in the cache of the request, under a key that does not name the person)
+  assert.match(section('I4', 'media'), /bilder\/M1-/, 'the picture of the person');
+  assert.ok(people.some(id => section(id, 'media') === ''), 'someone without media has no media section');
   // the sources: more than one kind of section among the pages (each has their own)
   const kinds = new Set(people.map(id => section(id, 'sources_tab').replace(/I\d+/g, '')));
   assert.ok(kinds.size > 3, `the sources sections of ${people.length} people are of ${kinds.size} kinds`);

@@ -287,6 +287,8 @@ try {
     // The way of a page: what a page needs to be made.
     $way = [
         ReadConfigIni::class,
+        // (each page begins as a request begins: Fresh.php; --stale leaves that out, for the test of the check below)
+        ...($stale ? [] : [new Fresh()]),
         new Instance(),
         BaseUrl::class,
         new Member($name, $xref, $language, $title),
@@ -295,7 +297,6 @@ try {
         LoadRoutes::class,
         RegisterGedcomTags::class,
         BootModules::class,
-        ...($stale ? [] : [new Fresh()]),
         Router::class,
     ];
 
