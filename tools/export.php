@@ -30,6 +30,7 @@ declare(strict_types=1);
 
 use Familienbuch\Export\Addresses;
 use Familienbuch\Export\Fresh;
+use Familienbuch\Export\Order;
 use Familienbuch\Export\GedcomPart;
 use Familienbuch\Export\Instance;
 use Familienbuch\Export\Limit;
@@ -73,6 +74,7 @@ require '/var/www/webtrees/vendor/autoload.php';
 require __DIR__ . '/export/Scope.php';
 require __DIR__ . '/export/Instance.php';
 require __DIR__ . '/export/Fresh.php';
+require __DIR__ . '/export/Order.php';
 require __DIR__ . '/export/GedcomPart.php';
 require __DIR__ . '/export/Limit.php';
 require __DIR__ . '/export/Member.php';
@@ -128,6 +130,8 @@ $title = '';     // what the pages call the tree; '' for the title the instance 
 $made = date('Y-m-d'); // the day the export is made, as whoever runs it counts the days
 $version = '';   // the commit of the app that makes it; '' when that is not known
 $scope = 'all';  // who is in it: 'all' (everyone the person is connected to) or 'kin' (their relatives: one branch)
+$only = null;    // for the export's check of itself: only these pages and data files, in the opposite order, and nothing else
+$stale = false;  // for the export's own test: leave what webtrees keeps between two pages (Fresh.php), so that the check has something to find
 foreach (array_slice($argv, 3) as $option) {
     if (preg_match('/^--(width|width-evidence)=(\d{3,4})$/', $option, $m) === 1) {
         $widths[$m[1]] = (int) $m[2];
@@ -147,12 +151,21 @@ foreach (array_slice($argv, 3) as $option) {
         $version = $m[1];
     } elseif (preg_match('/^--scope=(all|kin)$/', $option, $m) === 1) {
         $scope = $m[1];
+    } elseif (preg_match('/^--only=([A-Za-z0-9_.,-]+)$/', $option, $m) === 1) {
+        $only = explode(',', $m[1]);
+    } elseif ($option === '--stale') {
+        $stale = true;
     } else {
         $fail('not an option of the export: ' . $option . ' (--width=<pixels>, --width-evidence=<pixels>, --zip=<name>, --password, --scope=all|kin, --contact=<an e-mail address>, --language=<a language of webtrees, as de or es>, --title=<the family\'s name on the pages>)');
     }
 }
 if ($name === '' || $xref === '' || $name[0] === '-' || $xref[0] === '-') {
     $fail('usage: export.php <tree> <xref of the person> [--width=<pixels>] [--width-evidence=<pixels>] [--zip=<name>] [--password] [--contact=<address>] [--language=<tag>] [--scope=all|kin] [--title=<text>]');
+}
+if ($only !== null) {
+    // (a second making of some pages says nothing by itself: what it has to say is an error)
+    $say = static function (string $line): void {
+    };
 }
 if ($locked && $zip === null) {
     $fail('--password locks the zip: it needs --zip=<name>');
@@ -282,7 +295,7 @@ try {
         LoadRoutes::class,
         RegisterGedcomTags::class,
         BootModules::class,
-        new Fresh(),
+        ...($stale ? [] : [new Fresh()]),
         Router::class,
     ];
 
@@ -355,8 +368,8 @@ try {
         return $after ??= ['script[src*="js/webtrees.min.js"]' => '<script src="' . e($theme->assetUrl('js/outline.js')) . '" data-outline="../daten/outline.js"></script>'];
     };
     // (the name webtrees gives a research task, in the language of the pages: asked once a page has been read)
-    $task = static fn (): string => trim(strip_tags(Registry::elementFactory()->make('INDI:_TODO')->label()));
-    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot, $scripts, $task);
+    $taskName = static fn (): string => trim(strip_tags(Registry::elementFactory()->make('INDI:_TODO')->label()));
+    $pages     = new Pages($out . '/folder', $addresses, $page, Export::left(), $foot, $scripts, $taskName);
     $tree      = '/tree/' . rawurlencode($name);
 
     // The pages everyone has.
@@ -370,31 +383,93 @@ try {
     $pages->page('lexikon.html', $tree . '/lexikon');
     $tasks   = Pages::carried($pages->page('aufgaben.html', $tree . '/aufgaben'), 'au-data')->tasks;
 
+    // The pages and data files there are one of per story, task and person: [how it is made, its file, where the instance answers it].
     // A story has a page, in each language it has, and its text for the sheet beside the tree.
+    $jobs = ['story' => [], 'task' => [], 'person' => []];
     foreach ($stories as $story) {
         $at = $tree . '/geschichten/' . rawurlencode($story->schluessel);
-        $pages->page('geschichte-' . $story->schluessel . '.html', $at);
-        foreach (count($story->sprachen ?? []) > 1 ? $story->sprachen : [] as $language) {
-            $pages->page('geschichte-' . $story->schluessel . '.' . $language . '.html', $at . '?sprache=' . rawurlencode($language));
+        $jobs['story'][] = ['page', 'geschichte-' . $story->schluessel . '.html', $at];
+        // (its own name: $language and $version are the export's)
+        foreach (count($story->sprachen ?? []) > 1 ? $story->sprachen : [] as $told) {
+            $jobs['story'][] = ['page', 'geschichte-' . $story->schluessel . '.' . $told . '.html', $at . '?sprache=' . rawurlencode($told)];
         }
     }
     foreach ($map->stories ?? [] as $story) {
-        $pages->data('geschichte-' . $story->schluessel . '.js', $tree . '/geschichten/' . rawurlencode($story->schluessel) . '/text');
+        $jobs['story'][] = ['data', 'geschichte-' . $story->schluessel . '.js', $tree . '/geschichten/' . rawurlencode($story->schluessel) . '/text'];
     }
-
     // A task has a page.
     foreach ($tasks as $task) {
-        $pages->page('aufgabe-' . $task->record . '-' . $task->id . '.html', $tree . '/aufgaben/' . rawurlencode($task->record) . '/' . rawurlencode($task->id));
+        $jobs['task'][] = ['page', 'aufgabe-' . $task->record . '-' . $task->id . '.html', $tree . '/aufgaben/' . rawurlencode($task->record) . '/' . rawurlencode($task->id)];
     }
-
     // What the tree fetches about one person, and that person's own page: webtrees' page of them, as the theme shows it.
     foreach ($map->people as $person) {
         if (!$person->private) {
-            $pages->data('person-' . $person->id . '.js', $tree . '/stammbaum-person/' . rawurlencode($person->id));
+            $jobs['person'][] = ['data', 'person-' . $person->id . '.js', $tree . '/stammbaum-person/' . rawurlencode($person->id)];
             // (webtrees answers only at the address it gives the page itself, with the name in it)
-            $pages->page('person-' . $person->id . '.html', substr($person->url, strlen(Instance::BASE)));
+            $jobs['person'][] = ['page', 'person-' . $person->id . '.html', substr($person->url, strlen(Instance::BASE))];
         }
     }
+    $all  = [...$jobs['story'], ...$jobs['task'], ...$jobs['person']];
+    $make = static function (array $jobs) use ($pages): void {
+        foreach ($jobs as [$how, $file, $path]) {
+            $how === 'data' ? $pages->data($file, $path) : $pages->page($file, $path);
+        }
+    };
+
+    // Asked for a second making of some of them (--only, by the check below): those, in the opposite
+    // order, and nothing else of an export. What is handed over is only compared.
+    if ($only !== null) {
+        $make(array_reverse(array_values(array_filter($all, static fn (array $job): bool => in_array($job[1], $only, true)))));
+        if (ob_get_length() > 0) {
+            throw new RuntimeException('something was printed while the pages were read a second time');
+        }
+        ob_end_clean();
+        passthru('tar -c -C ' . escapeshellarg($out) . ' .', $status);
+        exit($status);
+    }
+    $make($all);
+
+    // The check of itself: a sample of what was just made is made once more, by another process and in
+    // the opposite order (Order.php says why). A page that comes out differently depends on what was made
+    // before it; then something is kept between pages that Fresh.php does not know of, and nothing is handed over.
+    $files  = static fn (array $jobs, string $how): array => array_values(array_map(static fn (array $job): string => $job[1], array_filter($jobs, static fn (array $job): bool => $job[0] === $how)));
+    $sample = [
+        ...Order::sample($files($jobs['person'], 'page'), 8),
+        ...Order::sample($files($jobs['person'], 'data'), 8),
+        ...Order::sample($files($jobs['story'], 'page'), 3),
+        ...Order::sample($files($jobs['story'], 'data'), 2),
+        ...Order::sample($files($jobs['task'], 'page'), 3),
+    ];
+    if ($sample !== []) {
+        $again   = $out . '/again';
+        $options = array_values(array_filter(array_slice($argv, 3), static fn (string $option): bool => !str_starts_with($option, '--zip=') && $option !== '--password'));
+        mkdir($again, 0o700);
+        $second = proc_open([PHP_BINARY, __FILE__, $name, $xref, ...$options, '--only=' . implode(',', $sample)], [0 => ['file', '/dev/null', 'r'], 1 => ['file', $again . '.tar', 'w'], 2 => STDERR], $pipes);
+        if ($second === false || proc_close($second) !== 0) {
+            throw new RuntimeException('the pages could not be made a second time to compare them');
+        }
+        exec('tar -x -C ' . escapeshellarg($again) . ' -f ' . escapeshellarg($again . '.tar') . ' 2>&1', $said, $status);
+        if ($status !== 0) {
+            throw new RuntimeException('the pages made a second time could not be read: ' . implode(' ', $said));
+        }
+        foreach ($sample as $file) {
+            $at    = (str_ends_with($file, '.js') ? 'daten/' : Addresses::PAGES . '/') . $file;
+            $parts = Order::parts(Order::settled((string) file_get_contents($out . '/folder/' . $at)), Order::settled(is_file($again . '/folder/' . $at) ? (string) file_get_contents($again . '/folder/' . $at) : ''));
+            if ($parts !== null) {
+                throw new RuntimeException($at . ' comes out differently when it is made in another order, from byte ' . $parts['at'] . ': something is kept from one page to the next'
+                    . ' (tools/export/Fresh.php), and other pages of this export may show what belongs to another. Nothing is handed over.'
+                    . "\n  as made first:  … " . preg_replace('/\s+/', ' ', $parts['first']) . " …\n  as made again:  … " . preg_replace('/\s+/', ' ', $parts['second']) . ' …');
+            }
+        }
+        // (the second making is not part of the export)
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($again, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
+            $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+        }
+        rmdir($again);
+        unlink($again . '.tar');
+        $say('Checked: ' . count($sample) . ' of its pages and data files, made a second time in another order, come out the same.');
+    }
+
     $pages->data('namen.js', '/module/_personen_/Names/' . rawurlencode($name));
     // (Natural Earth, public domain: the file says where it is from)
     $outline = json_decode((string) file_get_contents(Webtrees::MODULES_DIR . 'stammbuch/resources/map/outline.json'), false, 512, JSON_THROW_ON_ERROR);

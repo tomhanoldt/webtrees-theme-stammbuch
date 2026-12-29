@@ -734,6 +734,12 @@ make export PERSON=I12 OUT=/abs/folder WIDTH=1024 WIDTH_EVIDENCE=1600   # the wi
   notices at its end (it compares the tree's records and the stories' files with what they were
   at its start), says so and hands nothing over. Run it again when the import is through. The folder
   must be empty or not there, and it must not be inside a repository: an export is the family's data.
+- **It checks itself.** Besides the last look at every file (nothing names the instance, nothing
+  points at a record left out) and the comparison of the tree before and after, an export makes
+  some of its pages a second time in another order and compares them: "Checked: … come out the
+  same". If it says instead that a page comes out differently, pages of the export may show what
+  belongs to another page; nothing is handed over then, and the cause is something webtrees
+  keeps from one page to the next (`docs/architecture.md`, "The static export").
 - **A person's own page** is webtrees' page of them: facts, relatives, stories, sources, notes, the
   evidence, places. Research tasks are not on it (they have their own page): not among the facts
   and not among the notes, and where a person's only notes were those of tasks, the page has no

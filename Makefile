@@ -244,7 +244,7 @@ export: ## The app for one person as a folder that opens without a server: make 
 			$(if $(WIDTH),--width=$(WIDTH)) $(if $(WIDTH_EVIDENCE),--width-evidence=$(WIDTH_EVIDENCE)) \
 			$(if $(ZIP),"--zip=$(notdir $(EXPORT_TO))") $(if $(PASSWORD),--password) $(if $(CONTACT),"--contact=$(CONTACT)") \
 			$(if $(filter command line,$(origin LANGUAGE)),"--language=$(LANGUAGE)") $(if $(TITLE),"--title=$(TITLE)") \
-			$(if $(SCOPE),"--scope=$(SCOPE)") --made=$(EXPORT_DATE) "--version=$(EXPORT_VERSION)" \
+			$(if $(SCOPE),"--scope=$(SCOPE)") --made=$(EXPORT_DATE) "--version=$(EXPORT_VERSION)" $(EXPORT_OPTIONS) \
 		| tar -x -C "$(EXPORT_TO).part" \
 		|| { find "$(EXPORT_TO).part" -depth -delete; exit 1; }
 	@{ [ ! -d "$(EXPORT_TO)" ] || rmdir "$(EXPORT_TO)"; } && mv "$(EXPORT_TO).part/folder" "$(EXPORT_TO)"
