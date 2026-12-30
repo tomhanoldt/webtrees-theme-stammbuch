@@ -452,10 +452,18 @@
    * heights (`parents`, y) and its children's lines leave to the right
    * (`kids`, y). Of two families whose lines share heights, the one on the
    * left lane crosses the other's vertical with each child line that lies
-   * within it, the one on the right with each parent line. laneTracks orders
-   * the families to keep those crossings few (top-down to start, then
-   * swapping neighbours while it helps), and families whose lines never share
-   * heights share a lane. Returns id => {lane, lanes}.
+   * within it, the one on the right with each parent line.
+   *
+   * laneTracks decides, for every two families whose lines share heights,
+   * which of them runs left of the other: the way round that crosses less.
+   * The pairs with the most to gain are settled first; a pair that would
+   * close a circle (a left of b, b left of c, c left of a) goes the other way
+   * round. What comes out is an order without circles, and a family's lane is
+   * the longest chain of families that must run left of it: families whose
+   * lines never share heights are not compared and share a lane where they
+   * can, so a gap is as narrow as that order allows. (Channel routing in
+   * circuit layout works the same way: a graph of who must be left of whom,
+   * then tracks filled from the left.) Returns id => {lane, lanes}.
    */
   const spanOf = f => { const ys = [...f.parents, ...f.kids]; return [Math.min(...ys), Math.max(...ys)]; };
   const inside = (y, [a, b]) => y > a && y < b;
@@ -464,26 +472,42 @@
     a.kids.filter(y => inside(y, sb)).length + b.parents.filter(y => inside(y, sa)).length;
 
   function laneTracks(families, margin = 0) {
-    const order = [...families].sort((a, b) => Math.min(...a.parents) - Math.min(...b.parents) || (a.id < b.id ? -1 : 1));
-    const spans = new Map(order.map(f => [f.id, spanOf(f)]));
-    const cost = (a, b) => pairCrossings(a, b, spans.get(a.id), spans.get(b.id));
-    for (let changed = true, rounds = 0; changed && rounds < order.length * order.length; rounds++) {
-      changed = false;
-      for (let i = 0; i + 1 < order.length; i++) {
-        const a = order[i], b = order[i + 1];
-        if (cost(b, a) < cost(a, b)) { order[i] = b; order[i + 1] = a; changed = true; }
+    const fams = [...families].sort((a, b) => Math.min(...a.parents) - Math.min(...b.parents) || (a.id < b.id ? -1 : 1));
+    const spans = new Map(fams.map(f => [f.id, spanOf(f)]));
+    const overlap = (x, y) => x[0] < y[1] + margin && y[0] < x[1] + margin;
+    // every two families that need two lanes, and what it saves to have the second one on the left
+    const pairs = [];
+    for (let i = 0; i < fams.length; i++) {
+      for (let j = i + 1; j < fams.length; j++) {
+        const a = fams[i], b = fams[j], sa = spans.get(a.id), sb = spans.get(b.id);
+        if (overlap(sa, sb)) pairs.push({ a, b, gain: pairCrossings(a, b, sa, sb) - pairCrossings(b, a, sb, sa) });
       }
     }
-    // in that order, each family one lane right of the last one its lines overlap
-    const overlap = (x, y) => x[0] < y[1] + margin && y[0] < x[1] + margin;
+    pairs.sort((p, q) => Math.abs(q.gain) - Math.abs(p.gain));
+    // who runs right of whom, never in a circle
+    const rightOf = new Map(fams.map(f => [f.id, []]));
+    const reaches = (from, to, seen = new Set()) => {
+      if (from === to) return true;
+      seen.add(from);
+      return rightOf.get(from).some(next => !seen.has(next) && reaches(next, to, seen));
+    };
+    for (const { a, b, gain } of pairs) {
+      let [left, right] = gain > 0 ? [b, a] : [a, b];
+      if (reaches(right.id, left.id)) [left, right] = [right, left];
+      rightOf.get(left.id).push(right.id);
+    }
+    // a family's lane: the longest chain of families left of it
+    const leftOf = new Map(fams.map(f => [f.id, []]));
+    for (const [left, rights] of rightOf) for (const r of rights) leftOf.get(r).push(left);
     const out = new Map();
-    let lanes = 0;
-    order.forEach((f, i) => {
-      let lane = 0;
-      for (let j = 0; j < i; j++) if (overlap(spans.get(f.id), spans.get(order[j].id))) lane = Math.max(lane, out.get(order[j].id).lane + 1);
-      out.set(f.id, { lane });
-      lanes = Math.max(lanes, lane + 1);
-    });
+    const laneOf = id => {
+      if (!out.has(id)) {
+        out.set(id, { lane: 0 }); // (set first: there is no circle, this only guards against one)
+        out.get(id).lane = Math.max(-1, ...leftOf.get(id).map(laneOf)) + 1;
+      }
+      return out.get(id).lane;
+    };
+    const lanes = Math.max(0, ...fams.map(f => laneOf(f.id) + 1));
     for (const v of out.values()) v.lanes = lanes;
     return out;
   }

@@ -71,8 +71,15 @@ One chart with three views of the same people, switched on the page (Baum | Lupe
 grow with the zoom, people not connected to the anchor are left out. The tree view spreads the
 columns sideways only as far as needed: each gap gets room for its lanes (`columnScale()` in
 graph.js, widths from the lanes at rest), cards keep their width. It draws its lines like a metro map: each
-family gets its own lane in the gap right of the parents' column (`laneTracks()` in graph.js,
-ordered for few crossings, from the rest positions), lines run across, along the lane and across
+family gets a lane in the gap right of the parents' column (`laneTracks()` in graph.js, from
+the rest positions). For every two families whose lines share heights it is decided which runs
+left of the other, the way round that crosses less, the pairs with the most to gain first and
+never in a circle; a family's lane is the longest chain of families left of it, so families
+whose lines never share heights share a lane. Until 30 December 2026 neighbours of a top-down
+list were swapped, which never compared two families once a third stood between them; on the
+real tree's default view the gaps had 66 crossings that way and have none now (with 37 lanes
+instead of 25), and with everybody on the map 367 instead of 463 (with 56 lanes instead of 66).
+Lines run across, along the lane and across
 again, with rounded corners, so vertical runs never lie on top of each other. The lanes follow
 the current positions (recomputed while the map moves, lines glide to a new lane), so families
 the lens pulls together never share one. In the layout's sweeps brothers and sisters pull each
