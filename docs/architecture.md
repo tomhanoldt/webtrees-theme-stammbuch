@@ -113,9 +113,17 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   4. exchanges: a sweep moves each person towards their people and can leave two neighbours the
      wrong way round (a couple with her above him while his parents stand above her father, so
      that the two lines cross). In every column two neighbouring blocks (a person with the
-     partners beside them) change places, or a block turns round, where that makes their links
-     shorter or frees a crossing. Only the crossings among those people's own links are counted:
-     they stand next to each other, so nobody else's change.
+     partners beside them) change places, or a block turns round, where that takes out crossings
+     or, with as many crossings, makes their links shorter.
+  Steps 3 and 4 do not count the same thing. The sweeps (`cost`, `countCrossings`) take every
+  parent-child link as a line of its own, which makes a couple with several children cross
+  itself. The exchanges count the lines as they are drawn (`drawnCrossings`): a family's lines
+  meet in one hub at its parents' mean height and run from there to each child, and two families
+  cross where their hubs stand one way round and two of their children, or two of their parents,
+  the other. On the two real trees (30 December 2026) the default view has no crossing left that
+  way (3 before the exchanges), and with everybody on the map 9 instead of 19 and 578 instead of
+  749. Next: let the sweeps count the same way, and move a block to its best place in the column
+  instead of past one neighbour.
   The frame of step 1 reaches two generations up on purpose. Tried and dropped on 30 December
   2026, measured on two real trees: the strict pedigree all the way up (the anchor's ancestors'
   own lines then never cross, but all crossings rose by a quarter and by more than double, because
@@ -123,8 +131,8 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   every brother and sister (a third fewer crossings on the larger tree, but it was 40 % taller and
   the anchor's parents stood 119 rows apart; more crossings on the smaller one); and exchanges
   inside the sweeps with crossings first (up to a third fewer crossings, over a second per view).
-  The counts take each parent-child link as a line of its own, so a family with several children
-  adds a constant: compare arrangements by them, do not read them as what the eye sees.
+  (Those counts were link by link, see above: compare arrangements by them, do not read them as
+  what the eye sees.)
   Siblings and further partners grow outwards (father's side up, mother's side down); the inner
   grandparent's siblings go beyond the outer one when that scores better (both variants are tried).
 - In the tree view a family's lines are drawn whole as long as they run through the view

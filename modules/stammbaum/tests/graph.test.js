@@ -1317,7 +1317,7 @@ test('layout: far ancestors are untangled, the parents of a couple stand as the 
   }
 });
 
-test('layout: exchanging neighbours far up takes crossings out that the sweeps leave, and nothing else changes for the worse', () => {
+test('layout: exchanging neighbours takes out crossings as they are drawn, and nothing else changes for the worse', () => {
   let withIt = 0, without = 0;
   for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const data = randomTree(seed, 6);
@@ -1325,9 +1325,9 @@ test('layout: exchanging neighbours far up takes crossings out that the sweeps l
     const a = G.analyse(m, data.anchor);
     const plain = G.layout(m, a.gen, { rowY: ROW, colX: 300, root: data.anchor, untangle: false });
     const pos = G.layout(m, a.gen, { rowY: ROW, colX: 300, root: data.anchor });
-    const before = G.layoutStats(m, plain, 'parent'), after = G.layoutStats(m, pos, 'parent');
-    assert.ok(after.crossings <= before.crossings, `seed ${seed}: crossings ${after.crossings} vs ${before.crossings}`);
-    withIt += after.crossings; without += before.crossings;
+    const before = G.drawnCrossings(m, plain), after = G.drawnCrossings(m, pos);
+    assert.ok(after <= before, `seed ${seed}: crossings ${after} vs ${before}`);
+    withIt += after; without += before;
     // nobody overlaps, and the anchor's own pedigree stands where it stood
     const byCol = new Map();
     for (const [id, q] of pos) { if (!byCol.has(q.x)) byCol.set(q.x, []); byCol.get(q.x).push(q.y); }
@@ -1338,7 +1338,27 @@ test('layout: exchanging neighbours far up takes crossings out that the sweeps l
     const own = m.families.get(m.people.get(data.anchor).famc);
     for (const id of [data.anchor, own && own.husband, own && own.wife].filter(Boolean)) near(pos.get(id).y, plain.get(id).y, `seed ${seed}: ${id} moved`);
   }
-  assert.ok(withIt < without, `crossings over twelve random trees: ${withIt} with the exchanges, ${without} without`);
+  assert.ok(withIt < without * 0.8, `crossings as drawn over twelve random trees: ${withIt} with the exchanges, ${without} without`);
+});
+
+// What the eye sees. A family's lines meet in one hub between its parents and run from there to each
+// child: two families cross where their hubs stand one way round and two of their children the other
+// (or two of their parents). Counting each parent-child link as a line of its own, as the sweeps do,
+// counts a couple with several children as crossing itself.
+test('drawnCrossings counts the lines as they are drawn: a family does not cross itself', () => {
+  const people = ['F', 'M', 'K1', 'K2', 'K3', 'G', 'H', 'L1', 'L2'].map(id => person(id, id, 'X'));
+  const m = G.buildModel(raw(people, [family('A', 'F', 'M', ['K1', 'K2', 'K3']), family('B', 'G', 'H', ['L1', 'L2'])], 'K1'));
+  const at = rows => new Map(Object.entries(rows).map(([id, [c, r]]) => [id, { x: c * 300, y: r * ROW }]));
+  // two couples one above the other, their children in the same order: nothing crosses
+  const tidy = at({ F: [0, 0], M: [0, 1], G: [0, 2], H: [0, 3], K1: [1, 0], K2: [1, 1], K3: [1, 2], L1: [1, 3], L2: [1, 4] });
+  assert.equal(G.drawnCrossings(m, tidy), 0);
+  assert.ok(G.layoutStats(m, tidy, 'parent').crossings > 0, 'the count link by link sees crossings here');
+  // one child of the lower couple above the children of the upper one: its line crosses their three
+  const one = at({ F: [0, 0], M: [0, 1], G: [0, 2], H: [0, 3], L1: [1, 0], K1: [1, 1], K2: [1, 2], K3: [1, 3], L2: [1, 4] });
+  assert.equal(G.drawnCrossings(m, one), 3);
+  // a stranger between a couple: her line to the hub crosses one of theirs
+  const between = at({ F: [0, 0], G: [0, 1], M: [0, 2], H: [0, 3], K1: [1, 0], K2: [1, 1], K3: [1, 2], L1: [1, 3], L2: [1, 4] });
+  assert.equal(G.drawnCrossings(m, between), 1);
 });
 
 // The tree draws a family's lines whole as long as they run through the view, also when the people
