@@ -384,18 +384,26 @@
 
     const cold = sv('g'), hot = sv('g'), dots = sv('g');
 
-    // A line between two points. In the tree the lines of a family meet in its hub, which sits on the
-    // family's lane in the gap right of the parents (G.laneTracks), so the hubs of families whose lines
-    // share heights do not lie on each other.
-    const link = (a, b, st, isHot, width, quiet = false) => {
+    // Lines in the tree run like a metro map: across to the family's own lane,
+    // along it, and across into the child, with rounded corners. `shape`:
+    // 'toHub' (parent to hub: across, then along), 'fromHub' (along, then
+    // across), anything else a soft curve (the lens, couples without children).
+    const elbow = (a, b, alongFirst) => {
+      const dx = b.x - a.x, dy = b.y - a.y, sy = Math.sign(dy) || 1, sx = Math.sign(dx) || 1;
+      const r = Math.min(12 * zoom, Math.abs(dy), Math.abs(dx));
+      if (Math.abs(dy) < 0.5) return `M${a.x},${a.y} H${b.x}`;
+      return alongFirst
+        ? `M${a.x},${a.y} V${b.y - sy * r} Q${a.x},${b.y} ${a.x + sx * r},${b.y} H${b.x}`
+        : `M${a.x},${a.y} H${b.x - sx * r} Q${b.x},${a.y} ${b.x},${a.y + sy * r} V${b.y}`;
+    };
+    const link = (a, b, st, isHot, width, shape, quiet = false) => {
       const near = mode === 'tree' ? clamp(zoom, 0.6, 1.2) : Math.min(Math.max(a.k, b.k), 1.2);
       const len = Math.hypot(b.x - a.x, b.y - a.y);
       // In the lens a long line fades out: it leads away from what is looked at. In the tree a line is
       // drawn whole, also to people outside the view, and has to stay readable along its whole way.
       const fade = isHot ? 1 : Math.max(mode === 'tree' ? 0.7 : 0, 1 / (1 + (len / reach) ** 2));
       const mx = (a.x + b.x) / 2;
-      // a curve that leaves and arrives level, in the tree as in the lens
-      const d = `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
+      const d = mode === 'tree' && shape ? elbow(a, b, shape === 'fromHub') : `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
       (isHot ? hot : cold).append(sv('path', {
         class: 'edge', d,
         stroke: st.color, 'stroke-dasharray': st.dash || false,
@@ -452,9 +460,9 @@
         const tone = story && vp.length === 2 ? shade.couple(vp[0], vp[1]) : '';
         if (vp.length === 2 && coupleTale(f)) linkMark(vp[0], { x: (outP(vp[0]).x + outP(vp[1]).x) / 2 + 14 * P.get(vp[0]).k, y: (outP(vp[0]).y + outP(vp[1]).y) / 2 }, P.get(vp[0]).k, tone === 'full', coupleLinks(f));
         if (tone === 'full') link(outP(vp[0]), outP(vp[1]), TALE, true, 1.4);
-        else if (tone) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, false, 0.8, tone === 'pale');
+        else if (tone) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, false, 0.8, undefined, tone === 'pale');
         else if (vp.length === 2 && onPath(vp[0], vp[1])) link(outP(vp[0]), outP(vp[1]), PATH, true, 1.4);
-        else if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8, faint(...vp));
+        else if (vp.length === 2) link(outP(vp[0]), outP(vp[1]), { color: 'var(--lupe-edge)', dash: '2 5' }, vp.some(active), 0.8, undefined, faint(...vp));
         else if (vp.length === 1 && hp.length) stub(outP(vp[0]), towards(hp, outP(vp[0]), 0.1), P.get(vp[0]).k);
         continue;
       }
@@ -489,10 +497,10 @@
       for (const pid of vp) {
         // with a story: the parent's line is as strong as the strongest link it carries
         const tone = story ? strongest([...f.kids.map(c => shade.child(pid, c)), ...f.parents.filter(o => o !== pid).map(o => shade.couple(pid, o))]) : '';
-        if (tone === 'full') link(outP(pid), hub, TALE, true, 1.4);
-        else if (tone) link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, false, 0.8, tone === 'pale');
-        else if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4);
-        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8, faint(pid) || f.kids.every(c => AROUND.has(c)));
+        if (tone === 'full') link(outP(pid), hub, TALE, true, 1.4, 'toHub');
+        else if (tone) link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, false, 0.8, 'toHub', tone === 'pale');
+        else if (f.kids.some(c => onPath(pid, c)) || f.parents.some(o => onPath(pid, o))) link(outP(pid), hub, PATH, true, 1.4, 'toHub');
+        else link(outP(pid), hub, { color: 'var(--lupe-edge)', dash: '' }, active(pid) || anyKidActive || f.kids.some(c => line(pid, c)), 0.8, 'toHub', faint(pid) || f.kids.every(c => AROUND.has(c)));
       }
       for (const cid of vk) {
         const child = people.get(cid);
@@ -500,10 +508,10 @@
         // documented one): its line to the child is drawn as a questioned link, not as a sure one
         const st = statusOf(child.famc === f.id ? child.status : 'CHALLENGED');
         const tone = story ? strongest(f.parents.map(p => shade.child(p, cid))) : '';
-        if (tone === 'full') link(hub, inP(cid), { ...TALE, dash: st.dash }, true, 1.4);
-        else if (tone) link(hub, inP(cid), st, false, 1, tone === 'pale');
-        else if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4);
-        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1, faint(cid));
+        if (tone === 'full') link(hub, inP(cid), { ...TALE, dash: st.dash }, true, 1.4, 'fromHub');
+        else if (tone) link(hub, inP(cid), st, false, 1, 'fromHub', tone === 'pale');
+        else if (f.parents.some(p => onPath(p, cid))) link(hub, inP(cid), PATH, true, 1.4, 'fromHub');
+        else link(hub, inP(cid), st, active(cid) || parentActive || f.parents.some(p => line(p, cid)), 1, 'fromHub', faint(cid));
         // a story about this very link: a dot on the line, just before the child
         if (f.parents.some(p => TALES.byLink.has(`${p}>${cid}`))) {
           const to = inP(cid);
