@@ -1354,3 +1354,69 @@ test('inView: a family whose people lie around the view still runs through it', 
   assert.equal(G.inView([at(850, 650)], w, h, margin), true, 'inside the margin');
   assert.equal(G.inView([], w, h, margin), false, 'nobody');
 });
+
+// Three families in one gap, as a real tree had them: a father above (H), a father below him (S) and
+// a couple below (P), each with one child lower down. H and S share heights, S and P share heights,
+// H and P do not. The lines are free of crossings with P on the left lane, S right of it and H right
+// of S. Comparing only neighbours of a top-down list never compares S with P once H stands between.
+test('laneTracks: a family between two others does not hide what those two cost each other', () => {
+  const fams = [fam('H', [105], [308]), fam('S', [282], [485]), fam('P', [460, 635], [660])];
+  const lanes = G.laneTracks(fams);
+  assert.equal(G.laneCrossings(fams, lanes), 0);
+  assert.ok(lanes.get('P').lane < lanes.get('S').lane && lanes.get('S').lane < lanes.get('H').lane, JSON.stringify([...lanes]));
+});
+
+// Against the order of the neighbours' swaps (the way before 30 December 2026) and against the best
+// order there is, tried out in full, on many small gaps.
+test('laneTracks: fewer crossings than swapping neighbours, and close to the best there is', () => {
+  const spanOf = f => { const ys = [...f.parents, ...f.kids]; return [Math.min(...ys), Math.max(...ys)]; };
+  const inside = (y, [a, b]) => y > a && y < b;
+  const pair = (a, b) => a.kids.filter(y => inside(y, spanOf(b))).length + b.parents.filter(y => inside(y, spanOf(a))).length;
+  // crossings of an order: everybody left of everybody after them whose lines share heights
+  const crossings = order => {
+    let n = 0;
+    for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) n += pair(order[i], order[j]);
+    return n;
+  };
+  const swapped = fams => {
+    const order = [...fams].sort((a, b) => Math.min(...a.parents) - Math.min(...b.parents) || (a.id < b.id ? -1 : 1));
+    for (let changed = true, rounds = 0; changed && rounds < order.length * order.length; rounds++) {
+      changed = false;
+      for (let i = 0; i + 1 < order.length; i++) {
+        if (pair(order[i + 1], order[i]) < pair(order[i], order[i + 1])) { [order[i], order[i + 1]] = [order[i + 1], order[i]]; changed = true; }
+      }
+    }
+    return crossings(order);
+  };
+  const best = fams => {
+    let least = Infinity;
+    (function permute(rest, order) {
+      if (!rest.length) { least = Math.min(least, crossings(order)); return; }
+      rest.forEach((f, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...order, f]));
+    })(fams, []);
+    return least;
+  };
+  let seed = 7;
+  const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  let now = 0, before = 0, optimum = 0, lanesNow = 0;
+  for (let round = 0; round < 300; round++) {
+    const fams = [];
+    for (let i = 0; i < 3 + rnd(4); i++) {
+      const top = rnd(12) * 100;
+      const parents = rnd(3) ? [top, top + 100 * (1 + rnd(3))] : [top];
+      const kids = Array.from({ length: 1 + rnd(3) }, () => top - 300 + rnd(9) * 100 + 50);
+      fams.push(fam('f' + i, parents, kids));
+    }
+    const lanes = G.laneTracks(fams);
+    const got = G.laneCrossings(fams, lanes);
+    // families whose lines share heights never share a lane
+    for (const a of fams) for (const b of fams) {
+      if (a === b) continue;
+      const [sa, sb] = [spanOf(a), spanOf(b)];
+      if (sa[0] < sb[1] && sb[0] < sa[1]) assert.notEqual(lanes.get(a.id).lane, lanes.get(b.id).lane, `round ${round}: ${a.id} and ${b.id} on one lane`);
+    }
+    now += got; before += swapped(fams); optimum += best(fams); lanesNow += lanes.get(fams[0].id).lanes;
+  }
+  assert.ok(now < before, `crossings over 300 gaps: ${now} now, ${before} with the neighbours' swaps`);
+  assert.ok(now <= optimum * 1.05, `crossings over 300 gaps: ${now} now, ${optimum} at best`);
+});
