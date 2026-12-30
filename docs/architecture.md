@@ -116,6 +116,11 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   branches" (`lupe.branches` in the viewer's browser), off by default.
   Siblings and further partners grow outwards (father's side up, mother's side down); the inner
   grandparent's siblings go beyond the outer one when that scores better (both variants are tried).
+- In the tree view a family's lines are drawn whole as long as they run through the view
+  (`inView()`), also to its people outside it, whose cards are not drawn. Before, a line was drawn
+  only between cards in the view and shrank to a dashed stub when the parents left it, so long
+  branches vanished while the map was dragged. A stub now stands only for somebody who is not on
+  the map at all (the siblings switched off).
 - The layout is only the rest position, computed once per anchor. `physicsStep()` moves the map:
   damped particles in their generation's column, springs to the rest position and along links,
   the person under the lens pulls relatives in (strength 1/(1+steps)^2, up to 3 steps) and holds
