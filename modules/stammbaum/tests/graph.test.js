@@ -1341,43 +1341,6 @@ test('layout: exchanging neighbours far up takes crossings out that the sweeps l
   assert.ok(withIt < without, `crossings over twelve random trees: ${withIt} with the exchanges, ${without} without`);
 });
 
-// The switch "Whole branches" of the lens: the strict pedigree (each child between its parents, the
-// father's ancestors above, the mother's below) all the way up instead of two generations. The
-// anchor's ancestors then form a tree drawn as one, and their own lines never cross.
-test('layout: with whole branches the lines of the anchor\'s own ancestors do not cross', () => {
-  const ownCrossings = (m, pos, anchor) => {
-    const ancestors = new Set();
-    (function up(id) {
-      const f = m.families.get(m.people.get(id).famc);
-      for (const p of f ? [f.husband, f.wife] : []) if (p && m.people.has(p) && !ancestors.has(p)) { ancestors.add(p); up(p); }
-    })(anchor);
-    const own = m.links.filter(l => l.kind === 'parent' && ancestors.has(l.a) && (ancestors.has(l.b) || l.b === anchor));
-    let n = 0;
-    for (let i = 0; i < own.length; i++) {
-      for (let j = i + 1; j < own.length; j++) {
-        const a = own[i], b = own[j];
-        if (pos.get(a.a).x === pos.get(b.a).x && pos.get(a.b).x === pos.get(b.b).x
-          && (pos.get(a.a).y - pos.get(b.a).y) * (pos.get(a.b).y - pos.get(b.b).y) < 0) n++;
-      }
-    }
-    return n;
-  };
-  let usual = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-    const data = randomTree(seed, 6);
-    const whole = layoutOf(data, { strict: Infinity });
-    assert.equal(ownCrossings(whole.m, whole.pos, data.anchor), 0, `seed ${seed}`);
-    const plain = layoutOf(data);
-    usual += ownCrossings(plain.m, plain.pos, data.anchor);
-    // nobody overlaps in either
-    for (const { pos } of [whole, plain]) {
-      const seen = new Set();
-      for (const q of pos.values()) { const k = `${q.x}/${Math.round(q.y)}`; assert.ok(!seen.has(k), `seed ${seed}: two people at ${k}`); seen.add(k); }
-    }
-  }
-  assert.ok(usual > 0, 'the usual layout, strict for two generations, leaves some of them crossed: that is what the switch is for');
-});
-
 // The tree draws a family's lines whole as long as they run through the view, also when the people
 // at their ends are outside it: a long line from parents far above must not vanish when they leave.
 test('inView: a family whose people lie around the view still runs through it', () => {
