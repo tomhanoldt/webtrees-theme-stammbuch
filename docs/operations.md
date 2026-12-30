@@ -806,4 +806,19 @@ About the app; what concerns one server is in its `INSTANCE.md`.
     minutes. The pictures are 125 MB of that; `WIDTH` and `WIDTH_EVIDENCE` make them narrower.
   - On a server that is in use, other readers write session rows while an export runs; that the
     export itself writes nothing is tried on the throwaway instance, which has no other reader.
+- Stammbaum, the tree view's layout (`docs/architecture.md`, "The map layout"):
+  - **Gaps, a task of its own.** Between the people of a column the tree leaves empty stretches, up
+    to 74 card heights on the larger real tree with siblings and surroundings shown (measured
+    30 December 2026; they are older than that day's work). People beyond the anchor's own
+    pedigree are fitted into the nearest free rows and then only change places: nothing moves
+    them together. What is wanted is to close up, not to sort anew: shorten the empty stretches
+    without bringing back crossings, and measure height and crossings as drawn before and after.
+  - Crossings: the default view of both real trees has none as drawn. With everybody on the map
+    485 are left on the larger tree and 9 on the smaller. The sweeps still count link by link
+    (`cost`), the exchanges and the carrying count as drawn (`drawnCrossings`); letting the sweeps
+    count the same way was left, since the last step brought 16 per cent and this one is a deeper
+    change for less.
+  - Two cards lying on each other were seen once on the live site with siblings and surroundings
+    shown and could not be reproduced: at rest the layout has nobody closer than a row, for every
+    combination of the two switches.
 - `make configure` is not yet tried on an instance started with `make up` ("A fresh instance").
