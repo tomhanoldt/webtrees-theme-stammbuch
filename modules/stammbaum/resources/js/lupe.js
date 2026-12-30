@@ -194,13 +194,13 @@
   }
   function computeLanes() {
     LANES = new Map();
-    for (const fams of familiesByGap(cur).values()) for (const [id, v] of G.laneTracks(fams, ROW_Y * 0.2)) LANES.set(id, v);
+    for (const fams of familiesByGap(cur).values()) for (const [id, v] of G.laneTracks(fams, LANE_APART)) LANES.set(id, v);
   }
   // The gaps' widths come from the lanes at rest, so the columns do not shift
   // while the map moves; lanes added on the way squeeze into the gap.
   function computeColumns() {
     const lanes = new Map();
-    for (const [gap, fams] of familiesByGap(target)) lanes.set(gap, [...G.laneTracks(fams, ROW_Y * 0.2).values()][0].lanes);
+    for (const [gap, fams] of familiesByGap(target)) lanes.set(gap, [...G.laneTracks(fams, LANE_APART).values()][0].lanes);
     XS = G.columnScale(lanes, { colX: COL_X, cardW: CARD_W, laneW: LANE_W, minGap: MIN_GAP });
   }
 
@@ -239,6 +239,9 @@
   // The tree view spreads the columns sideways: the cards keep their width and
   // each gap gets the room its lanes need (XS, set in computeLanes).
   const LANE_W = 32, MIN_GAP = 96;
+  // Two families share a lane only when their lines end at least this far apart: closer, the end of
+  // one and the start of the other read as one line.
+  const LANE_APART = ROW_Y * 0.5;
   let XS = G.columnScale(new Map(), { colX: COL_X, cardW: CARD_W, laneW: LANE_W, minGap: MIN_GAP });
   const view = (p, w, hgt) => (mode === 'tree' ? G.flatView(p, cam, zoom, w, hgt, XS) : project(p, w, hgt));
   // moving the camera by a screen distance
