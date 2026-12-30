@@ -176,15 +176,45 @@ stories-import: ## Replace all stories: make stories-import DIR=/abs/stories-fol
 	@mv data/geschichten.neu data/geschichten && rm -rf data/geschichten.alt
 
 .PHONY: backup
-backup: ## Copy ./data to ./backups/data-<timestamp> (stop first for a consistent SQLite copy)
-	@mkdir -p backups
-	cp -a data "backups/data-$$(date +%Y%m%d-%H%M%S)"
-	@ls -1d backups/data-* | tail -1
+# Every import makes a copy first (the research folder's make import calls this), so the copies are the one
+# thing here that grows without end: 33 of them once filled a disk. Only the newest KEEP stay. Nothing else
+# in the backups folder is touched: the family's archived suggestions (pending-*.json) lie there too.
+KEEP    ?= 5
+DATA    ?= data
+BACKUPS ?= backups
+backup: ## Copy ./data to ./backups/data-<timestamp> and keep the newest KEEP copies (default 5); stop first for a consistent SQLite copy: make backup [KEEP=5]
+	@case "$(KEEP)" in ''|*[!0-9]*|0) echo 'ERROR: KEEP=<how many copies stay>, a number from 1 on (default 5)' >&2; exit 1;; esac
+	@[ -d "$(DATA)" ] || { echo 'ERROR: there is no data folder $(DATA)' >&2; exit 1; }
+	@mkdir -p "$(BACKUPS)"
+	@t="$(BACKUPS)/data-$$(date +%Y%m%d-%H%M%S)"; \
+		[ ! -e "$$t" ] || { echo "ERROR: $$t is there already (two backups within one second): run it again" >&2; exit 1; }; \
+		cp -a "$(DATA)" "$$t" || exit 1; echo "$$t"; \
+		n=$$(( $$(ls -1d "$(BACKUPS)"/data-* | wc -l) - $(KEEP) )); [ $$n -gt 0 ] || exit 0; \
+		ls -1d "$(BACKUPS)"/data-* | sort | head -n $$n | while IFS= read -r old; do rm -rf "$$old" || exit 1; done; \
+		echo "$$n older copies removed, the newest $(KEEP) stay ($(BACKUPS))"
+
+# The backup on made-up folders: the copy is there, only the newest KEEP copies stay, and nothing else in
+# the backups folder is touched (the archived suggestions of the family lie there too).
+.PHONY: backup-test
+backup-test:
+	@t=$$(mktemp -d) && mkdir -p "$$t/data/media" "$$t/backups" && echo tree > "$$t/data/webtrees.sqlite" && echo picture > "$$t/data/media/a.jpg" \
+		&& for n in 1 2 3 4 5 6 7; do mkdir "$$t/backups/data-2026010$$n-120000" && echo old > "$$t/backups/data-2026010$$n-120000/webtrees.sqlite"; done \
+		&& echo '{}' > "$$t/backups/pending-20260101-120000.json" && mkdir "$$t/backups/other" \
+		&& out=$$($(MAKE) --no-print-directory backup DATA="$$t/data" BACKUPS="$$t/backups" KEEP=3 2>&1) \
+		&& new=$$(ls -1d "$$t"/backups/data-* | tail -1) \
+		&& { [ "$$(cat "$$new/webtrees.sqlite")" = tree ] && [ "$$(cat "$$new/media/a.jpg")" = picture ] || { echo "backup-test: the new copy does not hold the data: $$out"; exit 1; }; } \
+		&& { [ "$$(ls -1d "$$t"/backups/data-* | wc -l | tr -d ' ')" = 3 ] || { echo "backup-test: KEEP=3 left $$(ls -1d "$$t"/backups/data-* | wc -l | tr -d ' ') copies: $$out"; exit 1; }; } \
+		&& { [ -d "$$t/backups/data-20260107-120000" ] && [ -d "$$t/backups/data-20260106-120000" ] && [ ! -e "$$t/backups/data-20260105-120000" ] || { echo "backup-test: not the newest copies were kept"; ls "$$t/backups"; exit 1; }; } \
+		&& { [ -f "$$t/backups/pending-20260101-120000.json" ] && [ -d "$$t/backups/other" ] || { echo "backup-test: something else in the backups folder was touched"; exit 1; }; } \
+		&& { echo "$$out" | grep -q "5 older copies removed" || { echo "backup-test: the run does not say what it removed: $$out"; exit 1; }; } \
+		&& { ! $(MAKE) --no-print-directory backup DATA="$$t/data" BACKUPS="$$t/backups" KEEP=none > /dev/null 2>&1 || { echo "backup-test: KEEP=none was taken"; exit 1; }; } \
+		&& { ! $(MAKE) --no-print-directory backup DATA="$$t/nothing" BACKUPS="$$t/backups" > /dev/null 2>&1 || { echo "backup-test: a missing data folder was taken"; exit 1; }; } \
+		&& rm -rf "$$t" && echo "backup-test: ok"
 
 ##@ Development
 
 .PHONY: test
-test: ## Run the unit tests of all modules and tools: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
+test: backup-test ## Run the unit tests of all modules and tools: JS with node:test, PHP with plain assert scripts (throwaway containers, nothing on the host)
 	docker run --rm -v "$(CURDIR)/modules:/app" -w /app $(NODE_IMAGE) node --test --test-reporter=spec stammbuch/tests/*.test.js stammbaum/tests/*.test.js zahlen/tests/*.test.js geschichten/tests/*.test.js personen/tests/*.test.js aufgaben/tests/*.test.js dokumente/tests/*.test.js
 	@# the PHP tests run in the webtrees image itself: the same PHP, no extra dependencies
 	@for t in modules/*/tests/*Test.php; do \

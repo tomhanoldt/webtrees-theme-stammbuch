@@ -59,7 +59,13 @@ make tree-import GED=<abs file> MEDIA=<abs dir>
   has to publish it (a VPN, a reverse proxy), and the links need the address it is reached by:
   set `BASE_URL` in `.env` to that address and `make restart`.
 - **Back up before every change to the data**: `make backup` copies `./data` to
-  `backups/data-<timestamp>` (git-ignored). Restore = stop, copy the folder back, start.
+  `backups/data-<timestamp>` (git-ignored). Restore = stop, copy the folder back, start. Only the
+  newest five copies stay (`KEEP=<number>` for another limit): every import makes one, and they are
+  the one thing here that grows without end. Nothing else in `backups/` is removed.
+- **Moving to another computer** needs no dump and no tool: the database is one file in `data/`.
+  `make down`, copy the whole folder (not a clone: `data/`, `.env` and `INSTANCE.md` are not in git),
+  `make up` on the new machine. The research folder's side of it: the framework's
+  `knowledge/MOVING.md`.
 - Data: the research repo (`../research`) owns the GEDCOM. It builds GEDCOM and media and runs
   `make -C ../webtrees-theme-stammbuch tree-import GED=<file> MEDIA=<dir>`. A re-import replaces the tree's
   records and deletes webtrees' pending changes; settings, accounts and modules stay (they live in
