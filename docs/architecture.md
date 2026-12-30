@@ -75,7 +75,8 @@ family gets a lane in the gap right of the parents' column (`laneTracks()` in gr
 the rest positions). For every two families whose lines share heights it is decided which runs
 left of the other, the way round that crosses less, the pairs with the most to gain first and
 never in a circle; a family's lane is the longest chain of families left of it, so families
-whose lines never share heights share a lane. Until 30 December 2026 neighbours of a top-down
+whose lines never share heights share a lane (they have to end half a row apart at least:
+closer, the end of one and the start of the other read as one line). Until 30 December 2026 neighbours of a top-down
 list were swapped, which never compared two families once a third stood between them; on the
 real tree's default view the gaps had 66 crossings that way and have none now (with 37 lanes
 instead of 25), and with everybody on the map 367 instead of 463 (with 56 lanes instead of 66).
