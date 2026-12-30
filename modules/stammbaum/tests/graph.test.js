@@ -501,11 +501,12 @@ test('layout: a busy family keeps the anchor\'s line close together', () => {
 
 test('layout: brothers and sisters pull each other, so their family spreads less and crosses less', () => {
   // summed over random trees: spread of each family's children and parent-line crossings,
-  // with the siblings' pull and without it
+  // with the siblings' pull and without it. The pull works in the sweeps: they are compared as
+  // they leave the tree, before neighbours change places (that step has its own test).
   const measure = siblingPull => {
     let spread = 0, crossings = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      const { m, pos } = layoutOf(randomTree(seed, 5), { siblingPull });
+      const { m, pos } = layoutOf(randomTree(seed, 5), { siblingPull, untangle: false });
       for (const f of m.families.values()) {
         const ys = f.children.map(id => pos.get(id).y);
         if (ys.length > 1) spread += Math.max(...ys) - Math.min(...ys) - (ys.length - 1) * ROW;
@@ -1279,4 +1280,63 @@ test('addDetails: the facsimiles that lie at the sources are kept, person after 
   G.addDetails(model, { person: { id: 'I2' }, families: [], sources: {}, sourceMedia: [] });
   G.addDetails(model, { person: { id: 'I2' }, families: [], sources: { S2: 'Brief' }, sourceMedia: { S2: ['M2', 'M3'] } });
   assert.deepEqual(model.sourceMedia, { S1: ['M1'], S2: ['M2', 'M3'] });
+});
+
+// Far up, beyond the strict pedigree, people are fitted in next to whom they are linked to. A couple
+// there can end up with her above him while his parents stand above her father: their lines cross,
+// although one exchange (her father above his parents, or the couple the other way round) frees them.
+function farCouple(withHerMother) {
+  const people = [], families = [];
+  const p = (id, sex) => { people.push(person(id, id, 'X', { sex })); return id; };
+  const couple = (id, h, w, kids) => families.push(family(id, h && p(h, 'M'), w && p(w, 'F'), kids));
+  p('R', 'M');
+  couple('F1', 'P', 'Pw', ['R']);          // parents
+  couple('F2', 'G', 'Gw', ['P']);          // grandparents
+  couple('F3', 'GG', 'GGw', ['G']);        // great-grandparents: the last of the strict pedigree
+  couple('F4', 'HE', 'SHE', ['GG']);       // the couple far up
+  couple('F5', 'HISF', 'HISM', ['HE']);    // his parents, each with parents of their own
+  couple('F6', 'HERF', withHerMother ? 'HERM' : '', ['SHE']); // her father (and mother)
+  couple('F7', 'A1', 'A2', ['HISF']);
+  couple('F8', 'A3', 'A4', ['HISM']);
+  couple('F9', 'B1', 'B2', ['GGw']);       // another branch beside them
+  return raw(people, families, 'R');
+}
+
+test('layout: far ancestors are untangled, the parents of a couple stand as the couple stands', () => {
+  for (const withHerMother of [false, true]) {
+    const { m, pos } = layoutOf(farCouple(withHerMother));
+    const stats = G.layoutStats(m, pos, 'parent');
+    assert.equal(stats.crossings, 0, `her mother ${withHerMother}: ${[...pos].filter(([id]) => /^H|SHE/.test(id)).map(([id, q]) => `${id} ${q.x / 300}/${Math.round(q.y)}`).join(', ')}`);
+    // couples still stand next to each other, nobody between them
+    for (const f of m.families.values()) {
+      if (!f.husband || !f.wife) continue;
+      const between = [...pos].filter(([id, q]) => q.x === pos.get(f.husband).x && id !== f.husband && id !== f.wife
+        && (q.y - pos.get(f.husband).y) * (q.y - pos.get(f.wife).y) < 0);
+      assert.deepEqual(between.map(([id]) => id), [], `${f.id}: somebody between the couple`);
+    }
+  }
+});
+
+test('layout: exchanging neighbours far up takes crossings out that the sweeps leave, and nothing else changes for the worse', () => {
+  let withIt = 0, without = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    const data = randomTree(seed, 6);
+    const m = G.buildModel(data);
+    const a = G.analyse(m, data.anchor);
+    const plain = G.layout(m, a.gen, { rowY: ROW, colX: 300, root: data.anchor, untangle: false });
+    const pos = G.layout(m, a.gen, { rowY: ROW, colX: 300, root: data.anchor });
+    const before = G.layoutStats(m, plain, 'parent'), after = G.layoutStats(m, pos, 'parent');
+    assert.ok(after.crossings <= before.crossings, `seed ${seed}: crossings ${after.crossings} vs ${before.crossings}`);
+    withIt += after.crossings; without += before.crossings;
+    // nobody overlaps, and the anchor's own pedigree stands where it stood
+    const byCol = new Map();
+    for (const [id, q] of pos) { if (!byCol.has(q.x)) byCol.set(q.x, []); byCol.get(q.x).push(q.y); }
+    for (const ys of byCol.values()) {
+      ys.sort((p, q) => p - q);
+      for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= ROW - 1e-6, `seed ${seed}: two people ${ys[i] - ys[i - 1]} apart`);
+    }
+    const own = m.families.get(m.people.get(data.anchor).famc);
+    for (const id of [data.anchor, own && own.husband, own && own.wife].filter(Boolean)) near(pos.get(id).y, plain.get(id).y, `seed ${seed}: ${id} moved`);
+  }
+  assert.ok(withIt < without, `crossings over twelve random trees: ${withIt} with the exchanges, ${without} without`);
 });
