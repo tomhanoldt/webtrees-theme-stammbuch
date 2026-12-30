@@ -1023,6 +1023,63 @@
       if (now < bestCost - 1e-9) { bestCost = now; best = new Map(y); }
     }
 
+    // Last, exchanges. A sweep moves each person towards their people, and two neighbours can be left
+    // the wrong way round: a couple with her above him while his parents stand above her father, so
+    // that the two lines cross. In every column two neighbouring blocks (a person with the partners
+    // beside them) change places, or a block turns round, where that makes the links of those people
+    // shorter or frees a crossing. The anchor's tree stays where it is, and nobody leaves the gap
+    // between two of its people.
+    if (opts.untangle !== false) {
+      const linksOf = new Map(ids.map(i => [i, []]));
+      for (const l of model.links) { linksOf.get(l.a).push(l); linksOf.get(l.b).push(l); }
+      // What the links of these people cost, as `cost` counts it: their length, and their crossings
+      // with each other. The people stand next to each other in their column, so changing places
+      // among them changes no crossing with anybody else's link.
+      const local = (moved, y) => {
+        const mine = [...new Set(moved.flatMap(id => linksOf.get(id)))];
+        let total = 0;
+        mine.forEach((l, i) => {
+          total += near(l.a, l.b) * Math.abs(y.get(l.a) - y.get(l.b));
+          if (l.kind !== 'parent') return;
+          for (let j = i + 1; j < mine.length; j++) {
+            const o = mine[j];
+            if (o.kind !== 'parent' || col(o.a) !== col(l.a) || col(o.b) !== col(l.b)) continue;
+            if ((y.get(l.a) - y.get(o.a)) * (y.get(l.b) - y.get(o.b)) < 0) total += rowY * 2 * Math.max(near(l.a, l.b), near(o.a, o.b));
+          }
+        });
+        return total;
+      };
+      // the order `to` on the rows these people stand on, if that is better
+      const tryOrder = (from, to) => {
+        const rows = from.map(id => best.get(id));
+        const before = local(from, best);
+        to.forEach((id, i) => best.set(id, rows[i]));
+        if (local(from, best) < before - 1e-9) return true;
+        from.forEach((id, i) => best.set(id, rows[i]));
+        return false;
+      };
+      for (let round = 0, changed = true; changed && round < 8; round++) {
+        changed = false;
+        for (const c of cols) {
+          const column = [...byCol.get(c).fixed, ...byCol.get(c).free].sort((p, q) => best.get(p) - best.get(q));
+          // runs of free people between the fixed ones, each run cut into blocks of partners
+          const blocks = [];
+          column.forEach((id, i) => {
+            const last = blocks[blocks.length - 1];
+            if (fixed.has(id)) blocks.push(null);
+            else if (last && i && partners.get(id).includes(column[i - 1])) last.push(id);
+            else blocks.push([id]);
+          });
+          for (let i = 0; i < blocks.length; i++) {
+            const a = blocks[i], b = blocks[i + 1];
+            if (a && a.length > 1 && tryOrder(a, [...a].reverse())) { a.reverse(); changed = true; }
+            if (a && b && tryOrder([...a, ...b], [...b, ...a])) { blocks[i] = b; blocks[i + 1] = a; changed = true; }
+          }
+        }
+      }
+      bestCost = cost(model, best, rowY, col, near);
+    }
+
     const pos = new Map();
     for (const id of model.people.keys()) pos.set(id, { x: col(id) * colX, y: best.get(id) });
     return { pos, score: bestCost };

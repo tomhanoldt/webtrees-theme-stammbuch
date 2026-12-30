@@ -97,12 +97,18 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   counts 0.9 however well the parent is documented. Without a citation on the link the evidence
   is the best `QUAY` anywhere in the record of the person reached (`quay`: at the person, under
   the name, an event or a residence).
-- The map layout (`layout()` in graph.js) is built around a root person in three steps:
+- The map layout (`layout()` in graph.js) is built around a root person in four steps:
   1. a fixed frame: root with partners and descendants, siblings, parents and grandparents
      (each child between its parents, paternal siblings above, maternal below), packed by contours;
   2. everyone else fitted in as whole families in the nearest free space;
   3. sweeps that pull those people towards their relatives inside their gaps, weighted by closeness
      to the root (near links count most), keeping only improvements.
+  4. exchanges: a sweep moves each person towards their people and can leave two neighbours the
+     wrong way round (a couple with her above him while his parents stand above her father, so
+     that the two lines cross). In every column two neighbouring blocks (a person with the
+     partners beside them) change places, or a block turns round, where that makes their links
+     shorter or frees a crossing. Only the crossings among those people's own links are counted:
+     they stand next to each other, so nobody else's change.
   Siblings and further partners grow outwards (father's side up, mother's side down); the inner
   grandparent's siblings go beyond the outer one when that scores better (both variants are tried).
 - The layout is only the rest position, computed once per anchor. `physicsStep()` moves the map:
