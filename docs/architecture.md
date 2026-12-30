@@ -109,11 +109,6 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
      partners beside them) change places, or a block turns round, where that makes their links
      shorter or frees a crossing. Only the crossings among those people's own links are counted:
      they stand next to each other, so nobody else's change.
-  The frame of step 1 reaches two generations up (`opts.strict`): a strict pedigree further up
-  keeps every ancestor's branch together, and the lines of the anchor's own ancestors then never
-  cross, but the side branches that are fitted in around it cross more (on the two real trees all
-  crossings rose by a quarter and by more than double). The lens offers it as the switch "Whole
-  branches" (`lupe.branches` in the viewer's browser), off by default.
   Siblings and further partners grow outwards (father's side up, mother's side down); the inner
   grandparent's siblings go beyond the outer one when that scores better (both variants are tried).
 - In the tree view a family's lines are drawn whole as long as they run through the view
