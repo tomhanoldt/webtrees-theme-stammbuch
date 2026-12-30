@@ -79,11 +79,11 @@ whose lines never share heights share a lane. Until 30 December 2026 neighbours 
 list were swapped, which never compared two families once a third stood between them; on the
 real tree's default view the gaps had 66 crossings that way and have none now (with 37 lanes
 instead of 25), and with everybody on the map 367 instead of 463 (with 56 lanes instead of 66).
-The lines of a family meet in its hub, which sits on the family's lane, and run from there as
-curves that leave and arrive level, as in the lens (since 30 December 2026; before, they ran
-across, along the lane and across again with rounded corners, which Tom found odd to read). A
-child linked to a second family of parents, the candidate beside the one that counts, gets that
-line drawn as a questioned link. The lanes follow
+Lines run across, along the lane and across
+again, with rounded corners, so vertical runs never lie on top of each other. (For an hour on
+30 December 2026 the tree drew curves as the lens does; Tom looked at them and wanted the
+corners back: "das war besser".) A child linked to a second family of parents, the candidate
+beside the one that counts, gets that line drawn as a questioned link. The lanes follow
 the current positions (recomputed while the map moves, lines glide to a new lane), so families
 the lens pulls together never share one. In the layout's sweeps brothers and sisters pull each
 other a little (`siblingPull`), so a family's children stay together and fewer lines cross. 'Lupe': the fisheye map.
