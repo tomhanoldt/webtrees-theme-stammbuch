@@ -126,6 +126,10 @@
   // goes on around the line. `net` is the part of the family on the map.
   let siblings = store.get('lupe.siblings') === '1';
   let surround = store.get('lupe.surround') === '1';
+  // "whole branches": the strict pedigree all the way up (each child between its parents), so the
+  // lines of the anchor's own ancestors never cross; the side branches then cross more
+  let branches = store.get('lupe.branches') === '1';
+  const layoutOf = (net, gen) => G.layout(net, gen, { colX: COL_X, rowY: ROW_Y, root: anchor, strict: branches ? Infinity : undefined });
   // who is on the map and who of them is faint (G.scope, tested)
   // The family's stories (modules/geschichten), when there are any. One of them can be shown on
   // the map: its main people full, those beside them half, everyone else pale, with the links it
@@ -142,7 +146,7 @@
   let A = G.analyse(net, anchor);
   // Rest positions: the layout around the anchor, computed once per anchor.
   // The physics below lets everybody drift from there, never jump.
-  let target = G.layout(net, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor });
+  let target = layoutOf(net, A.gen);
   const cur = new Map([...target].map(([id, p]) => [id, { ...p }]));
   const cam = { ...cur.get(anchor) };
 
@@ -866,7 +870,7 @@
     YEARS = G.columnYears(net, A.gen, { step: 1 });
     FAMS = famsOf(net);
     popFor = null;
-    restAt(G.layout(net, A.gen, { colX: COL_X, rowY: ROW_Y, root: anchor }));
+    restAt(layoutOf(net, A.gen));
     computeColumns();
     computeLanes();
     if (!cur.has(focus)) focus = anchor;
@@ -1781,6 +1785,14 @@
     siblings = !siblings;
     siblingsBtn.setAttribute('aria-pressed', String(siblings));
     store.set('lupe.siblings', siblings ? '1' : '0');
+    reshow();
+  });
+  const branchesBtn = $('lupe-branches');
+  branchesBtn.setAttribute('aria-pressed', String(branches));
+  branchesBtn.addEventListener('click', () => {
+    branches = !branches;
+    branchesBtn.setAttribute('aria-pressed', String(branches));
+    store.set('lupe.branches', branches ? '1' : '0');
     reshow();
   });
   aroundBtn.addEventListener('click', () => {

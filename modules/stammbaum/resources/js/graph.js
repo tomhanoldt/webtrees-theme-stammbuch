@@ -766,7 +766,7 @@
     // parents). Further up, a strict pedigree would push the anchor's own
     // parents a quarter of the tree away, out of the lens; those ancestors
     // are fitted in next to their child instead, like everybody else.
-    const STRICT = 2;
+    const STRICT = opts.strict ?? 2;
     // `inner` marks the parent on the inside of a branch (the father's mother,
     // the mother's father): their brothers and sisters are handed back as
     // `extras`, and the caller puts them beyond the outer parent, so they do
