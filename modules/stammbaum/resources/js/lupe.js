@@ -65,6 +65,7 @@
   const DISTORT = 3.2;              // Sarkar-Brown distortion
   const K_SHOW = 0.45, K_LABEL = 0.62, K_SUB = 1.0; // scale thresholds
   const HUB_DX = 26;                // how far a family junction sits right of its parents
+  const PORT = 4;                   // tree: how far below (out) or above (in) a card's middle a line is attached
 
   const SVGNS = 'http://www.w3.org/2000/svg';
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -370,8 +371,11 @@
       ? id => { const p = P.get(id); return p && A.gen.has(id) && p.x > -margin && p.x < w + margin && p.y > -margin && p.y < hgt + margin; }
       : id => P.has(id) && P.get(id).k >= K_SHOW;
     // where links leave and enter a person: the card edges in the tree view
-    const outP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x + CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
-    const inP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x - CARD_W / 2 * p.k, y: p.y, k: p.k } : p; };
+    // (In the tree a line leaves a card a little below its middle and enters one a little above it:
+    // people of two neighbouring columns stand on the same rows, and a line going out of one and a line
+    // coming in to the other would otherwise lie on each other in the gap and read as one line.)
+    const outP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x + CARD_W / 2 * p.k, y: p.y + PORT * p.k, k: p.k } : p; };
+    const inP = id => { const p = P.get(id); return mode === 'tree' ? { x: p.x - CARD_W / 2 * p.k, y: p.y - PORT * p.k, k: p.k } : p; };
     const active = id => id === focus || id === hover;
     // a story on the map decides who is pale; otherwise the list's filter and the surroundings do
     const dimmed = id => (story ? shade.person(id) === 'pale' : (matches !== null && !matches.has(id)) || AROUND.has(id));
@@ -485,7 +489,7 @@
         at += (goal - at) * 0.25;
         if (Math.abs(goal - at) < 0.002) at = goal; else lanesMoving = true;
         LANE_AT.set(f.id, at);
-        hub = { x: right + gap * at, y: mean(vp.map(i => P.get(i).y)), k };
+        hub = { x: right + gap * at, y: mean(vp.map(i => outP(i).y)), k };
       } else {
         hub = { x: Math.max(...vp.map(i => P.get(i).x)) + HUB_DX * k, y: mean(vp.map(i => P.get(i).y)), k };
       }
