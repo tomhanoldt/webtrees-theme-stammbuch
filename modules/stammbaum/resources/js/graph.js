@@ -1050,39 +1050,45 @@
     // Last, exchanges. A sweep moves each person towards their people, and two neighbours can be left
     // the wrong way round: a couple with her above him while his parents stand above her father, so
     // that the two lines cross. In every column two neighbouring blocks (a person with the partners
-    // beside them) change places, or a block turns round, where that makes the links of those people
-    // shorter or frees a crossing. The anchor's tree stays where it is, and nobody leaves the gap
-    // between two of its people.
+    // beside them) change places, or a block turns round, where that takes out crossings as they are
+    // drawn (drawnCrossings) or, with as many crossings, makes their links shorter. The anchor's tree
+    // stays where it is, and nobody leaves the gap between two of its people.
     if (opts.untangle !== false) {
       const linksOf = new Map(ids.map(i => [i, []]));
       for (const l of model.links) { linksOf.get(l.a).push(l); linksOf.get(l.b).push(l); }
-      // What the links of these people cost, as `cost` counts it: their length, and their crossings
-      // with each other. The people stand next to each other in their column, so changing places
-      // among them changes no crossing with anybody else's link.
+      const drawn = drawnFamilies(model, col);
+      const famsOf = new Map(ids.map(i => [i, []]));
+      const inGap = new Map();
+      for (const f of drawn) {
+        for (const id of [...f.parents, ...f.kids]) famsOf.get(id).push(f);
+        if (!inGap.has(f.gap)) inGap.set(f.gap, []);
+        inGap.get(f.gap).push(f);
+      }
+      // What these people's places cost: the crossings of their families' lines with every other
+      // family of the same gap, and the length of their own links.
       const local = (moved, y) => {
-        const mine = [...new Set(moved.flatMap(id => linksOf.get(id)))];
-        let total = 0;
-        mine.forEach((l, i) => {
-          total += near(l.a, l.b) * Math.abs(y.get(l.a) - y.get(l.b));
-          if (l.kind !== 'parent') return;
-          for (let j = i + 1; j < mine.length; j++) {
-            const o = mine[j];
-            if (o.kind !== 'parent' || col(o.a) !== col(l.a) || col(o.b) !== col(l.b)) continue;
-            if ((y.get(l.a) - y.get(o.a)) * (y.get(l.b) - y.get(o.b)) < 0) total += rowY * 2 * Math.max(near(l.a, l.b), near(o.a, o.b));
+        const mine = new Set(moved.flatMap(id => famsOf.get(id)));
+        let crossed = 0, length = 0;
+        for (const f of mine) {
+          for (const g of inGap.get(f.gap)) {
+            if (g === f || (mine.has(g) && g.id < f.id)) continue;
+            crossed += familiesCross(f, g, y);
           }
-        });
-        return total;
+        }
+        for (const l of new Set(moved.flatMap(id => linksOf.get(id)))) length += near(l.a, l.b) * Math.abs(y.get(l.a) - y.get(l.b));
+        return [crossed, length];
       };
       // the order `to` on the rows these people stand on, if that is better
       const tryOrder = (from, to) => {
         const rows = from.map(id => best.get(id));
-        const before = local(from, best);
+        const [crossed, length] = local(from, best);
         to.forEach((id, i) => best.set(id, rows[i]));
-        if (local(from, best) < before - 1e-9) return true;
+        const [nowCrossed, nowLength] = local(from, best);
+        if (nowCrossed < crossed || (nowCrossed === crossed && nowLength < length - 1e-9)) return true;
         from.forEach((id, i) => best.set(id, rows[i]));
         return false;
       };
-      for (let round = 0, changed = true; changed && round < 8; round++) {
+      for (let round = 0, changed = true; changed && round < 12; round++) {
         changed = false;
         for (const c of cols) {
           const column = [...byCol.get(c).fixed, ...byCol.get(c).free].sort((p, q) => best.get(p) - best.get(q));
@@ -1116,6 +1122,40 @@
     if (!points.length) return false;
     const xs = points.map(p => p.x), ys = points.map(p => p.y);
     return Math.max(...xs) > -margin && Math.min(...xs) < w + margin && Math.max(...ys) > -margin && Math.min(...ys) < h + margin;
+  }
+
+  /*
+   * The lines as they are drawn. A family's lines meet in one hub in the gap right of its parents,
+   * at their mean height, and run from there to each child. Two families of a gap cross where their
+   * hubs stand one way round and two of their children the other (right of the hubs), or two of
+   * their parents (left of them). A family never crosses itself.
+   */
+  function drawnFamilies(model, colOf) {
+    const out = [];
+    for (const f of model.families.values()) {
+      const parents = [f.husband, f.wife].filter(id => id && model.people.has(id));
+      const kids = f.children.filter(id => model.people.has(id));
+      if (parents.length && kids.length) out.push({ id: f.id, parents, kids, gap: Math.max(...parents.map(colOf)) });
+    }
+    return out;
+  }
+  const hubY = (f, y) => f.parents.reduce((t, p) => t + y.get(p), 0) / f.parents.length;
+  // how often the lines of two families of one gap cross
+  function familiesCross(f, g, y) {
+    const d = hubY(f, y) - hubY(g, y);
+    let n = 0;
+    for (const c of f.kids) for (const k of g.kids) if (d * (y.get(c) - y.get(k)) < 0) n++;
+    for (const p of f.parents) for (const q of g.parents) if ((y.get(p) - y.get(q)) * d < 0) n++;
+    return n;
+  }
+  function drawnCrossings(model, pos) {
+    const y = new Map([...pos].map(([id, p]) => [id, p.y]));
+    const fams = drawnFamilies(model, id => pos.get(id).x);
+    let n = 0;
+    for (let i = 0; i < fams.length; i++) {
+      for (let j = i + 1; j < fams.length; j++) if (fams[i].gap === fams[j].gap) n += familiesCross(fams[i], fams[j], y);
+    }
+    return n;
   }
 
   // Crossings between parent links that run between the same two columns.
@@ -1511,7 +1551,7 @@
     chainOf, richText, noteHead, evidence,
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
     once, detailed, addDetails,
-    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, inView, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, inView, drawnCrossings, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });
