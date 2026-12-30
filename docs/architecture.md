@@ -109,6 +109,15 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
      partners beside them) change places, or a block turns round, where that makes their links
      shorter or frees a crossing. Only the crossings among those people's own links are counted:
      they stand next to each other, so nobody else's change.
+  The frame of step 1 reaches two generations up on purpose. Tried and dropped on 30 December
+  2026, measured on two real trees: the strict pedigree all the way up (the anchor's ancestors'
+  own lines then never cross, but all crossings rose by a quarter and by more than double, because
+  the side branches fit worse around a bigger frame); a band of its own for the descendants of
+  every brother and sister (a third fewer crossings on the larger tree, but it was 40 % taller and
+  the anchor's parents stood 119 rows apart; more crossings on the smaller one); and exchanges
+  inside the sweeps with crossings first (up to a third fewer crossings, over a second per view).
+  The counts take each parent-child link as a line of its own, so a family with several children
+  adds a constant: compare arrangements by them, do not read them as what the eye sees.
   Siblings and further partners grow outwards (father's side up, mother's side down); the inner
   grandparent's siblings go beyond the outer one when that scores better (both variants are tried).
 - In the tree view a family's lines are drawn whole as long as they run through the view
