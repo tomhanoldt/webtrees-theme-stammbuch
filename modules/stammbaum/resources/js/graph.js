@@ -1064,46 +1064,113 @@
         if (!inGap.has(f.gap)) inGap.set(f.gap, []);
         inGap.get(f.gap).push(f);
       }
+      // Where each family's lines reach from and to (its people's rows). Two families whose reaches
+      // do not meet cannot cross, which spares looking at their children one by one. Kept up to date
+      // by `put`, the one way people are moved here.
+      const reachOf = new Map();
+      const measure = f => {
+        let lo = Infinity, hi = -Infinity;
+        for (const id of f.parents) { const v = best.get(id); if (v < lo) lo = v; if (v > hi) hi = v; }
+        for (const id of f.kids) { const v = best.get(id); if (v < lo) lo = v; if (v > hi) hi = v; }
+        reachOf.set(f, [lo, hi]);
+      };
+      drawn.forEach(measure);
+      const put = (people, rows) => {
+        people.forEach((id, i) => best.set(id, rows[i]));
+        for (const id of people) famsOf.get(id).forEach(measure);
+      };
       // What these people's places cost: the crossings of their families' lines with every other
       // family of the same gap, and the length of their own links.
-      const local = (moved, y) => {
+      const local = moved => {
         const mine = new Set(moved.flatMap(id => famsOf.get(id)));
         let crossed = 0, length = 0;
         for (const f of mine) {
+          const [lo, hi] = reachOf.get(f);
           for (const g of inGap.get(f.gap)) {
             if (g === f || (mine.has(g) && g.id < f.id)) continue;
-            crossed += familiesCross(f, g, y);
+            const r = reachOf.get(g);
+            if (r[1] <= lo || r[0] >= hi) continue;
+            crossed += familiesCross(f, g, best);
           }
         }
-        for (const l of new Set(moved.flatMap(id => linksOf.get(id)))) length += near(l.a, l.b) * Math.abs(y.get(l.a) - y.get(l.b));
+        for (const l of new Set(moved.flatMap(id => linksOf.get(id)))) length += near(l.a, l.b) * Math.abs(best.get(l.a) - best.get(l.b));
         return [crossed, length];
       };
       // the order `to` on the rows these people stand on, if that is better
       const tryOrder = (from, to) => {
         const rows = from.map(id => best.get(id));
-        const [crossed, length] = local(from, best);
-        to.forEach((id, i) => best.set(id, rows[i]));
-        const [nowCrossed, nowLength] = local(from, best);
+        const [crossed, length] = local(from);
+        put(to, rows);
+        const [nowCrossed, nowLength] = local(from);
         if (nowCrossed < crossed || (nowCrossed === crossed && nowLength < length - 1e-9)) return true;
-        from.forEach((id, i) => best.set(id, rows[i]));
+        put(from, rows);
         return false;
+      };
+      // a column as it stands: runs of free people between the fixed ones (null), each run cut into
+      // blocks of partners
+      const blocksOf = c => {
+        const column = [...byCol.get(c).fixed, ...byCol.get(c).free].sort((p, q) => best.get(p) - best.get(q));
+        const blocks = [];
+        column.forEach((id, i) => {
+          const last = blocks[blocks.length - 1];
+          if (fixed.has(id)) blocks.push(null);
+          else if (last && i && partners.get(id).includes(column[i - 1])) last.push(id);
+          else blocks.push([id]);
+        });
+        return blocks;
       };
       for (let round = 0, changed = true; changed && round < 12; round++) {
         changed = false;
         for (const c of cols) {
-          const column = [...byCol.get(c).fixed, ...byCol.get(c).free].sort((p, q) => best.get(p) - best.get(q));
-          // runs of free people between the fixed ones, each run cut into blocks of partners
-          const blocks = [];
-          column.forEach((id, i) => {
-            const last = blocks[blocks.length - 1];
-            if (fixed.has(id)) blocks.push(null);
-            else if (last && i && partners.get(id).includes(column[i - 1])) last.push(id);
-            else blocks.push([id]);
-          });
+          const blocks = blocksOf(c);
           for (let i = 0; i < blocks.length; i++) {
             const a = blocks[i], b = blocks[i + 1];
             if (a && a.length > 1 && tryOrder(a, [...a].reverse())) { a.reverse(); changed = true; }
             if (a && b && tryOrder([...a, ...b], [...b, ...a])) { blocks[i] = b; blocks[i + 1] = a; changed = true; }
+          }
+        }
+      }
+      // Then a block is carried past up to `reach` neighbours, up and down, one at a time, and stays
+      // where its families cross least (with as few crossings: where the links are shortest). Two
+      // blocks that would have to pass a third are never freed by swapping neighbours alone.
+      const reach = opts.sift === false ? 0 : opts.reach ?? 6;
+      // two neighbouring blocks change places; what that changes in crossings and in length
+      const swap = (blocks, k) => {
+        const a = blocks[k], b = blocks[k + 1], both = [...a, ...b];
+        const rows = both.map(id => best.get(id));
+        const [crossed, length] = local(both);
+        put([...b, ...a], rows);
+        const [nowCrossed, nowLength] = local(both);
+        blocks[k] = b; blocks[k + 1] = a;
+        return [nowCrossed - crossed, nowLength - length];
+      };
+      for (let round = 0, changed = reach > 0; changed && round < 3; round++) {
+        changed = false;
+        for (const c of cols) {
+          const blocks = blocksOf(c);
+          for (let i = 0; i < blocks.length; i++) {
+            // only a block whose families cross somebody has something to gain
+            if (!blocks[i] || !local(blocks[i])[0]) continue;
+            // how far the block gets either way, and what each stop costs against where it stands
+            let bestStep = 0, bestCrossed = 0, bestLength = 0;
+            for (const dir of [-1, 1]) {
+              let last = i;
+              while (Math.abs(last - i) < reach && blocks[last + dir]) last += dir;
+              if (last === i) continue;
+              const lo = Math.min(i, last), hi = Math.max(i, last);
+              const stood = blocks.slice(lo, hi + 1), people = stood.flat(), rows = people.map(id => best.get(id));
+              let crossed = 0, length = 0;
+              for (let at = i, steps = 1; at !== last; at += dir, steps++) {
+                const [dc, dl] = swap(blocks, dir < 0 ? at - 1 : at);
+                crossed += dc; length += dl;
+                if (crossed < bestCrossed || (crossed === bestCrossed && length < bestLength - 1e-9)) { bestStep = dir * steps; bestCrossed = crossed; bestLength = length; }
+              }
+              // back to where everybody stood
+              blocks.splice(lo, stood.length, ...stood);
+              put(people, rows);
+            }
+            for (let at = i, left = Math.abs(bestStep), dir = Math.sign(bestStep); left > 0; at += dir, left--) swap(blocks, dir < 0 ? at - 1 : at);
+            if (bestStep) changed = true;
           }
         }
       }

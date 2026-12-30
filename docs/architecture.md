@@ -129,8 +129,15 @@ other a little (`siblingPull`), so a family's children stay together and fewer l
   cross where their hubs stand one way round and two of their children, or two of their parents,
   the other. On the two real trees (30 December 2026) the default view has no crossing left that
   way (3 before the exchanges), and with everybody on the map 9 instead of 19 and 578 instead of
-  749. Next: let the sweeps count the same way, and move a block to its best place in the column
-  instead of past one neighbour.
+  749.
+  5. carrying: a block whose families cross somebody is carried past up to six neighbours, up and
+     down, one at a time, and stays where they cross least (with as few crossings: where its
+     links are shortest). Two blocks that would have to pass a third are not freed by step 4. On
+     the larger real tree with everybody on the map this leaves 485 crossings of the 578, in
+     about half a second for 818 people; the default views were free of crossings before it. A
+     family's reach (the rows its lines span) is remembered, and families whose reaches do not
+     meet are not compared: that halved the time of step 4 as well.
+  Next: let the sweeps count as steps 4 and 5 do.
   The frame of step 1 reaches two generations up on purpose. Tried and dropped on 30 December
   2026, measured on two real trees: the strict pedigree all the way up (the anchor's ancestors'
   own lines then never cross, but all crossings rose by a quarter and by more than double, because
