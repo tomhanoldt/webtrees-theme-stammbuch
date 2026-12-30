@@ -446,10 +446,16 @@
     // (`own`: the story shown is about this link)
     const linkMark = (id, at, k, own, links) => marks.append(sv('circle', { class: 'story-dot' + (story && !own ? ' is-other' : ''), 'data-id': id, 'data-stories': links.join(' '), cx: at.x.toFixed(1), cy: at.y.toFixed(1), r: (4.5 * clamp(k, 0.6, 1.2)).toFixed(1) }));
 
+    // In the tree a family's lines are drawn whole as long as they run through the view, also to
+    // its people outside it (their cards are not drawn): a long line from parents far above would
+    // otherwise vanish, down to a stub, as soon as they leave the view.
+    const onMap = id => P.has(id) && A.gen.has(id);
     for (const f of FAMS) {
-      const vp = f.parents.filter(visible), vk = f.kids.filter(visible);
+      const whole = mode === 'tree' && G.inView([...f.parents, ...f.kids].filter(onMap).map(i => P.get(i)), w, hgt, margin);
+      const drawn = whole ? onMap : visible;
+      const vp = f.parents.filter(drawn), vk = f.kids.filter(drawn);
       if (!vp.length && !vk.length) continue;
-      const hp = f.parents.filter(i => !visible(i)), hk = f.kids.filter(i => !visible(i));
+      const hp = f.parents.filter(i => !drawn(i)), hk = f.kids.filter(i => !drawn(i));
       const anyKidActive = f.kids.some(active);
 
       if (!f.kids.length) {

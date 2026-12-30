@@ -1377,3 +1377,17 @@ test('layout: with whole branches the lines of the anchor\'s own ancestors do no
   }
   assert.ok(usual > 0, 'the usual layout, strict for two generations, leaves some of them crossed: that is what the switch is for');
 });
+
+// The tree draws a family's lines whole as long as they run through the view, also when the people
+// at their ends are outside it: a long line from parents far above must not vanish when they leave.
+test('inView: a family whose people lie around the view still runs through it', () => {
+  const w = 800, h = 600, margin = 100;
+  const at = (x, y) => ({ x, y });
+  assert.equal(G.inView([at(400, 300)], w, h, margin), true, 'a person in the view');
+  assert.equal(G.inView([at(300, -900), at(600, 1500)], w, h, margin), true, 'parents above, the child below: the line crosses the view');
+  assert.equal(G.inView([at(-500, 300), at(1500, 320)], w, h, margin), true, 'left and right of it');
+  assert.equal(G.inView([at(300, -900), at(600, -400)], w, h, margin), false, 'all of them above');
+  assert.equal(G.inView([at(1200, 100), at(1500, 500)], w, h, margin), false, 'all of them to the right');
+  assert.equal(G.inView([at(850, 650)], w, h, margin), true, 'inside the margin');
+  assert.equal(G.inView([], w, h, margin), false, 'nobody');
+});

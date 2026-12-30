@@ -1085,6 +1085,15 @@
     return { pos, score: bestCost };
   }
 
+  // Whether the lines between these points run through a view of w × h: the box around the points
+  // meets it (with a margin). The tree draws such a family whole, also where its people are outside
+  // the view, so a long line does not vanish when the people at its end leave.
+  function inView(points, w, h, margin = 0) {
+    if (!points.length) return false;
+    const xs = points.map(p => p.x), ys = points.map(p => p.y);
+    return Math.max(...xs) > -margin && Math.min(...xs) < w + margin && Math.max(...ys) > -margin && Math.min(...ys) < h + margin;
+  }
+
   // Crossings between parent links that run between the same two columns.
   function countCrossings(links, y, colOf) {
     const groups = new Map();
@@ -1478,7 +1487,7 @@
     chainOf, richText, noteHead, evidence,
     edgeWeight, evidenceWeight, bestQuay, sourceClass, buildModel, neighbours,
     once, detailed, addDetails,
-    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
+    confidence, generations, lineage, onLine, directLine, scope, restrict, relationship, chartUrl, distances, laneTracks, laneCrossings, inView, columnScale, columnYears, timeRuler, yearX, storyIndex, storyShade, storyRelated, storyKeep, frame, pictureName, physicsStep, flatView, zoomAt, analyse, layout, layoutStats,
     makeFilter, normalize, nameIndex, anchorChoices, centuriesOf, lifespan,
   };
 });
