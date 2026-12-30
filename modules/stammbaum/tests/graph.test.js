@@ -1440,3 +1440,35 @@ test('laneTracks: fewer crossings than swapping neighbours, and close to the bes
   assert.ok(now < before, `crossings over 300 gaps: ${now} now, ${before} with the neighbours' swaps`);
   assert.ok(now <= optimum * 1.05, `crossings over 300 gaps: ${now} now, ${optimum} at best`);
 });
+
+// After the exchanges a block is carried past several neighbours and stays where its families cross
+// least: two blocks that would have to pass a third one are never freed by swapping neighbours alone.
+test('layout: carrying a block past several neighbours takes out more crossings than swapping neighbours', () => {
+  let carried = 0, swapped = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    const data = randomTree(seed, 6);
+    const m = G.buildModel(data);
+    const a = G.analyse(m, data.anchor);
+    const only = G.layout(m, a.gen, { rowY: ROW, colX: 300, root: data.anchor, sift: false });
+    const pos = G.layout(m, a.gen, { rowY: ROW, colX: 300, root: data.anchor });
+    const before = G.drawnCrossings(m, only), after = G.drawnCrossings(m, pos);
+    assert.ok(after <= before, `seed ${seed}: crossings ${after} vs ${before}`);
+    carried += after; swapped += before;
+    const byCol = new Map();
+    for (const [id, q] of pos) { if (!byCol.has(q.x)) byCol.set(q.x, []); byCol.get(q.x).push([q.y, id]); }
+    for (const list of byCol.values()) {
+      list.sort((p, q) => p[0] - q[0]);
+      for (let i = 1; i < list.length; i++) assert.ok(list[i][0] - list[i - 1][0] >= ROW - 1e-6, `seed ${seed}: two people ${list[i][0] - list[i - 1][0]} apart`);
+    }
+    // couples that stood next to each other still do, and the anchor's own pedigree stands where it stood
+    for (const f of m.families.values()) {
+      if (!f.husband || !f.wife || only.get(f.husband).x !== only.get(f.wife).x) continue;
+      if (Math.abs(only.get(f.husband).y - only.get(f.wife).y) > ROW + 1e-6) continue;
+      const list = byCol.get(pos.get(f.husband).x).map(e => e[1]);
+      assert.equal(Math.abs(list.indexOf(f.husband) - list.indexOf(f.wife)), 1, `seed ${seed}: ${f.id} was torn apart`);
+    }
+    const own = m.families.get(m.people.get(data.anchor).famc);
+    for (const id of [data.anchor, own && own.husband, own && own.wife].filter(Boolean)) near(pos.get(id).y, only.get(id).y, `seed ${seed}: ${id} moved`);
+  }
+  assert.ok(carried < swapped * 0.9, `crossings as drawn over twelve random trees: ${carried} carried, ${swapped} with swaps only`);
+});
