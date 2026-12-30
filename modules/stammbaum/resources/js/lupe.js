@@ -399,7 +399,9 @@
     const link = (a, b, st, isHot, width, shape, quiet = false) => {
       const near = mode === 'tree' ? clamp(zoom, 0.6, 1.2) : Math.min(Math.max(a.k, b.k), 1.2);
       const len = Math.hypot(b.x - a.x, b.y - a.y);
-      const fade = isHot ? 1 : 1 / (1 + (len / reach) ** 2);
+      // In the lens a long line fades out: it leads away from what is looked at. In the tree a line is
+      // drawn whole, also to people outside the view, and has to stay readable along its whole way.
+      const fade = isHot ? 1 : Math.max(mode === 'tree' ? 0.7 : 0, 1 / (1 + (len / reach) ** 2));
       const mx = (a.x + b.x) / 2;
       const d = mode === 'tree' && shape ? elbow(a, b, shape === 'fromHub') : `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`;
       (isHot ? hot : cold).append(sv('path', {
@@ -445,10 +447,10 @@
     // In the tree a family's lines are drawn whole as long as they run through the view, also to
     // its people outside it (their cards are not drawn): a long line from parents far above would
     // otherwise vanish, down to a stub, as soon as they leave the view.
-    const onMap = id => P.has(id) && A.gen.has(id);
+    const placed = id => P.has(id) && A.gen.has(id);
     for (const f of FAMS) {
-      const whole = mode === 'tree' && G.inView([...f.parents, ...f.kids].filter(onMap).map(i => P.get(i)), w, hgt, margin);
-      const drawn = whole ? onMap : visible;
+      const whole = mode === 'tree' && G.inView([...f.parents, ...f.kids].filter(placed).map(i => P.get(i)), w, hgt, margin);
+      const drawn = whole ? placed : visible;
       const vp = f.parents.filter(drawn), vk = f.kids.filter(drawn);
       if (!vp.length && !vk.length) continue;
       const hp = f.parents.filter(i => !drawn(i)), hk = f.kids.filter(i => !drawn(i));
